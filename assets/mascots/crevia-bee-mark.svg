@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" role="img" aria-labelledby="crevia-bee-mark-title">
+  <title id="crevia-bee-mark-title">Crevia honeybee brand emblem — mint rounded square with geometric bee</title>
+  <!-- Crevia original brand emblem · honeybee silhouette in the same geometric bee family as bee-home-line / CreviBot -->
+  <!-- Self-contained colours: deep mint square + cream white bee (light) · bright mint square + deep ink bee (dark).
+       Inside an <img> the embedding element's used colour scheme drives prefers-color-scheme (set `color-scheme`). -->
+  <style>
+    .bm-a { stop-color: #1f8f6d; }
+    .bm-b { stop-color: #157358; }
+    .bm-ink { fill: #ffffff; stroke: #ffffff; }
+    @media (prefers-color-scheme: dark) {
+      .bm-a { stop-color: #4fd1a5; }
+      .bm-b { stop-color: #7ee2c0; }
+      .bm-ink { fill: #05261c; stroke: #05261c; }
+    }
+  </style>
+  <defs>
+    <linearGradient id="bm-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" class="bm-a"/>
+      <stop offset="1" class="bm-b"/>
+    </linearGradient>
+    <mask id="bm-stripe-cut">
+      <rect width="32" height="32" fill="#fff"/>
+      <path d="M10.2 20.4h11.6M10.2 24.4h11.6" fill="none" stroke="#000" stroke-width="1.9" stroke-linecap="round"/>
+    </mask>
+  </defs>
+  <rect width="32" height="32" rx="9" fill="url(#bm-bg)"/>
+  <!-- geometric wings -->
+  <path d="M13.2 14.1C10.5 10.6 6.3 10.5 5.8 12.8c-.5 2.3 2.7 3.7 7.4 3.1Z" class="bm-ink" stroke="none"/>
+  <path d="M18.8 14.1c2.7-3.5 6.9-3.6 7.4-1.3.5 2.3-2.7 3.7-7.4 3.1Z" class="bm-ink" stroke="none"/>
+  <!-- antennae with bulb tips -->
+  <path d="M13.5 14.4 12.5 9.5M18.5 14.4l1-4.9" fill="none" class="bm-ink" stroke-width="1.7" stroke-linecap="round"/>
+  <circle cx="12.2" cy="8.4" r="1.8" class="bm-ink"/>
+  <circle cx="19.8" cy="8.4" r="1.8" class="bm-ink"/>
+  <!-- rounded striped body (stripes cut out so the mint square shows through) -->
+  <g mask="url(#bm-stripe-cut)">
+    <path d="M16 13.6c3.6 0 6.3 2.7 6.3 6.2 0 3.5-2.7 6.2-6.3 6.2s-6.3-2.7-6.3-6.2c0-3.5 2.7-6.2 6.3-6.2Z" class="bm-ink" stroke="none"/>
+  </g>
+</svg>

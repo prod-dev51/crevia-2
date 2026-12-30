@@ -140,7 +140,9 @@ img { max-width: 100%; }
 }
 .topbar-inner { max-width: 1120px; margin: 0 auto; padding: 0 .9rem; min-height: var(--topbar-h); display: flex; align-items: center; gap: .75rem; }
 .brand { display: inline-flex; align-items: center; gap: .5rem; text-decoration: none; color: var(--text); font-weight: 800; font-size: 1.06rem; letter-spacing: -.01em; white-space: nowrap; }
-.brand-mark { width: 30px; height: 30px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; background: linear-gradient(140deg, var(--accent), var(--accent-strong)); color: var(--on-accent); font-weight: 850; font-size: 1rem; }
+.brand-mark { flex: none; width: 30px; height: 30px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; overflow: hidden; background: transparent; color-scheme: light; }
+html[data-theme="dark"] .brand-mark { color-scheme: dark; }
+.brand-bee { display: block; width: 30px; height: 30px; pointer-events: none; }
 .brand-ver { color: var(--accent); font-weight: 800; }
 .topnav { display: flex; align-items: center; gap: .2rem; margin-left: .5rem; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
 .topnav::-webkit-scrollbar { display: none; }
@@ -924,5 +926,9 @@ html.crevibot-open, html.crevibot-open body { overflow: hidden; }
 .guardian-mascot { flex: none; width: 84px; height: 84px; border-radius: 18px; background: var(--surface-2); border: 1px solid var(--line); padding: .25rem; box-sizing: border-box; }
 .guardian-hero-body { flex: 1 1 320px; min-width: 0; }
 .guardian-hero-body .card-head { margin-bottom: .25rem; }
-.bnav-link .ico-bee-home { stroke-width: 1.75; }
+.bnav-link .ico-bee-home { stroke-width: 1.75; color: inherit; }
+/* bee-home-line.svg standalone <img>: warm charcoal #1f2937 in light, soft bright #e5e7eb in dark
+   (prefers-color-scheme inside the SVG follows the embedding element's `color-scheme`). */
+/* crevia-bee-mark.svg header emblem: self-contained mint rounded square + bee;
+   light = deep mint + cream white bee, dark = bright mint + deep ink bee (via .brand-mark color-scheme). */
 @media (max-width: 420px) { .guardian-mascot { width: 64px; height: 64px; } }
