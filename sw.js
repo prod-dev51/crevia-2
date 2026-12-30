@@ -21,7 +21,7 @@
  * ========================================================================== */
 'use strict';
 
-var CACHE_NAME = 'crevia2-shell-v2';
+var CACHE_NAME = 'crevia2-shell-v3';
 
 /* Static shell assets — relative to this worker's scope (e.g. /crevia-2/). */
 var SHELL = [
@@ -46,6 +46,11 @@ var SHELL = [
   'js/views-blog.js',
   'js/blog-home.js',
   'js/composer.js',
+  'js/zip.js',
+  'js/export.js',
+  'js/gallery.js',
+  'js/bookmarks.js',
+  'js/memory.js',
   'js/views-settings.js',
   'js/views-admin.js',
   'js/pwa.js',

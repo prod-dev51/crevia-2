@@ -262,6 +262,18 @@
         rowLink('blocked', t('settings.row.blocked.label'), t('settings.row.blocked.sub'), String((st.friends && st.friends.blocked) ? st.friends.blocked.length : 0), 'ban') +
       '</div>' +
 
+      // 3.5 · Data & Privacy (Phase B: export backup + On This Day memories)
+      '<div class="settings-group card" role="group" aria-labelledby="grp-data" data-settings-group="data">' +
+        '<h2 class="group-title" id="grp-data">' + esc(t('settings.group.data', 'Data & Privacy')) + '</h2>' +
+        '<button type="button" class="srow" data-action="settings-open" data-panel="export" data-settings-row="export">' + rowIcon('download') +
+          '<span class="srow-main"><span class="srow-label">' + esc(t('export.rowLabel', 'Export my data (Backup)')) + '</span><span class="srow-sub">' + esc(t('export.rowSub', 'JSON · HTML · TXT · ZIP — up to 3 exports per 24 hours')) + '</span></span>' +
+          '<span class="srow-side">' + CHEV + '</span></button>' +
+        '<div class="srow srow-toggle" data-settings-row="on-this-day">' + rowIcon('history') +
+          '<span class="srow-main"><span class="srow-label">' + esc(t('memory.toggleSetting', 'On This Day memories')) + '</span><span class="srow-sub">' + esc(t('memory.toggleSettingSub', 'Show your old posts from this date in the dashboard and My Blog.')) + '</span></span>' +
+          '<span class="srow-side"><span class="srow-value srow-value-mint" data-memory-setting-value="1">' + ((p.on_this_day_enabled !== false) ? esc(t('common.on', 'ON')) : esc(t('common.off', 'OFF'))) + '</span>' +
+          switchBtn('data-action="memory-toggle" id="memory-toggle"', (p.on_this_day_enabled !== false), 'On This Day memories') + '</span></div>' +
+      '</div>' +
+
       // 4 · Support
       '<div class="settings-group card" role="group" aria-labelledby="grp-support">' +
         '<h2 class="group-title" id="grp-support">' + esc(t('settings.group.support')) + '</h2>' +
@@ -404,6 +416,9 @@
           '<div class="sheet-row"><span>Markdown shortcuts</span>' + C2.badge(t('common.comingSoon'), 'neutral') + '</div>' +
           '<div class="sheet-row"><span>Scheduled posts</span>' + C2.badge(t('common.comingSoon'), 'neutral') + '</div></div>' };
 
+      case 'export':
+        return { title: t('export.title', 'Export my data'), html: '<div id="export-panel" data-export-panel="1">' + (C2.exporter ? C2.exporter.panelHtml() : '') + '</div>' };
+
       case 'privacy-ads':
         return { title: 'Privacy & ads', html:
           '<div class="info-box soft"><strong>Free for all members · Ads disabled until review approval.</strong> Crevia 2.0 is 100% free — there are no paid tiers. Future ads only appear after an admin review approves them, and only in pre-defined non-intrusive slots (home feed inline, blog list inline, below post content, desktop sidebar). <strong>No forced video ads. No interstitials or full-screen ads.</strong></div>' +
@@ -504,6 +519,9 @@
     // Keep Blocked accounts / Muted authors fresh when the sheet opens.
     if (st.settings.sheet === 'blocked' && C2.friends && C2.friends.load) {
       try { await C2.friends.load(); } catch (e) { /* ignore */ }
+    }
+    if (st.settings.sheet === 'export' && C2.exporter && C2.exporter.loadHistory) {
+      try { await C2.exporter.loadHistory(); } catch (e) { /* ignore */ }
     }
     await C2.rerenderKeepScroll();
     var sheet = document.querySelector('.sheet');

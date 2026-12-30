@@ -544,16 +544,19 @@
       '<div class="drawer-sec-head"><h3 id="drawer-content-title">' + esc(t('drawer.content')) + '</h3></div>' +
       '<div class="drow-list">' +
         drow(null, ico('file-text', 18), t('drawer.myPosts'), '<span class="drow-val">' + esc(counts.posts_count != null ? counts.posts_count : 0) + '</span>', true) +
-        drow(null, ico('image', 18), t('drawer.myPhotos'), '<span class="drow-val">' + esc(counts.photos_count != null ? counts.photos_count : 0) + '</span>', true) +
+        drow('#/photos', ico('image', 18), t('drawer.myPhotos'), '<span class="drow-val">' + esc(counts.photos_count != null ? counts.photos_count : 0) + '</span>', false) +
         drow(null, ico('film', 18), t('drawer.myVideos'), '<span class="drow-val">' + esc(counts.videos_count != null ? counts.videos_count : 0) + '</span>', true) +
-        drow(null, ico('bookmark', 18), t('drawer.bookmarks'), '<span class="drow-val">' + esc(counts.bookmarks_count != null ? counts.bookmarks_count : 0) + '</span>', true) +
+        drow('#/bookmarks', ico('bookmark', 18), t('drawer.bookmarks'), '<span class="drow-val">' + esc(counts.bookmarks_count != null ? counts.bookmarks_count : 0) + '</span>', false) +
         drow(null, ico('heart', 18), t('drawer.likedPosts'), '<span class="drow-val">' + esc(counts.likes_count != null ? counts.likes_count : 0) + '</span>', true) +
-        drow(null, ico('history', 18), t('drawer.onThisDay'), '', true) +
+        '<button type="button" class="drow" data-action="drawer-scroll-memory" data-drawer-memory-row="1"><span class="drow-ico" aria-hidden="true">' + ico('history', 18) + '</span><span class="drow-label">' + esc(t('drawer.onThisDay')) + '</span><span class="drow-right">' + chev + '</span></button>' +
         '<div class="drow drow-storage" data-storage-row><div class="drow-main"><div class="drow-storage-top"><span class="drow-ico" aria-hidden="true">' + ico('hard-drive', 18) + '</span><span class="drow-label">' + esc(t('drawer.storage')) + '</span><span class="drow-right"><span class="drow-val">' + esc(C2.fmtMb(used)) + ' / ' + esc(C2.fmtMb(quota)) + '</span></span></div>' +
           '<div class="meter meter-sm" role="img" aria-label="Storage ' + esc(pct) + '%"><span class="meter-fill" style="width:' + pct + '%"></span></div>' +
           '<span class="srow-sub">' + esc(t('drawer.storageRemaining', null, { used: C2.fmtMb(used), remaining: C2.fmtMb(remaining), quota: C2.fmtMb(quota) })) + '</span></div></div>' +
       '</div>' +
     '</section>';
+
+    // On This Day (memories) — read-only, never auto-reposted
+    var memorySec = (C2.memory && C2.memory.drawerSectionHtml) ? C2.memory.drawerSectionHtml() : '';
 
     // Service menu
     var serviceSec = '<section class="drawer-section" aria-labelledby="drawer-service-title">' +
@@ -562,6 +565,7 @@
         '<button type="button" class="drow" data-action="drawer-coming-soon" data-label="' + esc(t('drawer.globalTrends')) + '"><span class="drow-ico" aria-hidden="true">' + ico('globe', 18) + '</span><span class="drow-label">' + esc(t('drawer.globalTrends')) + '</span>' + soon() + '<span class="drow-right">' + chev + '</span></button>' +
         '<a class="drow" href="#/explore"><span class="drow-ico" aria-hidden="true">' + ico('star', 18) + '</span><span class="drow-label">' + esc(t('drawer.featuredBlogs')) + '</span><span class="drow-right">' + chev + '</span></a>' +
         '<a class="drow" href="#/settings?panel=announcements"><span class="drow-ico" aria-hidden="true">' + ico('megaphone', 18) + '</span><span class="drow-label">' + esc(t('drawer.announcements')) + '</span><span class="drow-right">' + chev + '</span></a>' +
+        '<a class="drow" href="#/settings?panel=export" data-drawer-export="1"><span class="drow-ico" aria-hidden="true">' + ico('download', 18) + '</span><span class="drow-label">' + esc(t('drawer.exportData', 'Export my data')) + '</span><span class="drow-right">' + chev + '</span></a>' +
         '<button type="button" class="drow" data-action="drawer-coming-soon" data-label="' + esc(t('drawer.aiSupport')) + '"><span class="drow-ico" aria-hidden="true">' + ico('bot', 18) + '</span><span class="drow-label">' + esc(t('drawer.aiSupport')) + '</span>' + soon() + '<span class="drow-right">' + chev + '</span></button>' +
         '<a class="drow" href="#/settings"><span class="drow-ico" aria-hidden="true">' + ico('settings', 18) + '</span><span class="drow-label">' + esc(t('drawer.settings')) + '</span><span class="drow-right">' + chev + '</span></a>' +
         '<button type="button" class="drow" data-action="open-support"><span class="drow-ico" aria-hidden="true">' + ico('message-circle', 18) + '</span><span class="drow-label">' + esc(t('drawer.contact')) + '</span><span class="drow-right">' + chev + '</span></button>' +
@@ -592,7 +596,7 @@
         '<div class="visitor-stat" data-stat="total-visitors"><span class="visitor-num">' + esc(totalVisitors) + '</span><span class="visitor-label">' + esc(t('drawer.totalVisitors')) + '</span></div>' +
         '<a class="btn small" href="#/settings?panel=edit-profile">' + esc(t('drawer.editProfile')) + '</a>' +
       '</div>' +
-      '<div class="drawer-scroll">' + quick + statsSec + contentSec + serviceSec + adminSec + '</div>' +
+      '<div class="drawer-scroll">' + quick + memorySec + statsSec + contentSec + serviceSec + adminSec + '</div>' +
       drawerFootHtml();
   }
 
@@ -663,6 +667,9 @@
     if (st.session && st.profile && st.myStats == null) {
       try { await C2.loadMyStats(); } catch (e) { /* ignore */ }
     }
+    if (st.session && st.profile && st.profile.status === 'active' && C2.memory && C2.memory.load) {
+      try { await C2.memory.load(); } catch (e) { /* ignore */ }
+    }
     st.drawerOpen = true;
     st._drawerShown = false;
     renderDrawer();
@@ -704,6 +711,10 @@
   C2.actions['drawer-close'] = function () { C2.closeDrawer(); };
   C2.actions['drawer-scroll-stats'] = function () {
     var el = document.getElementById('drawer-stats');
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  C2.actions['drawer-scroll-memory'] = function () {
+    var el = document.getElementById('drawer-memory');
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
   C2.actions['drawer-stat-tab'] = function (el) {

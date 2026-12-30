@@ -52,6 +52,12 @@
     blogComments: {},
     feedPolls: {},
     composer: null,
+    bookmarkMap: {},
+    bm: null,
+    gallery: null,
+    memory: { items: [], loaded: false, loading: false, error: null },
+    exp: null,
+    onThisDaySupported: true,
     countryRequests: [],
     countryFilter: { explore: 'all', search: 'all' },
     _countryCheckedFor: null,
@@ -443,6 +449,9 @@
     st.blogPanel = null; st.blogData = null;
     st.blogPolls = {}; st.blogComments = {}; st.feedPolls = {};
     st.composer = null;
+    st.bookmarkMap = {}; st.bm = null; st.gallery = null;
+    st.memory = { items: [], loaded: false, loading: false, error: null };
+    st.exp = null;
     if (C2.composer && C2.composer.reset) C2.composer.reset();
     st.myStats = null; st.unreadCount = 0;
     st.authError = null; st.captcha = null;
@@ -461,11 +470,12 @@
     // Graceful capability fallback: if the 001 (user_preferences) or 003 (country_*)
     // or 005 (default_avatar_key) patches are not applied yet, keep loading with
     // the columns that exist.
-    for (var attempt = 0; attempt < 4; attempt++) {
+    for (var attempt = 0; attempt < 5; attempt++) {
       var extra = '';
       if (st.profilePrefsSupported) extra += ',user_preferences';
       if (st.countrySupported) extra += ',country_code,country_status,country_updated_at';
       if (st.avatarKeySupported) extra += ',default_avatar_key';
+      if (st.onThisDaySupported) extra += ',on_this_day_enabled';
       var r = await st.sb.from('profiles').select(cols + extra).eq('id', uid).maybeSingle();
       if (!r.error) return r;
       var msg = String(r.error.message || '');
@@ -473,6 +483,7 @@
       if (missing && st.profilePrefsSupported && msg.indexOf('user_preferences') >= 0) { st.profilePrefsSupported = false; continue; }
       if (missing && st.countrySupported && /country_/.test(msg)) { st.countrySupported = false; continue; }
       if (missing && st.avatarKeySupported && msg.indexOf('default_avatar_key') >= 0) { st.avatarKeySupported = false; continue; }
+      if (missing && st.onThisDaySupported && msg.indexOf('on_this_day_enabled') >= 0) { st.onThisDaySupported = false; continue; }
       return r;
     }
     return st.sb.from('profiles').select(cols).eq('id', uid).maybeSingle();
@@ -548,7 +559,7 @@
     return { kind: 'request', request: req };
   };
 
-  var PUBLIC_TABS = ['/home', '/explore', '/write', '/friends', '/alerts', '/search'];
+  var PUBLIC_TABS = ['/home', '/explore', '/write', '/friends', '/alerts', '/search', '/bookmarks', '/photos'];
   var LEGACY_ROUTES = { 'following': '/friends' };
   var GATE_ALLOWED = {
     'suspended': ['/suspended', '/settings'].concat(PUBLIC_TABS),
@@ -677,6 +688,8 @@
       case '/friends': return C2.views.friends ? C2.views.friends() : C2.views.auth('signin');
       case '/alerts': return C2.views.alerts ? C2.views.alerts() : C2.views.auth('signin');
       case '/search': return C2.views.search ? C2.views.search() : C2.views.auth('signin');
+      case '/bookmarks': return C2.views.bookmarks ? C2.views.bookmarks() : C2.redirectTo('/home');
+      case '/photos': return C2.views.photos ? C2.views.photos() : C2.redirectTo('/home');
       default: C2.redirectTo(GATE_DEFAULT[g.kind] || '/home');
     }
   };

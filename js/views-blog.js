@@ -404,6 +404,27 @@
         if (seq !== st.renderSeq) return;
       }
 
+      // Phase B: the viewer's own saved state (Save / Saved buttons on post cards).
+      if (st.session && st.profile && st.profile.status === 'active' && C2.bookmarks && C2.bookmarks.loadQuickSet) {
+        try { await C2.bookmarks.loadQuickSet(); } catch (e) { /* optional */ }
+        if (seq !== st.renderSeq) return;
+      }
+
+      // Phase B: On This Day memories (owner only) + Photo Gallery (all viewers).
+      var memoryCard = '';
+      if (isOwner && blog && C2.memory) {
+        try { await C2.memory.load(); } catch (e) { /* optional */ }
+        if (seq !== st.renderSeq) return;
+        memoryCard = C2.memory.blogCardHtml ? C2.memory.blogCardHtml() : '';
+      }
+      var galleryHtml = '';
+      if (blog && C2.gallery) {
+        C2.gallery.setup({ blogId: blog.id, handle: prof.handle, isOwner: isOwner, source: 'blog' });
+        try { await C2.gallery.load(); await C2.gallery.loadCategories(); } catch (e) { /* optional */ }
+        if (seq !== st.renderSeq) return;
+        galleryHtml = C2.gallery.sectionHtml();
+      }
+
       // Owner-only: category list + per-category post counts for Manage Categories.
       var categories = [];
       var postCounts = { all: 0, byCat: {} };
@@ -480,7 +501,7 @@
       var coverHtml = (C2.blog && C2.blog.coverHtml)
         ? C2.blog.coverHtml(coverUrl, bg)
         : '<div class="blog-cover public-cover" aria-hidden="true"></div>';
-      var cardOpts = { handle: prof.handle, ownerId: prof.id, isOwner: isOwner };
+      var cardOpts = { handle: prof.handle, ownerId: prof.id, isOwner: isOwner, canBookmark: !!(st.session && st.profile && st.profile.status === 'active') };
       var pinnedSection = (C2.composer && C2.composer.pinnedSectionHtml)
         ? C2.composer.pinnedSectionHtml(pinnedPosts, cardOpts)
         : '';
@@ -526,8 +547,10 @@
           ownerBar +
           profileCard +
           manageCard +
+          memoryCard +
           pinnedSection +
           postsSection +
+          galleryHtml +
           (C2.country ? C2.country.previewHtml(prof) : '') +
           postBottom +
           panelRoot +

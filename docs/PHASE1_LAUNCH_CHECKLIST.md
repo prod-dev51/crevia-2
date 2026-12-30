@@ -153,5 +153,10 @@ This repo is a zero-build static app: `index.html`, `styles.css`, `config.js`, `
   visibly marked **Coming soon** (Phase 2). No paid external APIs were added.
 - **Blog Power Tools Phase A** (post composer `#/write`, Drafts & Scheduled, Pinned Posts, Private Comments, Polls) is built
   and tested in the local repo; it only goes live after `007_blog_power_phase_a.sql` is applied to the live project above.
+- **Blog Power Tools Phase B** (Bookmark Folders `#/bookmarks`, Photo Gallery `#/photos` + My Blog, On This Day memories, Data Export JSON/HTML/TXT/ZIP)
+  is built and tested in the local repo; it only goes live after `008_blog_power_phase_b.sql` is applied to the live project above.
+  - Photos in the gallery are only **references** to existing files: images recorded in `media_uploads` for a post plus an https post `cover_url` — nothing is re-uploaded or copied.
+  - Export is self-only and rate-limited (3 successful exports / 24h, 500 posts / 100 MB media guard); other members’ private comments and emails are never included.
+  - On This Day memories are read-only: Crevia never auto-reposts or notifies anyone.
 - **Billing**: `platform_settings.billing_enabled` remains `false` and is read-only in the Phase 1 admin UI.
   `plans` / `subscriptions` / `billing_events` tables are preserved untouched (never dropped). Crevia 2.0 is 100 % free for all members.

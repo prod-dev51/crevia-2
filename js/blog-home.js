@@ -69,7 +69,7 @@
   function postParts(po) {
     var cat = po.category ? '<span class="topic-chip topic-category" data-category="' + esc(po.category) + '">' + esc(topicLabel(po.category)) + '</span>' : '';
     var tags = (po.tags || []).slice(0, 4).map(function (tg) { return '<span class="topic-chip topic-tag" data-tag="' + esc(tg) + '">#' + esc(tg) + '</span>'; }).join(' ');
-    var vis = po.visibility === 'friends' ? '<span class="vis-chip" data-visibility-chip="friends">' + ico('users', 13) + '<span>' + esc(t('feed.visibility.friends', 'Friends only')) + '</span></span>' : '';
+    var vis = po.visibility === 'friends' ? '<span class="vis-chip" data-visibility-chip="friends">' + ico('users', 16) + '<span>' + esc(t('feed.visibility.friends', 'Friends only')) + '</span></span>' : '';
     return { cat: cat, tags: tags, vis: vis };
   }
 
@@ -80,13 +80,18 @@
     var handle = opts.handle || '';
     var href = '#/u/' + encodeURIComponent(handle) + (po.id ? ('?post=' + encodeURIComponent(po.id)) : '');
     var pinnedBadge = po.is_pinned
-      ? '<span class="pin-chip" data-pin-chip="1">' + ico('pin', 13) + '<span>' + esc(t('pin.pinned', 'Pinned')) + '</span></span>'
+      ? '<span class="pin-chip" data-pin-chip="1">' + ico('pin', 16) + '<span>' + esc(t('pin.pinned', 'Pinned')) + '</span></span>'
       : '';
     var ownerTools = (C2.composer && C2.composer.pinControlsHtml) ? C2.composer.pinControlsHtml(po, opts) : '';
     var pollHtml = (C2.composer && C2.composer.pollHtml) ? C2.composer.pollHtml(po, opts) : '';
     var commentsHtml = (C2.composer && C2.composer.commentsHtml) ? C2.composer.commentsHtml(po, opts) : '';
+    var bookmarkBtn = '';
+    if (opts.canBookmark && po.id) {
+      var saved = !!(C2.state.bookmarkMap && C2.state.bookmarkMap[po.id]);
+      bookmarkBtn = '<button type="button" class="btn small bookmark-btn' + (saved ? ' is-saved' : '') + '" data-action="bookmark-toggle" data-post-id="' + esc(po.id) + '" data-saved="' + (saved ? 'true' : 'false') + '" aria-pressed="' + saved + '" aria-label="' + esc(t('bookmarks.btn.save', 'Save')) + '">' + ico('bookmark', 16) + '<span>' + esc(saved ? t('bookmarks.btn.saved', 'Saved') : t('bookmarks.btn.save', 'Save')) + '</span></button>';
+    }
     return '<article class="card blog-feed-card' + (po.is_pinned ? ' is-pinned' : '') + '" data-post-card="1" data-post-id="' + esc(po.id) + '" data-category-id="' + esc(po.category_id || '') + '" data-pinned="' + (po.is_pinned ? 'true' : 'false') + '" data-visibility="' + esc(po.visibility || 'public') + '">' +
-      '<div class="blog-feed-head"><h3><a class="post-title-link" href="' + href + '">' + esc(po.title || '') + '</a></h3>' + pinnedBadge + p.vis + ownerTools + '</div>' +
+      '<div class="blog-feed-head"><h3><a class="post-title-link" href="' + href + '">' + esc(po.title || '') + '</a></h3>' + pinnedBadge + p.vis + bookmarkBtn + ownerTools + '</div>' +
       (po.excerpt ? '<p class="post-excerpt">' + esc(po.excerpt) + '</p>' : '') +
       '<div class="post-tax">' + p.cat + (p.tags ? ' ' + p.tags : '') + '</div>' +
       '<p class="post-meta">' + when + '</p>' +
@@ -244,7 +249,7 @@
               '<label class="btn small upload-btn" for="blog-avatar-file">' + ico('upload', 16) + '<span>' + esc(t('blog.avatar.upload', 'Upload custom avatar')) + '</span>' +
                 '<input class="sr-only" id="blog-avatar-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-change="blog-avatar-file"></label>' +
               '<span class="avatar-custom-state" data-custom-avatar-state="' + (hasCustom ? 'custom' : 'default') + '">' + esc(hasCustom ? t('blog.avatar.currentCustom', 'Custom avatar in use') : t('blog.avatar.currentDefault', 'Using a default honeybee')) + '</span>' +
-              (hasCustom ? '<button type="button" class="btn small danger-outline" data-action="blog-remove-avatar" id="blog-remove-avatar-btn">' + ico('trash-2', 15) + '<span>' + esc(t('blog.avatar.remove', 'Delete custom avatar')) + '</span></button>' : '') +
+              (hasCustom ? '<button type="button" class="btn small danger-outline" data-action="blog-remove-avatar" id="blog-remove-avatar-btn">' + ico('trash-2', 16) + '<span>' + esc(t('blog.avatar.remove', 'Delete custom avatar')) + '</span></button>' : '') +
             '</div>' +
             '<p class="help">' + esc(t('blog.avatar.help', 'The 3 honeybee avatars are built in and use 0 bytes of storage. A custom upload wins; deleting it — or a broken image — restores your honeybee.')) + '</p>' +
             '<p class="help" id="edit-home-msg" role="status"></p>' +
@@ -299,7 +304,7 @@
     } else if (mode === 'list') {
       miniHtml = '<div class="card post-list-card">' + mini.map(function (po) {
         return '<div class="post-row"><div class="post-row-main"><h3 class="post-row-title">' + esc(po.title || '') + '</h3>' +
-          '<p class="post-row-meta">' + esc(C2.fmtDate(po.published_at || po.created_at, false)) + '</p></div><span class="post-row-chev">' + ico('chevron-right', 14) + '</span></div>';
+          '<p class="post-row-meta">' + esc(C2.fmtDate(po.published_at || po.created_at, false)) + '</p></div><span class="post-row-chev">' + ico('chevron-right', 16) + '</span></div>';
       }).join('') + '</div>';
     } else {
       miniHtml = '<div class="blog-feed-grid">' + mini.map(function (po) {
@@ -329,9 +334,9 @@
         '</div>' +
       '</div>' +
       '<div class="card blog-manage-card preview-manage"><div class="mng-list">' +
-        '<div class="mng-row mng-row-static"><span class="mng-ico" aria-hidden="true">' + ico('pen-line', 16) + '</span><span class="mng-text"><span class="mng-label">' + esc(t('blog.manage.editHome', 'Edit Home')) + '</span></span><span class="mng-chev">' + ico('chevron-right', 14) + '</span></div>' +
-        '<div class="mng-row mng-row-static"><span class="mng-ico" aria-hidden="true">' + ico('folder', 16) + '</span><span class="mng-text"><span class="mng-label">' + esc(t('blog.manage.categories', 'Manage Categories')) + '</span></span><span class="mng-chev">' + ico('chevron-right', 14) + '</span></div>' +
-        '<div class="mng-row mng-row-static"><span class="mng-ico" aria-hidden="true">' + ico('share-2', 16) + '</span><span class="mng-text"><span class="mng-label">' + esc(t('blog.manage.share', 'Share Blog')) + '</span></span><span class="mng-chev">' + ico('chevron-right', 14) + '</span></div>' +
+        '<div class="mng-row mng-row-static"><span class="mng-ico" aria-hidden="true">' + ico('pen-line', 16) + '</span><span class="mng-text"><span class="mng-label">' + esc(t('blog.manage.editHome', 'Edit Home')) + '</span></span><span class="mng-chev">' + ico('chevron-right', 16) + '</span></div>' +
+        '<div class="mng-row mng-row-static"><span class="mng-ico" aria-hidden="true">' + ico('folder', 16) + '</span><span class="mng-text"><span class="mng-label">' + esc(t('blog.manage.categories', 'Manage Categories')) + '</span></span><span class="mng-chev">' + ico('chevron-right', 16) + '</span></div>' +
+        '<div class="mng-row mng-row-static"><span class="mng-ico" aria-hidden="true">' + ico('share-2', 16) + '</span><span class="mng-text"><span class="mng-label">' + esc(t('blog.manage.share', 'Share Blog')) + '</span></span><span class="mng-chev">' + ico('chevron-right', 16) + '</span></div>' +
       '</div></div>' +
       '<div class="blog-posts-view view-' + mode + ' preview-posts" data-preview-posts="' + mode + '">' +
         '<div class="blog-posts-head"><h2>' + esc(t('blog.posts.title', 'Posts')) + '</h2><span class="view-mode-chip">' + ico(viewIcon(mode), 13) + '<span>' + esc(viewLabel(mode)) + '</span></span></div>' +
@@ -457,13 +462,13 @@
       '<p class="share-copy-msg help" id="share-copy-msg" role="status" aria-live="polite"></p>' +
       '<div class="share-grid">' +
         '<div class="qr-card" data-qr-card="1" data-share-qr="1">' + qr +
-          '<p class="qr-caption">' + ico('qr-code', 14) + '<span>' + esc(t('blog.share.qrCaption', 'Scan to open @{handle}’s blog', { handle: handle })) + '</span></p></div>' +
+          '<p class="qr-caption">' + ico('qr-code', 16) + '<span>' + esc(t('blog.share.qrCaption', 'Scan to open @{handle}’s blog', { handle: handle })) + '</span></p></div>' +
         '<div class="share-side">' +
           '<button type="button" class="btn share-native-btn" id="share-native-btn" data-action="blog-share-native" data-share-supported="' + (canShare ? 'true' : 'false') + '"' + (canShare ? '' : ' disabled aria-disabled="true"') + '>' + ico('share-2', 16) + '<span>' + esc(t('blog.share.native', 'Share…')) + '</span></button>' +
           '<p class="help" data-share-hint="1">' + esc(canShare ? t('blog.share.nativeReady', 'Opens your device’s share sheet (navigator.share).') : t('blog.share.nativeUnavailable', 'Native share isn’t available in this browser — copy the link instead.')) + '</p>' +
           '<div class="share-meta">' +
-            '<span class="share-meta-row">' + ico('link', 14) + '<span>#' + esc('/u/' + handle) + '</span></span>' +
-            '<span class="share-meta-row">' + ico('share-2', 14) + '<span>' + esc(title) + '</span></span>' +
+            '<span class="share-meta-row">' + ico('link', 16) + '<span>#' + esc('/u/' + handle) + '</span></span>' +
+            '<span class="share-meta-row">' + ico('share-2', 16) + '<span>' + esc(title) + '</span></span>' +
           '</div>' +
         '</div>' +
       '</div>';
