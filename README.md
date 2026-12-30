@@ -22,28 +22,34 @@ This repository (`prod-dev51/crevia-2`) is the **isolated Phase 0 scaffold**. It
 | `config.js` | Public config only — Supabase URL + publishable/anon key (no secrets) |
 | `vendor/supabase.js` | `@supabase/supabase-js` 2.58.0 UMD bundle (vendored, no build step, no CDN dependency) |
 | `js/i18n.js` | Dictionary-driven i18n — **English + 한국어 active** (`EN / KO` toggle in drawer & settings), more locales shown “Coming soon” |
-| `js/core.js` | Router (`#/…`), auth/session, gates, theme/font/language prefs (localStorage + `profiles.user_preferences`), support tickets, visitor tracking, topbar / 5-tab bottom bar |
+| `js/core.js` | Router (`#/…`), auth/session, gates, theme/font/language prefs (localStorage + `profiles.user_preferences`), support tickets, visitor tracking, topbar (Search · **CreviBot** · Settings · Menu) / 5-tab bottom bar, CreviBot FAQ sheet |
+| `js/icons.js` | Bundled Lucide-style inline SVG line icons (1.75 stroke, `currentColor`, 16/18/20/22 px, zero CDN) + `bee-home` (original honeybee line icon for the Home tab) |
+| `assets/mascots/` | Official Crevia honeybee robot mascots (standalone SVG): `crevibot.svg` (warm yellow + mint hero), `crevibot-face.svg` (header face icon, 22–24 px), `crevia-guardian.svg` (deep navy + gold guard honeybee, admin-only), `bee-home-line.svg` (monochrome line bee, `currentColor`, 1.75) |
+| `js/captcha.js` | Modular CAPTCHA adapter (providers `hcaptcha` · `turnstile` · `recaptcha_v2` · `none`): risk-triggered UI only (3+ failed logins · rate-limit · bot/signup signal), honest unconfigured notice, 15-min lockout banner, server-side token verification via `verify-captcha` |
 | `js/ads.js` | Modular ad engine: 4 slots (`home_feed`, `blog_list`, `post_bottom`, `desktop_sidebar`), providers `google_adsense` / `affiliate` (categories fashion/beauty/goods/digital_services). **Hard safety gate:** `ads_enabled AND ads_approved` (both default false). Normal users see nothing while closed; admin-only dashed preview. Zero external ad requests |
 | `js/views-auth.js` | Sign in / sign up / email verification + resend / forgot + reset password / Google & GitHub OAuth (honest “Setup needed” badge) / Request Access (HMAC IP note) / pending · rejected · suspended screens with Contact Support |
 | `js/views-blog.js` | Personal blog creation wizard (1 blog per account, unique `@handle`, slug, avatar upload via `crevia2-avatars`, quota check), public blog page `#/u/<handle>` + owner bar |
-| `js/views-nav.js` | **Hamburger `☰` dashboard drawer** (profile, real visitor stats, 5 quick actions, 7-day SVG chart, *Exclude my own visits*, content counts, storage meter, services, admin link, EN/KO, theme) + bottom-tab views **Home · Explore · Write · Following · Alerts** + `#/search` |
+| `js/views-nav.js` | **Hamburger menu dashboard drawer** (profile, real visitor stats, 5 circular quick actions, 7-day smooth SVG line chart with honest flat 0-line, *Exclude my own visits*, icon list rows, storage meter, services, admin-only section incl. Crevia Guardian, EN/KO, theme) + bottom-tab views **Home (honeybee line icon) · Explore · Write · Following · Alerts** + `#/search` |
 | `js/views-settings.js` | Naver-Cafe-style Settings — 5 groups: **Account** (Account info · Edit profile · Login & security · Blog management · Storage management), **Notifications**, **Preferences**, **Support**, **Account actions** |
-| `js/views-admin.js` | Admin Console (`#/admin/<tab>`): Signup Queue (shared-IP signal badge, shared-network exception, approve/reject), Members (suspend/unsuspend), Beta Settings, Inbox & Tickets, Ads & Monetization, Audit Log |
+| `js/views-admin.js` | Admin Console (`#/admin/<tab>`): Signup Queue (shared-IP signal badge, shared-network exception, approve/reject), Members (suspend/unsuspend), Beta Settings, Inbox & Tickets, Ads & Monetization, Audit Log, **Crevia Guardian** (admin-only blueprint + CAPTCHA stats cards, `Coming soon · Separate Future Phase`) |
 | `js/boot.js` | Bootstraps theme/font/language and starts the app |
 | `supabase/001_phase1_patch.sql` | Idempotent patch on top of `000_phase0_schema.sql` (prefs column, support RPC + `'feature'` category, suspend/unsuspend RPCs, avatars bucket + RLS, ads settings/slots skeleton, `get_my_blog_stats`) |
 | `supabase/functions/signup-ip-check/index.ts` | Deno Edge Function: JWT check → HMAC-SHA256 IP hash (`IP_HASH_SECRET`) → hashed-IP rate limit → `submit_signup_request` (never stores/returns raw IP) |
+| `supabase/functions/verify-captcha/index.ts` | Deno Edge Function (not deployed yet): server-side CAPTCHA token verification, single-use SHA-256 replay guard (`used_captcha_tokens`), 5-failure/15-min lockout, `captcha_events` logging, never grants roles |
+| `supabase/002_phase1_captcha_events.sql` | Idempotent CAPTCHA blueprint (validated locally only, **not applied to live DB**): `captcha_events` (admin-only RLS), `used_captcha_tokens`, `security_alert` hook into admin inbox, `get_captcha_stats()` |
+| `docs/CREVIA_GUARDIAN_PLAN.md` | Admin-only Crevia Guardian architecture note (10 rotating decoys, preserve→retire→rotate, guardrails, strict AI safety rule) + CAPTCHA adapter blueprint |
 | `docs/PHASE1_LAUNCH_CHECKLIST.md` | Exact owner actions to go live (patch, Edge Function, OAuth apps, admin bootstrap, Pages deploy) |
 
 ### 0.2 Routes
 
 `#/signin` `#/signup` `#/forgot` `#/verify` `#/reset-password` `#/request` `#/pending` `#/rejected` `#/suspended` `#/create-blog`
-`#/home` `#/explore` `#/write` `#/following` `#/alerts` `#/search` `#/settings` (`?panel=…` deep links to a settings sheet) `#/u/<handle>` (public blog) `#/admin/{queue|members|settings|inbox|ads|audit}`
+`#/home` `#/explore` `#/write` `#/following` `#/alerts` `#/search` `#/settings` (`?panel=…` deep links to a settings sheet) `#/u/<handle>` (public blog) `#/admin/{queue|members|settings|inbox|ads|audit|guardian}`
 
 Legacy `#/my-blog` redirects to `#/u/<handle>`. There is **no separate My Page** — all personal management lives in the `☰` drawer.
 
 ### 0.3 Navigation (final)
 
-- **Top header:** Logo (`Crevia 2.0`) · Search (`🔍` → `#/search`, filters the public blog directory live) · Settings (`⚙️` → `#/settings`) · Hamburger (`☰`).
+- **Top header:** Logo (`Crevia 2.0`) · Search (line icon → `#/search`, filters the public blog directory live) · **CreviBot** (honeybee face mascot button → FAQ & Quick Guide + Contact Support / Report a Bug / Feature Request sheet with the `crevibot.svg` hero; `AI Chat · Coming soon`) · Settings (line icon → `#/settings`) · Menu (line icon). Menu icons are bundled Lucide-style line SVGs — zero color emoji.
 - **Bottom bar (5 tabs, both mobile & desktop):** Home · Explore · Write · Following · Alerts (unread badge from real `notifications`).
   Write / Following are clearly labelled **Coming soon** (Phase 2).
 - **Drawer (`☰`):** mobile `<1024px` full-screen overlay; desktop `≥1024px` side panel; slide transition, X / Escape / backdrop close.
@@ -52,7 +58,7 @@ Legacy `#/my-blog` redirects to `#/u/<handle>`. There is **no separate My Page**
 ### 0.4 Verification (local, not in repo)
 
 - **Playwright E2E + API suite** against a faithful mock Supabase backend that translates Auth/PostgREST/Functions/Storage calls into real SQL against PostgreSQL 16.2 running the actual `000` + `001` schema (RLS, triggers, SECURITY DEFINER RPCs all execute for real):
-  **10 scenario groups · 399 checks · 399 passed** (desktop 1280×800 + mobile 390×844, light + dark, zero console errors, zero horizontal overflow).
+  **12 scenario groups · 576 checks · 576 passed** (desktop 1280×800 + mobile 390×844, light + dark, zero console errors, zero horizontal overflow) — includes the UI v2 pass (Lucide icons / zero color emoji audit, line chart, circular quick actions, CreviBot sheet, admin-only Crevia Guardian) and the CAPTCHA adapter (risk-triggered challenge EN/KO light/dark, honest unconfigured state, lockout, server verify / replay / forged flags / RLS stats).
 - **SQL patch validation** on PostgreSQL 16.2 (`000` → `001` → `001` re-run → `001` again after edits): **110/110 checks with storage mock, 101/101 without storage schema**, 0 failed, idempotent.
 - **Secret scan** of the repository: zero secrets / private keys / JWTs / DB URLs; `config.js` holds only the public project URL + publishable key.
 - **Crevia v1.0 untouched** (separate repo & Supabase project; not read/written by Phase 1 code or tests).

@@ -11,7 +11,8 @@
   var esc = C2.esc;
   var st = C2.state;
 
-  var CHEV = '<span class="chev" aria-hidden="true">›</span>';
+  function ico(name, size) { return C2.icon(name, size || 18); }
+  var CHEV = '<span class="chev" aria-hidden="true">' + ico('chevron-right', 16) + '</span>';
 
   var ANNOUNCEMENTS = [
     { date: 'Dec 30, 2026', title: 'Crevia 2.0 Phase 1 beta is live', body: 'Email, Google and GitHub sign-in, approval-gated access requests, personal blog setup, the admin console and Contact Support are open.' },
@@ -21,8 +22,13 @@
 
   /* --------------------------------------------------------------- helpers */
 
-  function rowLink(panel, label, sub, value) {
+  function rowIcon(name) {
+    return '<span class="srow-ico" aria-hidden="true">' + ico(name, 18) + '</span>';
+  }
+
+  function rowLink(panel, label, sub, value, icon) {
     return '<button type="button" class="srow" data-action="settings-open" data-panel="' + panel + '">' +
+      (icon ? rowIcon(icon) : '') +
       '<span class="srow-main"><span class="srow-label">' + esc(label) + '</span>' +
       (sub ? '<span class="srow-sub">' + esc(sub) + '</span>' : '') + '</span>' +
       '<span class="srow-side">' + (value ? '<span class="srow-value">' + value + '</span>' : '') + CHEV + '</span></button>';
@@ -33,15 +39,17 @@
       '<span class="switch-knob" aria-hidden="true"></span></button>';
   }
 
-  function rowToggle(pref, label, sub, checked) {
+  function rowToggle(pref, label, sub, checked, icon) {
     return '<div class="srow srow-toggle">' +
+      (icon ? rowIcon(icon) : '') +
       '<span class="srow-main"><span class="srow-label">' + esc(label) + '</span>' + (sub ? '<span class="srow-sub">' + esc(sub) + '</span>' : '') + '</span>' +
       '<span class="srow-side">' + switchBtn('data-action="pref-toggle" data-pref="' + pref + '"', checked, label) + '</span></div>';
   }
 
-  function rowSubToggle(pref, label, sub, checked) {
+  function rowSubToggle(pref, label, sub, checked, icon) {
     return '<div class="srow srow-sub srow-toggle">' +
-      '<span class="sub-branch" aria-hidden="true">└</span>' +
+      '<span class="sub-branch" aria-hidden="true">' + ico('corner-down-right', 16) + '</span>' +
+      (icon ? rowIcon(icon) : '') +
       '<span class="srow-main"><span class="srow-label">' + esc(label) + '</span>' + (sub ? '<span class="srow-sub">' + esc(sub) + '</span>' : '') + '</span>' +
       '<span class="srow-side">' + switchBtn('data-action="pref-toggle" data-pref="' + pref + '"', checked, label) + '</span></div>';
   }
@@ -95,7 +103,8 @@
     var pushMsg = st.settings.pushMsg ? C2.alertHtml(push.permission === 'denied' || !push.supported ? 'warn' : 'ok', st.settings.pushMsg) : '';
 
     var quietRow = '<div class="srow srow-sub srow-toggle">' +
-      '<span class="sub-branch" aria-hidden="true">└</span>' +
+      '<span class="sub-branch" aria-hidden="true">' + ico('corner-down-right', 16) + '</span>' +
+      rowIcon('moon') +
       '<span class="srow-main"><span class="srow-label">' + esc(t('settings.row.quietHours.label')) + '</span><span class="srow-sub">' + esc(t('settings.row.quietHours.sub')) + '</span></span>' +
       '<span class="srow-side"><span class="srow-value srow-value-mint" id="quiet-hours-value">' + quietLabel() + '</span>' +
       switchBtn('data-action="pref-toggle" data-pref="quiet_hours_enabled"', !!prefs.quiet_hours_enabled, 'Quiet hours') + '</span></div>';
@@ -107,42 +116,44 @@
     }
 
     var permAction = '';
-    if (push.supported && push.permission === 'default') permAction = '<button type="button" class="link-btn srow-link" data-action="push-request">Enable ›</button>';
-    else if (push.supported && push.permission === 'denied') permAction = '<button type="button" class="link-btn srow-link" data-action="push-request">Retry ›</button>';
+    if (push.supported && push.permission === 'default') permAction = '<button type="button" class="link-btn srow-link" data-action="push-request">Enable ' + ico('chevron-right', 16) + '</button>';
+    else if (push.supported && push.permission === 'denied') permAction = '<button type="button" class="link-btn srow-link" data-action="push-request">Retry ' + ico('chevron-right', 16) + '</button>';
 
     var html = '<section class="settings-page">' +
       '<header class="page-head">' +
-        '<a class="icon-btn back-btn" href="#/" aria-label="Back">←</a>' +
+        '<a class="icon-btn back-btn" href="#/" aria-label="Back">' + ico('arrow-left', 18) + '</a>' +
         '<div><h1>' + esc(t('settings.title')) + '</h1><p class="muted">' + esc(t('settings.subtitle')) + '</p></div>' +
       '</header>' +
 
       // 1 · Account
       '<div class="settings-group card" role="group" aria-labelledby="grp-account">' +
         '<h2 class="group-title" id="grp-account">' + esc(t('settings.group.account')) + '</h2>' +
-        rowLink('account-info', t('settings.row.accountInfo.label'), t('settings.row.accountInfo.sub'), esc(p.email || '')) +
-        rowLink('edit-profile', t('settings.row.editProfile.label'), t('settings.row.editProfile.sub'), esc(p.display_name || '—')) +
-        rowLink('security', t('settings.row.security.label'), t('settings.row.security.sub'), esc(providerLabel())) +
-        rowLink('blog', t('settings.row.blog.label'), t('settings.row.blog.sub'), p.handle ? '@' + esc(p.handle) : '—') +
-        rowLink('storage', t('settings.row.storage.label'), t('settings.row.storage.sub'), esc(C2.fmtMb(used)) + ' / ' + esc(C2.fmtMb(quota))) +
+        rowLink('account-info', t('settings.row.accountInfo.label'), t('settings.row.accountInfo.sub'), esc(p.email || ''), 'user') +
+        rowLink('edit-profile', t('settings.row.editProfile.label'), t('settings.row.editProfile.sub'), esc(p.display_name || '—'), 'square-pen') +
+        rowLink('security', t('settings.row.security.label'), t('settings.row.security.sub'), esc(providerLabel()), 'lock') +
+        rowLink('blog', t('settings.row.blog.label'), t('settings.row.blog.sub'), p.handle ? '@' + esc(p.handle) : '—', 'notebook-pen') +
+        rowLink('storage', t('settings.row.storage.label'), t('settings.row.storage.sub'), esc(C2.fmtMb(used)) + ' / ' + esc(C2.fmtMb(quota)), 'hard-drive') +
       '</div>' +
 
       // 2 · Notifications
       '<div class="settings-group card" role="group" aria-labelledby="grp-notifications">' +
         '<h2 class="group-title" id="grp-notifications">' + esc(t('settings.group.notifications')) + '</h2>' +
-        rowToggle('notify_comments', t('settings.row.notifyComments.label'), t('settings.row.notifyComments.sub'), !!prefs.notify_comments) +
-        rowToggle('notify_likes', t('settings.row.notifyLikes.label'), t('settings.row.notifyLikes.sub'), !!prefs.notify_likes) +
-        rowToggle('notify_followers', t('settings.row.notifyFollowers.label'), t('settings.row.notifyFollowers.sub'), !!prefs.notify_followers) +
+        rowToggle('notify_comments', t('settings.row.notifyComments.label'), t('settings.row.notifyComments.sub'), !!prefs.notify_comments, 'message-square') +
+        rowToggle('notify_likes', t('settings.row.notifyLikes.label'), t('settings.row.notifyLikes.sub'), !!prefs.notify_likes, 'heart') +
+        rowToggle('notify_followers', t('settings.row.notifyFollowers.label'), t('settings.row.notifyFollowers.sub'), !!prefs.notify_followers, 'user-plus') +
         '<div class="srow srow-toggle">' +
+          rowIcon('bell') +
           '<span class="srow-main"><span class="srow-label">' + esc(t('settings.row.push.label')) + '</span><span class="srow-sub">' + esc(t('settings.row.push.sub')) + '</span></span>' +
           '<span class="srow-side"><span class="srow-value srow-value-mint" id="push-effective">' + (push.effective ? t('common.on') : t('common.off')) + '</span>' +
           switchBtn('data-action="push-toggle" id="push-toggle"', push.effective, 'Push notifications') + '</span>' +
         '</div>' +
         '<div class="srow srow-sub">' +
-          '<span class="sub-branch" aria-hidden="true">└</span>' +
+          '<span class="sub-branch" aria-hidden="true">' + ico('corner-down-right', 16) + '</span>' +
+          rowIcon('shield-check') +
           '<span class="srow-main"><span class="srow-label">' + esc(t('settings.row.pushPermission.label')) + '</span><span class="srow-sub">' + esc(t('settings.row.pushPermission.sub')) + '</span></span>' +
           '<span class="srow-side"><span class="srow-value" id="push-permission">' + esc(push.label) + '</span>' + permAction + '</span>' +
         '</div>' +
-        rowSubToggle('push_preview', t('settings.row.pushPreview.label'), t('settings.row.pushPreview.sub'), !!prefs.push_preview) +
+        rowSubToggle('push_preview', t('settings.row.pushPreview.label'), t('settings.row.pushPreview.sub'), !!prefs.push_preview, 'eye') +
         quietRow +
         (pushMsg ? '<div class="srow-msg" id="push-msg">' + pushMsg + '</div>' : '<div class="srow-msg" id="push-msg"></div>') +
       '</div>' +
@@ -151,35 +162,36 @@
       '<div class="settings-group card" role="group" aria-labelledby="grp-preferences">' +
         '<h2 class="group-title" id="grp-preferences">' + esc(t('settings.group.preferences')) + '</h2>' +
         '<div class="srow srow-toggle">' +
+          rowIcon('moon') +
           '<span class="srow-main"><span class="srow-label">' + esc(t('settings.row.darkMode.label')) + '</span><span class="srow-sub">' + esc(t('settings.row.darkMode.sub')) + '</span></span>' +
           '<span class="srow-side">' + switchBtn('data-action="theme-toggle" id="settings-dark-toggle"', theme === 'dark', 'Dark mode') + '</span>' +
         '</div>' +
-        rowLink('language', t('settings.row.language.label'), t('settings.row.language.sub'), prefs.language === 'ko' ? '한국어' : 'English') +
-        rowLink('font-size', t('settings.row.fontSize.label'), t('settings.row.fontSize.sub'), esc(fontLabel(prefs.font_size))) +
-        rowLink('writing', t('settings.row.writing.label'), t('settings.row.writing.sub'), prefs.default_post_view === 'compact' ? 'Compact' : 'Card') +
-        rowToggle('video_autoplay', t('settings.row.autoplay.label'), t('settings.row.autoplay.sub'), !!prefs.video_autoplay) +
-        rowLink('privacy-ads', t('settings.row.privacy.label'), t('settings.row.privacy.sub'), 'Ads off') +
-        rowLink('blocked', t('settings.row.blocked.label'), t('settings.row.blocked.sub'), '0') +
+        rowLink('language', t('settings.row.language.label'), t('settings.row.language.sub'), prefs.language === 'ko' ? '한국어' : 'English', 'languages') +
+        rowLink('font-size', t('settings.row.fontSize.label'), t('settings.row.fontSize.sub'), esc(fontLabel(prefs.font_size)), 'type') +
+        rowLink('writing', t('settings.row.writing.label'), t('settings.row.writing.sub'), prefs.default_post_view === 'compact' ? 'Compact' : 'Card', 'sliders-horizontal') +
+        rowToggle('video_autoplay', t('settings.row.autoplay.label'), t('settings.row.autoplay.sub'), !!prefs.video_autoplay, 'play') +
+        rowLink('privacy-ads', t('settings.row.privacy.label'), t('settings.row.privacy.sub'), 'Ads off', 'megaphone') +
+        rowLink('blocked', t('settings.row.blocked.label'), t('settings.row.blocked.sub'), '0', 'ban') +
       '</div>' +
 
       // 4 · Support
       '<div class="settings-group card" role="group" aria-labelledby="grp-support">' +
         '<h2 class="group-title" id="grp-support">' + esc(t('settings.group.support')) + '</h2>' +
-        rowLink('announcements', t('settings.row.announcements.label'), t('settings.row.announcements.sub'), '') +
-        '<button type="button" class="srow" data-action="settings-contact"><span class="srow-main"><span class="srow-label">' + esc(t('settings.row.contact.label')) + '</span><span class="srow-sub">' + esc(t('settings.row.contact.sub')) + '</span></span><span class="srow-side">' + CHEV + '</span></button>' +
-        '<button type="button" class="srow" data-action="support-preset" data-cat="bug" data-prefix="Bug: "><span class="srow-main"><span class="srow-label">' + esc(t('settings.row.bug.label')) + '</span><span class="srow-sub">' + esc(t('settings.row.bug.sub')) + '</span></span><span class="srow-side">' + CHEV + '</span></button>' +
-        '<button type="button" class="srow" data-action="support-preset" data-cat="feature" data-prefix="Feature request: "><span class="srow-main"><span class="srow-label">' + esc(t('settings.row.feature.label')) + '</span><span class="srow-sub">' + esc(t('settings.row.feature.sub')) + '</span></span><span class="srow-side">' + CHEV + '</span></button>' +
-        rowLink('terms', t('settings.row.terms.label'), t('settings.row.terms.sub'), '') +
-        rowLink('privacy-policy', t('settings.row.privacyPolicy.label'), t('settings.row.privacyPolicy.sub'), '') +
-        rowLink('guidelines', t('settings.row.guidelines.label'), t('settings.row.guidelines.sub'), '') +
-        rowLink('app-info', t('settings.row.appInfo.label'), t('settings.row.appInfo.sub'), 'v' + C2.VERSION) +
+        rowLink('announcements', t('settings.row.announcements.label'), t('settings.row.announcements.sub'), '', 'megaphone') +
+        '<button type="button" class="srow" data-action="settings-contact">' + rowIcon('message-circle') + '<span class="srow-main"><span class="srow-label">' + esc(t('settings.row.contact.label')) + '</span><span class="srow-sub">' + esc(t('settings.row.contact.sub')) + '</span></span><span class="srow-side">' + CHEV + '</span></button>' +
+        '<button type="button" class="srow" data-action="support-preset" data-cat="bug" data-prefix="Bug: ">' + rowIcon('bug') + '<span class="srow-main"><span class="srow-label">' + esc(t('settings.row.bug.label')) + '</span><span class="srow-sub">' + esc(t('settings.row.bug.sub')) + '</span></span><span class="srow-side">' + CHEV + '</span></button>' +
+        '<button type="button" class="srow" data-action="support-preset" data-cat="feature" data-prefix="Feature request: ">' + rowIcon('lightbulb') + '<span class="srow-main"><span class="srow-label">' + esc(t('settings.row.feature.label')) + '</span><span class="srow-sub">' + esc(t('settings.row.feature.sub')) + '</span></span><span class="srow-side">' + CHEV + '</span></button>' +
+        rowLink('terms', t('settings.row.terms.label'), t('settings.row.terms.sub'), '', 'scroll-text') +
+        rowLink('privacy-policy', t('settings.row.privacyPolicy.label'), t('settings.row.privacyPolicy.sub'), '', 'shield-check') +
+        rowLink('guidelines', t('settings.row.guidelines.label'), t('settings.row.guidelines.sub'), '', 'users') +
+        rowLink('app-info', t('settings.row.appInfo.label'), t('settings.row.appInfo.sub'), 'v' + C2.VERSION, 'info') +
       '</div>' +
 
       // 5 · Account actions
       '<div class="settings-group card" role="group" aria-labelledby="grp-actions">' +
         '<h2 class="group-title" id="grp-actions">' + esc(t('settings.group.actions')) + '</h2>' +
-        '<button type="button" class="srow" data-action="signout"><span class="srow-main"><span class="srow-label">' + esc(t('settings.row.logout.label')) + '</span><span class="srow-sub">' + esc(t('settings.row.logout.sub')) + '</span></span><span class="srow-side">' + CHEV + '</span></button>' +
-        '<button type="button" class="srow srow-danger" data-action="settings-open" data-panel="delete-account"><span class="srow-main"><span class="srow-label">' + esc(t('settings.row.deleteAccount.label')) + '</span><span class="srow-sub">' + esc(t('settings.row.deleteAccount.sub')) + '</span></span><span class="srow-side">' + CHEV + '</span></button>' +
+        '<button type="button" class="srow" data-action="signout">' + rowIcon('log-out') + '<span class="srow-main"><span class="srow-label">' + esc(t('settings.row.logout.label')) + '</span><span class="srow-sub">' + esc(t('settings.row.logout.sub')) + '</span></span><span class="srow-side">' + CHEV + '</span></button>' +
+        '<button type="button" class="srow srow-danger" data-action="settings-open" data-panel="delete-account">' + rowIcon('trash-2') + '<span class="srow-main"><span class="srow-label">' + esc(t('settings.row.deleteAccount.label')) + '</span><span class="srow-sub">' + esc(t('settings.row.deleteAccount.sub')) + '</span></span><span class="srow-side">' + CHEV + '</span></button>' +
       '</div>' +
 
       '<p class="prefs-sync" id="prefs-sync-note" data-sync="' + esc(st.prefsSync) + '">' + esc(st.prefsSync === 'server' ? t('settings.sync.server') : t('settings.sync.local')) + '</p>' +
@@ -320,7 +332,7 @@
 
       case 'blocked':
         return { title: 'Blocked accounts', html:
-          '<div class="empty-state"><div class="big-icon" aria-hidden="true">🚫</div><p><strong>No blocked accounts</strong></p><p class="muted">You haven’t blocked anyone.</p>' + C2.badge(t('common.comingSoon'), 'neutral') + '</div>' +
+          '<div class="empty-state"><div class="big-icon" aria-hidden="true">' + ico('ban', 22) + '</div><p><strong>No blocked accounts</strong></p><p class="muted">You haven’t blocked anyone.</p>' + C2.badge(t('common.comingSoon'), 'neutral') + '</div>' +
           '<p class="help">Blocking arrives with Phase 2 comments and follows. Until then this list stays empty.</p>' };
 
       case 'announcements':
@@ -380,8 +392,8 @@
     var s = sheetBody(panel);
     return '<div class="sheet-backdrop" data-action="sheet-close" aria-hidden="true"></div>' +
       '<section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" data-panel="' + esc(panel) + '">' +
-        '<header class="sheet-head"><button type="button" class="icon-btn" data-action="sheet-close" aria-label="Back">←</button><h2 id="sheet-title">' + esc(s.title) + '</h2>' +
-        '<button type="button" class="icon-btn sheet-x" data-action="sheet-close" aria-label="Close">✕</button></header>' +
+        '<header class="sheet-head"><button type="button" class="icon-btn" data-action="sheet-close" aria-label="Back">' + ico('arrow-left', 18) + '</button><h2 id="sheet-title">' + esc(s.title) + '</h2>' +
+        '<button type="button" class="icon-btn sheet-x" data-action="sheet-close" aria-label="Close">' + ico('x', 18) + '</button></header>' +
         '<div class="sheet-body">' + s.html + '</div>' +
       '</section>';
   }

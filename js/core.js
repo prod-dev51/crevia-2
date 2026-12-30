@@ -53,6 +53,8 @@
     authMode: 'signin',
     authNotice: null,
     authBusy: false,
+    authError: null,
+    captcha: null,
     pendingEmail: null,
     verifyNotice: null,
     recovery: false,
@@ -71,6 +73,7 @@
     unreadCount: 0,
     drawerOpen: false,
     _drawerShown: false,
+    creviBotOpen: false,
     drawerStatsTab: 'views',
     admin: { tab: 'queue', queueFilter: 'pending', memberPanel: null, flash: null },
     booted: false
@@ -81,6 +84,11 @@
   C2.views = {};
 
   /* ------------------------------------------------------------------ utils */
+
+  /** Bundled Lucide-style line icon (js/icons.js). Uniform 1.75 stroke, currentColor. */
+  C2.icon = function (name, size, cls) {
+    return (window.C2_ICONS && window.C2_ICONS.svg) ? window.C2_ICONS.svg(name, size, cls) : '';
+  };
 
   C2.esc = function (v) {
     return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
@@ -192,9 +200,7 @@
     btn.setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode');
     btn.setAttribute('title', dark ? 'Switch to light mode' : 'Switch to dark mode');
     btn.setAttribute('aria-pressed', dark ? 'true' : 'false');
-    btn.innerHTML = dark
-      ? '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="currentColor"/><g stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"/></g></svg>'
-      : '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20.2 14.6A8.4 8.4 0 0 1 9.4 3.8a8.4 8.4 0 1 0 10.8 10.8Z" fill="currentColor"/></svg>';
+    btn.innerHTML = C2.icon(dark ? 'sun' : 'moon', 18);
   };
 
   /* ------------------------------------------------------------------ prefs */
@@ -391,8 +397,11 @@
     st.admin.memberPanel = null; st.admin.flash = null;
     st.settings.sheet = null;
     st.myStats = null; st.unreadCount = 0;
+    st.authError = null; st.captcha = null;
     st.drawerOpen = false; st._drawerShown = false;
+    st.creviBotOpen = false;
     if (C2.clearDrawer) C2.clearDrawer();
+    if (C2.renderCreviBot) C2.renderCreviBot();
   };
 
   C2.loadProfile = async function (uid) {
@@ -585,23 +594,24 @@
   };
 
   C2.view_loadError = function (msg, retry) {
-    return '<section class="center-card card" role="alert"><div class="big-icon">⚠️</div><h1>Something interrupted the page</h1><p class="muted">' + esc(msg) + '</p>' +
+    return '<section class="center-card card" role="alert"><div class="big-icon" aria-hidden="true">' + C2.icon('triangle-alert', 22) + '</div><h1>Something interrupted the page</h1><p class="muted">' + esc(msg) + '</p>' +
       (retry ? '<div class="btn-row"><button class="btn primary" data-action="refresh-context">Try again</button><button class="btn" data-action="signout">Sign out</button></div>' : '') + '</section>';
   };
 
   /* ------------------------------------------------------------ topbar / nav */
 
   var NAV_TABS = [
-    { path: '/home', key: 'nav.home', ico: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>' },
-    { path: '/explore', key: 'nav.explore', ico: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m15.5 8.5-2.1 4.9-4.9 2.1 2.1-4.9Z" fill="currentColor"/></svg>' },
-    { path: '/write', key: 'nav.write', ico: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m14 6.5 3 3" stroke="currentColor" stroke-width="1.9"/></svg>' },
-    { path: '/following', key: 'nav.following', ico: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="9" cy="8.5" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3.5 19.5c.6-3 2.9-4.8 5.5-4.8s4.9 1.8 5.5 4.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M16.5 5.5a3 3 0 0 1 0 5.8M18.5 19.5c-.2-1.6-.7-2.9-1.6-3.9 2.1.2 3.4 1.9 3.8 3.9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>' },
-    { path: '/alerts', key: 'nav.alerts', ico: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 16.5V11a6 6 0 1 1 12 0v5.5l1.5 1.5h-15Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M10 20a2.2 2.2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>' }
+    { path: '/home', key: 'nav.home', ico: C2.icon('bee-home', 20) },
+    { path: '/explore', key: 'nav.explore', ico: C2.icon('compass', 20) },
+    { path: '/write', key: 'nav.write', ico: C2.icon('square-pen', 20) },
+    { path: '/following', key: 'nav.following', ico: C2.icon('users', 20) },
+    { path: '/alerts', key: 'nav.alerts', ico: C2.icon('bell', 20) }
   ];
   C2.NAV_TABS = NAV_TABS;
-  var SEARCH_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>';
-  var MENU_SVG = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
-  var GEAR_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+  var SEARCH_SVG = C2.icon('search', 18);
+  var MENU_SVG = C2.icon('menu', 20);
+  var GEAR_SVG = C2.icon('settings', 18);
+  var BOT_SVG = '<img class="crevibot-face" src="assets/mascots/crevibot-face.svg" width="24" height="24" alt="" aria-hidden="true" draggable="false">';
 
   C2.renderTopbar = function () {
     var st = C2.state;
@@ -609,7 +619,9 @@
     var searchLink = document.getElementById('search-btn');
     var settingsLink = document.getElementById('settings-btn');
     var menuBtn = document.getElementById('menu-btn');
+    var botBtn = document.getElementById('crevibot-btn');
     if (searchLink) { searchLink.innerHTML = SEARCH_SVG; searchLink.setAttribute('aria-label', t('nav.search')); searchLink.setAttribute('title', t('nav.search')); }
+    if (botBtn) { botBtn.innerHTML = BOT_SVG; botBtn.setAttribute('aria-label', 'CreviBot'); botBtn.setAttribute('title', 'CreviBot'); botBtn.setAttribute('aria-expanded', st.creviBotOpen ? 'true' : 'false'); }
     if (settingsLink) { settingsLink.innerHTML = GEAR_SVG; settingsLink.setAttribute('aria-label', t('nav.settings')); settingsLink.setAttribute('title', t('nav.settings')); settingsLink.hidden = !st.session; }
     if (menuBtn) {
       menuBtn.innerHTML = MENU_SVG;
@@ -629,6 +641,7 @@
     document.body.classList.toggle('has-bottomnav', !!st.session);
     C2.updateThemeButton();
     if (C2.renderDrawer) C2.renderDrawer();
+    if (C2.state.creviBotOpen && C2.renderCreviBot) C2.renderCreviBot();
   };
 
   /* ------------------------------------------------------------ support C2 */
@@ -670,6 +683,103 @@
         (tickets.length ? tickets.map(C2.ticketHtml).join('') : '<p class="empty">No tickets yet.</p>') +
       '</div>' +
     '</section>';
+  };
+
+  /* ------------------------------------------------------------- CreviBot */
+  /* Before AI is connected: a calm FAQ + Quick Guide + Contact Support sheet.
+   * Zero fake AI chat, zero paid APIs. Works signed in or signed out. */
+
+  C2.renderCreviBot = function () {
+    var root = document.getElementById('crevibot-root');
+    if (!root) return;
+    var st = C2.state;
+    var botBtn = document.getElementById('crevibot-btn');
+    if (botBtn) botBtn.setAttribute('aria-expanded', st.creviBotOpen ? 'true' : 'false');
+    if (!st.creviBotOpen) {
+      if (root.innerHTML) root.innerHTML = '';
+      document.documentElement.classList.remove('crevibot-open');
+      return;
+    }
+    var faq = [1, 2, 3, 4].map(function (i) {
+      return '<details class="faq-item">' +
+        '<summary class="faq-q"><span>' + esc(t('crevibot.q' + i)) + '</span><span class="faq-chev" aria-hidden="true">' + C2.icon('chevron-down', 16) + '</span></summary>' +
+        '<p class="faq-a">' + esc(t('crevibot.a' + i)) + '</p></details>';
+    }).join('');
+    var guide = [
+      ['bee-home', t('crevibot.g1')],
+      ['compass', t('crevibot.g2')],
+      ['notebook-pen', t('crevibot.g3')],
+      ['menu', t('crevibot.g4')],
+      ['settings', t('crevibot.g5')]
+    ].map(function (g) {
+      return '<li class="guide-row"><span class="guide-ico" aria-hidden="true">' + C2.icon(g[0], 18) + '</span><span>' + esc(g[1]) + '</span></li>';
+    }).join('');
+    root.innerHTML = '<div class="sheet-backdrop crevi-backdrop" data-action="crevibot-close" aria-hidden="true"></div>' +
+      '<section class="sheet crevi-sheet" id="crevibot-modal" role="dialog" aria-modal="true" aria-labelledby="crevibot-title" data-crevibot="1">' +
+        '<header class="sheet-head crevi-head">' +
+          '<span class="crevi-mark" aria-hidden="true"><img class="crevi-hero" src="assets/mascots/crevibot.svg" width="42" height="42" alt="" draggable="false"></span>' +
+          '<div class="crevi-head-text"><h2 id="crevibot-title">' + esc(t('crevibot.title')) + '</h2>' +
+            '<span class="badge badge-neutral crevi-badge">' + esc(t('crevibot.aiSoon')) + '</span></div>' +
+          '<button type="button" class="icon-btn sheet-x crevi-x" data-action="crevibot-close" aria-label="' + esc(t('common.close')) + '">' + C2.icon('x', 18) + '</button>' +
+        '</header>' +
+        '<div class="sheet-body crevi-body">' +
+          '<p class="crevi-intro">' + esc(t('crevibot.intro')) + '</p>' +
+          '<h3 class="crevi-h">' + C2.icon('help-circle', 18) + '<span>' + esc(t('crevibot.faqTitle')) + '</span></h3>' +
+          '<div class="faq-list">' + faq + '</div>' +
+          '<h3 class="crevi-h">' + C2.icon('compass', 18) + '<span>' + esc(t('crevibot.guideTitle')) + '</span></h3>' +
+          '<ul class="guide-list">' + guide + '</ul>' +
+          '<div class="crevi-actions">' +
+            '<button type="button" class="btn primary" data-action="crevibot-contact" data-cat="general" data-prefix="">' + C2.icon('message-circle', 18) + '<span>' + esc(t('crevibot.contact')) + '</span></button>' +
+            '<button type="button" class="btn" data-action="crevibot-contact" data-cat="bug" data-prefix="Bug: ">' + C2.icon('bug', 18) + '<span>' + esc(t('crevibot.bug')) + '</span></button>' +
+            '<button type="button" class="btn" data-action="crevibot-contact" data-cat="feature" data-prefix="Feature request: ">' + C2.icon('lightbulb', 18) + '<span>' + esc(t('crevibot.feature')) + '</span></button>' +
+          '</div>' +
+          '<p class="crevi-note">' + C2.icon('info', 16) + '<span>' + esc(t('crevibot.note')) + '</span></p>' +
+        '</div>' +
+      '</section>';
+    document.documentElement.classList.add('crevibot-open');
+  };
+
+  C2.openCreviBot = function () {
+    var st = C2.state;
+    if (C2.closeDrawer) C2.closeDrawer(true);
+    st.creviBotOpen = true;
+    C2.renderCreviBot();
+    var modal = document.getElementById('crevibot-modal');
+    if (modal) {
+      setTimeout(function () {
+        var x = modal.querySelector('.crevi-x');
+        if (x) { try { x.focus({ preventScroll: true }); } catch (e) { x.focus(); } }
+      }, 60);
+    }
+  };
+
+  C2.closeCreviBot = function (restoreFocus) {
+    var st = C2.state;
+    if (!st.creviBotOpen) return;
+    st.creviBotOpen = false;
+    C2.renderCreviBot();
+    if (restoreFocus !== false) {
+      var b = document.getElementById('crevibot-btn');
+      if (b) { try { b.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+    }
+  };
+
+  C2.actions['crevibot-open'] = function () { C2.openCreviBot(); };
+  C2.actions['crevibot-close'] = function () { C2.closeCreviBot(); };
+  C2.actions['crevibot-contact'] = async function (el) {
+    var cat = (el && el.dataset && el.dataset.cat) || 'general';
+    var prefix = (el && el.dataset && el.dataset.prefix) || '';
+    C2.closeCreviBot(false);
+    if (!C2.state.session) {
+      C2.toast(t('crevibot.signinToContact'));
+      C2.go('/signin');
+      return;
+    }
+    C2.state.settings.supportPreset = (cat !== 'general' || prefix) ? { category: cat, subject: prefix } : null;
+    if (C2.parseRoute().path === '/settings') {
+      await C2.rerenderKeepScroll();
+    }
+    await C2.actions['open-support']();
   };
 
   C2.isMissingFunctionError = function (err) {
@@ -868,12 +978,14 @@
       if (fn) fn(el, e);
     });
     window.addEventListener('hashchange', function () {
+      if (C2.closeCreviBot) C2.closeCreviBot(false);
       if (C2.closeDrawer) C2.closeDrawer(true);
       window.scrollTo(0, 0);
       C2.requestRender();
     });
     document.addEventListener('keydown', function (e) {
       if (e.key !== 'Escape') return;
+      if (C2.state.creviBotOpen && C2.closeCreviBot) { C2.closeCreviBot(); return; }
       if (C2.state.drawerOpen && C2.closeDrawer) { C2.closeDrawer(); return; }
       if (C2.state.settings && C2.state.settings.sheet) {
         C2.state.settings.sheet = null;

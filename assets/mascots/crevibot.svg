@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96" role="img" aria-labelledby="crevibot-title">
+  <title id="crevibot-title">CreviBot — Crevia honeybee robot mascot</title>
+  <!-- Crevia original mascot · geometric honeybee robot · warm yellow + Crevia mint -->
+  <!-- wings (tiny geometric petals behind the head) -->
+  <path d="M28 42C14 40 4 30 8 20c4-9 18-4 24 12Z" fill="#D9F5EA" stroke="#1F8F6D" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M68 42c14-2 24-12 20-22-4-9-18-4-24 12Z" fill="#D9F5EA" stroke="#1F8F6D" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M22 32c4 2 8 6 10 10" fill="none" stroke="#8FDCC2" stroke-width="2" stroke-linecap="round"/>
+  <path d="M74 32c-4 2-8 6-10 10" fill="none" stroke="#8FDCC2" stroke-width="2" stroke-linecap="round"/>
+  <!-- antennae with mint bulb tips -->
+  <path d="M37 23c-2-6-5-10-9-12" fill="none" stroke="#1F2937" stroke-width="3" stroke-linecap="round"/>
+  <path d="M59 23c2-6 5-10 9-12" fill="none" stroke="#1F2937" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="27" cy="10.5" r="4" fill="#4FD1A5" stroke="#1F2937" stroke-width="2.4"/>
+  <circle cx="69" cy="10.5" r="4" fill="#4FD1A5" stroke="#1F2937" stroke-width="2.4"/>
+  <!-- striped honeybee abdomen below the head -->
+  <path d="M34 70h28c3 7 1 14-4 18H38c-5-4-7-11-4-18Z" fill="#FFC93C" stroke="#1F2937" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M36.6 78.5h22.8" fill="none" stroke="#1F8F6D" stroke-width="3.4" stroke-linecap="round"/>
+  <path d="M39.5 85.5h17" fill="none" stroke="#1F8F6D" stroke-width="3.4" stroke-linecap="round"/>
+  <!-- rounded visor head: warm yellow with a soft mint stripe -->
+  <clipPath id="crevibot-head-clip">
+    <rect x="20" y="22" width="56" height="52" rx="18"/>
+  </clipPath>
+  <rect x="20" y="22" width="56" height="52" rx="18" fill="#FFC93C"/>
+  <g clip-path="url(#crevibot-head-clip)">
+    <rect x="20" y="59" width="56" height="15" fill="#4FD1A5"/>
+    <rect x="20" y="56.5" width="56" height="2.5" fill="#F2A922" opacity=".55"/>
+  </g>
+  <rect x="20" y="22" width="56" height="52" rx="18" fill="none" stroke="#1F2937" stroke-width="3"/>
+  <!-- visor with smiling clean eyes -->
+  <rect x="29" y="31" width="38" height="24" rx="12" fill="#12362D"/>
+  <circle cx="39.5" cy="42.5" r="4.2" fill="#EFFFF8"/>
+  <circle cx="56.5" cy="42.5" r="4.2" fill="#EFFFF8"/>
+  <path d="M43.6 49c2.6 2.6 7.2 2.6 9.8 0" fill="none" stroke="#9EF0D3" stroke-width="2.3" stroke-linecap="round"/>
+  <!-- soft cheeks -->
+  <circle cx="27.5" cy="52.5" r="3" fill="#FF9E7A"/>
+  <circle cx="68.5" cy="52.5" r="3" fill="#FF9E7A"/>
+</svg>

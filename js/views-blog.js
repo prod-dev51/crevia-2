@@ -291,7 +291,7 @@
   C2.views.publicBlog = async function (handleArg, seq) {
     var h = String(handleArg || '').trim().toLowerCase();
     function notFound(msg) {
-      C2.setMain('<section class="center-card card"><div class="big-icon" aria-hidden="true">🔍</div><h1>Blog not found</h1><p class="muted">' + esc(msg) + '</p>' +
+      C2.setMain('<section class="center-card card"><div class="big-icon" aria-hidden="true">' + C2.icon('search', 22) + '</div><h1>Blog not found</h1><p class="muted">' + esc(msg) + '</p>' +
         '<div class="btn-row center"><a class="btn primary" href="#/">Go to Crevia 2.0</a></div></section>');
     }
     if (!/^[a-z0-9_]{3,24}$/.test(h)) return notFound('“' + (handleArg || '') + '” is not a valid Crevia handle.');
@@ -360,7 +360,7 @@
 
   C2.views.accessDenied = function () {
     C2.setMain('<section class="center-card card denied-card" role="alert">' +
-      '<div class="big-icon" aria-hidden="true">🔒</div><h1>Admin access required</h1>' +
+      '<div class="big-icon" aria-hidden="true">' + C2.icon('lock', 22) + '</div><h1>Admin access required</h1>' +
       '<p class="muted">This area is restricted to Crevia admins. Access is verified on the server (<code>is_admin()</code> + row-level security) — no admin data was loaded.</p>' +
       '<div class="btn-row center"><button type="button" class="btn primary" data-action="go" data-path="/">Back to my Crevia</button></div></section>');
   };

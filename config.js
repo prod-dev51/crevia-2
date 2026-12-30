@@ -14,5 +14,15 @@ window.CREVIA2_CONFIG = {
   SUPABASE_ANON_KEY: 'sb_publishable_te-A-pN40oTDpK0N3CI6vQ_XCdI7M7c',
   // Optional explicit app base URL for auth redirects. Leave empty to derive it
   // from the current location (GitHub Pages: https://prod-dev51.github.io/crevia-2/).
-  APP_BASE_URL: ''
+  APP_BASE_URL: '',
+  // Modular CAPTCHA adapter (js/captcha.js). PUBLIC values only — the provider
+  // SECRET lives in Supabase Edge secrets (HCAPTCHA_SECRET / TURNSTILE_SECRET /
+  // RECAPTCHA_SECRET) and the token is verified server-side by verify-captcha.
+  // provider: 'hcaptcha' (image-selection grid, recommended) | 'turnstile' |
+  //           'recaptcha_v2' | 'none' (default while unconfigured during local dev)
+  CAPTCHA: {
+    provider: 'none',
+    siteKey: '',
+    verifyEndpoint: 'verify-captcha'
+  }
 };

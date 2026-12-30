@@ -19,8 +19,10 @@
   </script>
   <script src="config.js"></script>
   <script src="vendor/supabase.js" defer></script>
+  <script src="js/icons.js" defer></script>
   <script src="js/i18n.js" defer></script>
   <script src="js/core.js" defer></script>
+  <script src="js/captcha.js" defer></script>
   <script src="js/ads.js" defer></script>
   <script src="js/views-nav.js" defer></script>
   <script src="js/views-auth.js" defer></script>
@@ -39,6 +41,7 @@
       </a>
       <div class="topbar-actions">
         <a id="search-btn" class="icon-btn" href="#/search" aria-label="Search" title="Search"></a>
+        <button id="crevibot-btn" class="icon-btn crevibot-btn" type="button" data-action="crevibot-open" aria-label="CreviBot" title="CreviBot" aria-haspopup="dialog"></button>
         <a id="settings-btn" class="icon-btn" href="#/settings" aria-label="Settings" title="Settings" hidden></a>
         <button id="menu-btn" class="icon-btn menu-btn" type="button" data-action="drawer-open" aria-label="Open menu" title="Menu" aria-controls="drawer" aria-expanded="false"></button>
       </div>
@@ -58,6 +61,7 @@
 
   <nav class="bottomnav" id="bottomnav" aria-label="Primary navigation" hidden></nav>
   <div id="drawer-root"></div>
+  <div id="crevibot-root"></div>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   <noscript>Crevia 2.0 needs JavaScript enabled to sign in and load your blog.</noscript>
 </body>

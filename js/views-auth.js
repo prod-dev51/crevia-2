@@ -65,12 +65,19 @@
       '</div>';
 
     var body = '';
+    // Risk-triggered CAPTCHA (js/captcha.js): only appears after >=3 failed logins,
+    // a rate-limit signal or a bot/signup signal. Unconfigured → honest notice only.
+    var captchaHtml = (window.C2_CAPTCHA && C2_CAPTCHA.panelHtml) ? C2_CAPTCHA.panelHtml() : '';
+    var authErrHtml = st.authError
+      ? '<p class="field-error" id="auth-error" role="alert">' + esc(st.authError) + '</p>'
+      : '<p class="field-error" id="auth-error" role="alert" hidden></p>';
     if (mode === 'signin') {
       body = '<form class="form" data-form="signin" novalidate>' +
         '<label class="field"><span class="label">Email</span><input class="input" type="email" name="email" autocomplete="email" required placeholder="you@example.com"></label>' +
         '<label class="field"><span class="label">Password</span><input class="input" type="password" name="password" autocomplete="current-password" required placeholder="Your password"></label>' +
         C2.fieldError(null) +
-        '<p class="field-error" id="auth-error" role="alert" hidden></p>' +
+        authErrHtml +
+        captchaHtml +
         '<button class="btn primary block" type="submit">Sign in</button>' +
         '<div class="form-links"><button type="button" class="link-btn" data-action="auth-mode" data-mode="forgot">Forgot password?</button></div>' +
       '</form>' + oauthButtons();
@@ -79,8 +86,10 @@
         '<label class="field"><span class="label">Email</span><input class="input" type="email" name="email" autocomplete="email" required placeholder="you@example.com"></label>' +
         '<label class="field"><span class="label">Password</span><input class="input" type="password" name="password" autocomplete="new-password" minlength="8" required placeholder="At least 8 characters"></label>' +
         '<label class="field"><span class="label">Confirm password</span><input class="input" type="password" name="confirm" autocomplete="new-password" minlength="8" required placeholder="Repeat your password"></label>' +
+        '<label class="hp-field" aria-hidden="true"><span>Website</span><input type="text" name="website" tabindex="-1" autocomplete="off"></label>' +
         '<p class="help">Email verification is required. New accounts enter the admin approval queue before a blog is created.</p>' +
-        '<p class="field-error" id="auth-error" role="alert" hidden></p>' +
+        authErrHtml +
+        captchaHtml +
         '<button class="btn primary block" type="submit">Create account</button>' +
       '</form>' + oauthButtons();
     } else {
@@ -90,16 +99,18 @@
         '<p class="field-error" id="auth-error" role="alert" hidden></p>' +
         '<div id="forgot-msg" aria-live="polite"></div>' +
         '<button class="btn primary block" type="submit">Send reset link</button>' +
-        '<div class="form-links"><button type="button" class="link-btn" data-action="auth-mode" data-mode="signin">← Back to sign in</button></div>' +
+        '<div class="form-links"><button type="button" class="link-btn" data-action="auth-mode" data-mode="signin">' + C2.icon('arrow-left', 16) + 'Back to sign in</button></div>' +
       '</form>';
     }
 
     C2.setMain('<section class="auth-wrap">' + authHero() +
       '<div class="auth-card card">' + (mode === 'forgot' ? '<h2 class="auth-card-title">Reset password</h2>' : tabs) + body +
       '<p class="auth-foot">Beta · Free Plan Only · Billing Disabled</p></div></section>');
+    if (window.C2_CAPTCHA && C2_CAPTCHA.mount) { try { C2_CAPTCHA.mount(); } catch (e) { /* never break auth */ } }
   };
 
   function authError(msg) {
+    st.authError = msg;
     var el = document.getElementById('auth-error');
     if (!el) { C2.toast(msg, 'danger'); return; }
     el.textContent = msg;
@@ -108,6 +119,7 @@
 
   C2.actions['auth-mode'] = function (el) {
     st.authNotice = null;
+    st.authError = null;
     var mode = el.dataset.mode || 'signin';
     st.authMode = mode;
     C2.go('/' + mode);
@@ -117,6 +129,10 @@
     var email = (form.elements.email.value || '').trim().toLowerCase();
     var password = form.elements.password.value || '';
     if (!email || !password) { authError('Please enter your email and password.'); return; }
+    if (window.C2_CAPTCHA) {
+      if (C2_CAPTCHA.isLocked()) { authError(C2.t('captcha.lockedBlocked')); await C2.rerenderKeepScroll(); return; }
+      if (C2_CAPTCHA.required() && C2_CAPTCHA.isConfigured() && !C2_CAPTCHA.state().verified) { authError(C2.t('captcha.pleaseComplete')); return; }
+    }
     var btn = form.querySelector('button[type=submit]');
     btn.disabled = true; btn.textContent = 'Signing in…';
     var res = await st.sb.auth.signInWithPassword({ email: email, password: password });
@@ -128,9 +144,22 @@
         C2.go('/verify');
         return;
       }
+      if (window.C2_CAPTCHA) {
+        var wasReq = C2_CAPTCHA.required();
+        C2_CAPTCHA.recordLoginFailure();
+        if (/rate limit|too many/i.test(res.error.message || '') || res.error.status === 429) C2_CAPTCHA.flagRateLimit();
+        if (C2_CAPTCHA.required()) {
+          if (!wasReq) C2_CAPTCHA.state().message = C2.t('captcha.afterFailure');
+          st.authError = msg;
+          await C2.rerenderKeepScroll();
+          return;
+        }
+      }
       authError(msg);
       return;
     }
+    if (window.C2_CAPTCHA) C2_CAPTCHA.resetOnSuccess();
+    st.authError = null;
     st.session = res.data.session;
     st.user = res.data.session.user;
     st.contextUserId = null;
@@ -146,19 +175,40 @@
     var email = (form.elements.email.value || '').trim().toLowerCase();
     var password = form.elements.password.value || '';
     var confirm = form.elements.confirm.value || '';
+    // Bot signal: the hidden honeypot field is invisible to people and only bots fill it.
+    var hp = form.elements.website ? String(form.elements.website.value || '').trim() : '';
+    if (window.C2_CAPTCHA && hp) {
+      C2_CAPTCHA.flagBotSignal('signup');
+      C2_CAPTCHA.state().message = C2.t('captcha.botDetected');
+      st.authError = C2.t('captcha.botDetected');
+      await C2.rerenderKeepScroll();
+      return;
+    }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { authError('Please enter a valid email address.'); return; }
     if (password.length < 8) { authError('Password must be at least 8 characters.'); return; }
     if (password !== confirm) { authError('The two passwords do not match.'); return; }
+    if (window.C2_CAPTCHA) {
+      if (C2_CAPTCHA.isLocked()) { authError(C2.t('captcha.lockedBlocked')); await C2.rerenderKeepScroll(); return; }
+      if (C2_CAPTCHA.required() && C2_CAPTCHA.isConfigured() && !C2_CAPTCHA.state().verified) { authError(C2.t('captcha.pleaseComplete')); return; }
+    }
     var btn = form.querySelector('button[type=submit]');
     btn.disabled = true; btn.textContent = 'Creating account…';
     var res = await st.sb.auth.signUp({ email: email, password: password, options: { emailRedirectTo: C2.buildRedirect('verified') } });
     btn.disabled = false; btn.textContent = 'Create account';
     if (res.error) {
       var m = String(res.error.message || '');
+      if (/rate limit|too many/i.test(m) || res.error.status === 429) {
+        if (window.C2_CAPTCHA) {
+          C2_CAPTCHA.flagRateLimit();
+          if (C2_CAPTCHA.required()) { st.authError = C2.authErrMsg(m); await C2.rerenderKeepScroll(); return; }
+        }
+      }
       if (res.error.code === 'user_already_exists' || /already registered/i.test(m)) { authError('That email is already registered. Try signing in instead.'); return; }
       authError(C2.authErrMsg(m));
       return;
     }
+    if (window.C2_CAPTCHA) C2_CAPTCHA.resetOnSuccess();
+    st.authError = null;
     if (res.data && res.data.user && Array.isArray(res.data.user.identities) && res.data.user.identities.length === 0) {
       authError('That email is already registered. Try signing in or reset your password.');
       return;
@@ -213,7 +263,7 @@
   C2.views.verify = function () {
     var email = st.pendingEmail || '';
     C2.setMain('<section class="center-card card verify-card">' +
-      '<div class="big-icon" aria-hidden="true">✉️</div>' +
+      '<div class="big-icon" aria-hidden="true">' + C2.icon('mail', 22) + '</div>' +
       '<h1>Check your inbox</h1>' +
       (email ? '<p>We sent a verification link to <strong>' + esc(email) + '</strong>. Click the link to verify your email, then continue.</p>'
              : '<p>Open the verification link from your sign-up email, then continue.</p>') +
@@ -222,7 +272,7 @@
         '<button type="button" class="btn" data-action="resend-verify">Resend email</button>' +
       '</div>' +
       '<div id="verify-msg" aria-live="polite"></div>' +
-      '<div class="form-links center"><button type="button" class="link-btn" data-action="auth-mode" data-mode="signin">← Back to sign in</button></div>' +
+      '<div class="form-links center"><button type="button" class="link-btn" data-action="auth-mode" data-mode="signin">' + C2.icon('arrow-left', 16) + 'Back to sign in</button></div>' +
       '<p class="help center">Didn’t get it? Check spam, or resend once. Built-in email is rate-limited on the free tier.</p>' +
       '</section>');
   };
@@ -255,20 +305,20 @@
   C2.views.resetPassword = function (hasSession) {
     if (!hasSession) {
       C2.setMain('<section class="center-card card">' +
-        '<div class="big-icon" aria-hidden="true">🔑</div><h1>Reset link expired or invalid</h1>' +
+        '<div class="big-icon" aria-hidden="true">' + C2.icon('key-round', 22) + '</div><h1>Reset link expired or invalid</h1>' +
         '<p class="muted">Password reset links can only be used once and expire quickly. Request a fresh link to continue.</p>' +
         '<div class="btn-row center"><button type="button" class="btn primary" data-action="auth-mode" data-mode="forgot">Send a new reset link</button>' +
         '<button type="button" class="btn" data-action="auth-mode" data-mode="signin">Back to sign in</button></div></section>');
       return;
     }
     if (st.resetDone) {
-      C2.setMain('<section class="center-card card"><div class="big-icon" aria-hidden="true">✅</div><h1>Password updated</h1>' +
+      C2.setMain('<section class="center-card card"><div class="big-icon" aria-hidden="true">' + C2.icon('circle-check', 22) + '</div><h1>Password updated</h1>' +
         '<p class="muted">You are signed in with your new password.</p>' +
         '<div class="btn-row center"><button type="button" class="btn primary" data-action="reset-done">Continue to Crevia</button></div></section>');
       return;
     }
     C2.setMain('<section class="center-card card">' +
-      '<div class="big-icon" aria-hidden="true">🔑</div><h1>Choose a new password</h1>' +
+      '<div class="big-icon" aria-hidden="true">' + C2.icon('key-round', 22) + '</div><h1>Choose a new password</h1>' +
       '<p class="muted">You followed a secure password reset link. Pick a password with at least 8 characters.</p>' +
       '<form class="form" data-form="reset-password" novalidate>' +
         '<label class="field"><span class="label">New password</span><input class="input" type="password" name="password" autocomplete="new-password" minlength="8" required placeholder="At least 8 characters"></label>' +
@@ -412,7 +462,7 @@
     var flashOk = clearSupportFlash();
     var html = '<section class="status-page stack">' +
       '<div class="card status-card">' +
-        '<div class="status-head"><span class="status-icon" aria-hidden="true">⏳</span><div><p class="eyebrow">Approval pending</p><h1>Thanks — your request is in the queue</h1></div>' + C2.statusBadge('pending') + '</div>' +
+        '<div class="status-head"><span class="status-icon" aria-hidden="true">' + C2.icon('hourglass', 22) + '</span><div><p class="eyebrow">Approval pending</p><h1>Thanks — your request is in the queue</h1></div>' + C2.statusBadge('pending') + '</div>' +
         '<p class="lede">An admin reviews every beta request by hand. You’ll get an in-app notification as soon as it is decided — you can come back here to check any time.</p>' +
         '<dl class="kv">' +
           '<div><dt>Desired handle</dt><dd>' + (req.requested_handle ? '@' + esc(req.requested_handle) : '—') + '</dd></div>' +
@@ -437,7 +487,7 @@
     var flashOk = clearSupportFlash();
     var html = '<section class="status-page stack">' +
       '<div class="card status-card">' +
-        '<div class="status-head"><span class="status-icon" aria-hidden="true">📭</span><div><p class="eyebrow">Request not approved</p><h1>Your beta request wasn’t approved</h1></div>' + C2.statusBadge('rejected') + '</div>' +
+        '<div class="status-head"><span class="status-icon" aria-hidden="true">' + C2.icon('inbox', 22) + '</span><div><p class="eyebrow">Request not approved</p><h1>Your beta request wasn’t approved</h1></div>' + C2.statusBadge('rejected') + '</div>' +
         '<p class="lede">Thanks for your interest in Crevia 2.0. The admin reviewed your request — the note below explains why, if one was left.</p>' +
         (req.admin_note ? '<blockquote class="quote"><span class="quote-label">Note from the admin</span><p class="pre-wrap">' + esc(req.admin_note) + '</p></blockquote>' : '<div class="info-box soft">No note was left with this decision.</div>') +
         '<dl class="kv">' +
@@ -468,7 +518,7 @@
     var flashOk = clearSupportFlash();
     var html = '<section class="status-page stack">' +
       '<div class="card status-card">' +
-        '<div class="status-head"><span class="status-icon" aria-hidden="true">⛔</span><div><p class="eyebrow">Account suspended</p><h1>Your account is suspended</h1></div>' + C2.statusBadge('suspended') + '</div>' +
+        '<div class="status-head"><span class="status-icon" aria-hidden="true">' + C2.icon('octagon-alert', 22) + '</span><div><p class="eyebrow">Account suspended</p><h1>Your account is suspended</h1></div>' + C2.statusBadge('suspended') + '</div>' +
         '<p class="lede">Your blog is hidden from public view while the suspension is in place. If you believe this is a mistake, contact support — the admin reads every reply.</p>' +
         (note ? '<blockquote class="quote"><span class="quote-label">Reason from the admin · ' + C2.timeHtml(note.created_at) + '</span><p class="pre-wrap">' + esc(note.body || note.title) + '</p></blockquote>' : '') +
         '<dl class="kv">' +
@@ -488,7 +538,7 @@
   };
 
   C2.views.noProfile = function () {
-    C2.setMain('<section class="center-card card"><div class="big-icon" aria-hidden="true">🪪</div><h1>No Crevia profile yet</h1>' +
+    C2.setMain('<section class="center-card card"><div class="big-icon" aria-hidden="true">' + C2.icon('id-card', 22) + '</div><h1>No Crevia profile yet</h1>' +
       '<p class="muted">Your login worked, but no Crevia profile exists for this account yet. This usually means the signup trigger hasn’t created it — ask the admin to check <code>handle_new_user()</code>.</p>' +
       '<div class="btn-row center"><button type="button" class="btn primary" data-action="refresh-context">Check again</button>' +
       '<button type="button" class="btn" data-action="signout">Sign out</button></div></section>');

@@ -16,8 +16,160 @@
     ['settings', 'Beta Settings'],
     ['inbox', 'Inbox & Tickets'],
     ['ads', 'Ads & Monetization'],
-    ['audit', 'Audit Log']
+    ['audit', 'Audit Log'],
+    ['guardian', 'Crevia Guardian']
   ];
+
+  function tr(key, fallback) {
+    return (window.C2_I18N && window.C2_I18N.t) ? window.C2_I18N.t(key, fallback) : (fallback || key);
+  }
+  function ico(name, size) { return C2.icon(name, size || 18); }
+
+  /* Admin-only Crevia Guardian blueprint (separate future phase — nothing deployed). */
+  var GUARDIAN_COPY = {
+    en: {
+      eyebrow: 'Admin only · server-gated by is_admin()',
+      title: 'Crevia Guardian',
+      status: 'Coming soon · Separate Future Phase',
+      lead: 'Crevia Guardian is a planned security layer for a separate future phase. Nothing is deployed today: no decoys exist, no paid AI APIs are connected, and no real member data is read or changed by any part of this plan.',
+      principlesSub: 'Planned blueprint',
+      principlesTitle: 'Five operating principles',
+      adminOnly: 'Admin-only view',
+      p1t: 'Maintain 10 rotating decoy honeypots / honeytokens at all times',
+      p1d: 'The decoy pool always holds ten fresh, clearly fake entries. None of them is a real credential, a real account or a real member record.',
+      p2t: 'When a decoy is exposed: preserve · retire · rotate',
+      p2d: 'Keep the detection log first, retire the exposed decoy cleanly, then safely rotate in a fresh decoy so the pool stays at ten.',
+      p3t: 'Hard guardrails',
+      p3d: 'Auto-generation rate limit, false-positive suppression, and 100% isolation from real member data.',
+      p4t: 'Planned features',
+      p4d: 'Security log analysis, vulnerability reporting, and admin alerts.',
+      p5t: 'Strict AI safety rule',
+      p5d: 'No unlimited database write/delete privileges for AI. Any AI assistance stays read-only and suggestion-only.',
+      statusTitle: 'Current phase status',
+      kPhase: 'Phase', vPhase: 'Coming soon · Separate future phase',
+      kDecoys: 'Decoys deployed', vDecoys: '0 — none',
+      kAI: 'Paid AI APIs', vAI: 'None',
+      kData: 'Real member data touched', vData: 'None',
+      kDoc: 'Architecture note', vDoc: 'docs/CREVIA_GUARDIAN_PLAN.md',
+      guardTitle: 'Hard guardrails',
+      guardrailsSub: 'Non-negotiable limits',
+      chip1: 'Auto-generation rate limit',
+      chip2: 'False-positive suppression',
+      chip3: '100% isolated from real member data',
+      note: 'This view only documents the plan. There is no live honeypot deployment, no honeypot strings in the codebase, and no write path to real member data.',
+      captchaSub: 'CAPTCHA verification stats',
+      captchaTitle: 'CAPTCHA events — last 30 days',
+      captchaPassed: 'Success',
+      captchaFailed: 'Failure',
+      captchaLocked: 'Lockout',
+      captchaPassedSub: 'Server-verified · token accepted',
+      captchaFailedSub: 'Rejected or replayed token',
+      captchaLockedSub: 'Temporary lockout (15 min window)',
+      captchaEmpty: 'No CAPTCHA events recorded yet — real values stay 0 until the provider keys are configured and the verify-captcha function is deployed.',
+      captcha24h: '{n} event(s) in the last 24 hours',
+      captchaHoneypot: 'Integrates with the future 10 rotating honeypots / honeytokens: high-risk CAPTCHA events (3+ failures in 15 min, or any lockout) raise a security_alert in the admin inbox, which the Guardian phase will correlate with decoy-exposure detection logs.'
+    },
+    ko: {
+      eyebrow: '관리자 전용 · is_admin() 서버 검증',
+      title: 'Crevia Guardian',
+      status: '준비 중 · 향후 별도 단계',
+      lead: 'Crevia Guardian은 향후 별도 단계로 예정된 보안 레이어예요. 지금은 아무것도 배포되지 않았어요 — 디코이도 없고, 유료 AI API도 연결돼 있지 않으며, 이 계획의 어떤 부분도 실제 회원 데이터를 읽거나 바꾸지 않아요.',
+      principlesSub: '예정 설계안',
+      principlesTitle: '다섯 가지 운영 원칙',
+      adminOnly: '관리자 전용 화면',
+      p1t: '항상 10개의 순환 디코이 허니팟·허니토큰 유지',
+      p1d: '디코이 풀에는 항상 새롭고 명백히 가짜인 항목 10개를 둬요. 실제 자격 증명, 실제 계정, 실제 회원 기록은 하나도 포함하지 않아요.',
+      p2t: '디코이가 노출되면: 보존 · 폐기 · 교체',
+      p2d: '먼저 탐지 로그를 남기고, 노출된 디코이를 깔끔하게 폐기한 뒤, 새 디코이로 안전하게 교체해 풀을 10개로 유지해요.',
+      p3t: '단단한 안전장치',
+      p3d: '자동 생성 속도 제한, 오탐 억제, 실제 회원 데이터와의 100% 격리.',
+      p4t: '예정 기능',
+      p4d: '보안 로그 분석, 취약점 보고, 관리자 알림.',
+      p5t: '엄격한 AI 안전 규칙',
+      p5d: 'AI에게 무제한 DB 쓰기·삭제 권한을 주지 않아요. AI 보조는 읽기 전용 제안에만 머물러요.',
+      statusTitle: '현재 단계 상태',
+      kPhase: '단계', vPhase: '준비 중 · 향후 별도 단계',
+      kDecoys: '배포된 디코이', vDecoys: '0 — 없음',
+      kAI: '유료 AI API', vAI: '없음',
+      kData: '접촉하는 실제 회원 데이터', vData: '없음',
+      kDoc: '설계 메모', vDoc: 'docs/CREVIA_GUARDIAN_PLAN.md',
+      guardTitle: '단단한 안전장치',
+      guardrailsSub: '타협 없는 제한',
+      chip1: '자동 생성 속도 제한',
+      chip2: '오탐 억제',
+      chip3: '실제 회원 데이터와 100% 격리',
+      note: '이 화면은 계획만 정리한 문서예요. 실제 허니팟 배포, 코드 안의 허니팟 문자열, 실제 회원 데이터 쓰기 경로는 어디에도 없어요.',
+      captchaSub: 'CAPTCHA 검증 통계',
+      captchaTitle: 'CAPTCHA 이벤트 — 최근 30일',
+      captchaPassed: '성공',
+      captchaFailed: '실패',
+      captchaLocked: '잠금',
+      captchaPassedSub: '서버 검증 · 토큰 수락',
+      captchaFailedSub: '거부되었거나 재사용된 토큰',
+      captchaLockedSub: '임시 잠금(15분 창)',
+      captchaEmpty: '아직 기록된 CAPTCHA 이벤트가 없어요 — 공급자 키를 설정하고 verify-captcha 함수를 배포하기 전까지 실제 값은 0으로 유지돼요.',
+      captcha24h: '최근 24시간 이벤트 {n}건',
+      captchaHoneypot: '향후 10개의 순환 허니팟·허니토큰과 연동돼요: 고위험 CAPTCHA 이벤트(15분 내 3회 이상 실패 또는 잠금 발생)는 관리자 수신함에 security_alert를 만들고, Guardian 단계에서 디코이 노출 탐지 로그와 함께 대조해요.'
+    }
+  };
+
+  function guardianHtml() {
+    var lang = (window.C2_I18N && window.C2_I18N.current === 'ko') ? 'ko' : 'en';
+    var g = GUARDIAN_COPY[lang];
+    function principle(n, iconName, title, desc) {
+      return '<li class="g-row"><span class="g-num" aria-hidden="true">' + n + '</span><span class="g-ico" aria-hidden="true">' + ico(iconName, 18) + '</span>' +
+        '<div class="g-text"><strong>' + esc(title) + '</strong><span>' + esc(desc) + '</span></div></li>';
+    }
+    function statusRow(k, v) { return '<div><dt>' + esc(k) + '</dt><dd>' + esc(v) + '</dd></div>'; }
+    var cap = (st.admin.tabData && st.admin.tabData.captcha) || null;
+    var cp = { passed: Number((cap && cap.passed) || 0), failed: Number((cap && cap.failed) || 0), locked: Number((cap && cap.locked_out) || 0) };
+    var hasEv = !!(cap && cap.has_events);
+    return '<div class="tab-panel guardian-panel" data-guardian-page="1">' +
+      '<div class="card guardian-hero">' +
+        '<div class="guardian-hero-main">' +
+          '<img class="guardian-mascot" src="assets/mascots/crevia-guardian.svg" width="84" height="84" alt="" aria-hidden="true" draggable="false">' +
+          '<div class="guardian-hero-body">' +
+            '<div class="card-head"><div><p class="eyebrow">' + esc(g.eyebrow) + '</p><h2 class="guardian-title">' + ico('shield-check', 20) + '<span>' + esc(g.title) + '</span></h2></div>' +
+            '<span class="badge badge-warn guardian-status" data-guardian-status="1">' + esc(g.status) + '</span></div>' +
+            '<p class="muted guardian-lead">' + esc(g.lead) + '</p>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="card">' +
+        '<div class="card-head"><div><p class="eyebrow">' + esc(g.principlesSub) + '</p><h2>' + esc(g.principlesTitle) + '</h2></div>' + C2.badge(g.adminOnly, 'info') + '</div>' +
+        '<ol class="g-list">' +
+          principle(1, 'layers', g.p1t, g.p1d) +
+          principle(2, 'refresh-cw', g.p2t, g.p2d) +
+          principle(3, 'shield-alert', g.p3t, g.p3d) +
+          principle(4, 'activity', g.p4t, g.p4d) +
+          principle(5, 'lock', g.p5t, g.p5d) +
+        '</ol>' +
+      '</div>' +
+      '<div class="g-grid">' +
+        '<div class="card"><div class="card-head"><div><p class="eyebrow">' + esc(g.eyebrow) + '</p><h3>' + esc(g.statusTitle) + '</h3></div></div>' +
+          '<dl class="kv stacked g-kv">' +
+            statusRow(g.kPhase, g.vPhase) + statusRow(g.kDecoys, g.vDecoys) + statusRow(g.kAI, g.vAI) + statusRow(g.kData, g.vData) + statusRow(g.kDoc, g.vDoc) +
+          '</dl></div>' +
+        '<div class="card"><div class="card-head"><div><p class="eyebrow">' + esc(g.guardrailsSub) + '</p><h3>' + esc(g.guardTitle) + '</h3></div></div>' +
+          '<ul class="g-chips">' +
+            '<li class="g-chip">' + ico('shield-check', 16) + '<span>' + esc(g.chip1) + '</span></li>' +
+            '<li class="g-chip">' + ico('shield-check', 16) + '<span>' + esc(g.chip2) + '</span></li>' +
+            '<li class="g-chip">' + ico('shield-check', 16) + '<span>' + esc(g.chip3) + '</span></li>' +
+          '</ul>' +
+          '<p class="help">' + esc(g.note) + '</p></div>' +
+      '</div>' +
+      '<div class="card" data-captcha-stats-card="1">' +
+        '<div class="card-head"><div><p class="eyebrow">' + esc(g.captchaSub) + '</p><h3>' + esc(g.captchaTitle) + '</h3></div>' + C2.badge(hasEv ? String(cap.last_24h || 0) + ' · 24h' : '0', 'neutral') + '</div>' +
+        '<div class="captcha-stats">' +
+          '<div class="captcha-stat" data-captcha-stat="passed"><span class="captcha-stat-label">' + ico('circle-check', 16) + '<span>' + esc(g.captchaPassed) + '</span></span><strong class="captcha-stat-value">' + cp.passed + '</strong><span class="captcha-stat-sub">' + esc(g.captchaPassedSub) + '</span></div>' +
+          '<div class="captcha-stat" data-captcha-stat="failed"><span class="captcha-stat-label">' + ico('circle-alert', 16) + '<span>' + esc(g.captchaFailed) + '</span></span><strong class="captcha-stat-value">' + cp.failed + '</strong><span class="captcha-stat-sub">' + esc(g.captchaFailedSub) + '</span></div>' +
+          '<div class="captcha-stat" data-captcha-stat="locked_out"><span class="captcha-stat-label">' + ico('lock', 16) + '<span>' + esc(g.captchaLocked) + '</span></span><strong class="captcha-stat-value">' + cp.locked + '</strong><span class="captcha-stat-sub">' + esc(g.captchaLockedSub) + '</span></div>' +
+        '</div>' +
+        (hasEv ? '<p class="help">' + esc(g.captcha24h.replace('{n}', String(cap.last_24h || 0))) + '</p>' : '<p class="help captcha-empty" data-captcha-empty="1">' + esc(g.captchaEmpty) + '</p>') +
+        '<p class="help">' + esc(g.captchaHoneypot) + '</p>' +
+      '</div>' +
+    '</div>';
+  }
   var AFF_CATS = [['fashion', 'Fashion'], ['beauty', 'Beauty'], ['goods', 'Goods'], ['digital_services', 'Digital services']];
 
   /* --------------------------------------------------------------- loading */
@@ -69,6 +221,11 @@
         var au = await sb.from('admin_audit_logs').select('id,admin_id,action,target_type,target_id,details,created_at').order('created_at', { ascending: false }).limit(200);
         if (au.error) throw au.error;
         tabData = au.data || [];
+      } else if (tab === 'guardian') {
+        // Admin-only RPC (also checks is_admin() server-side). Honest zeros when empty.
+        var gs = await sb.rpc('get_captcha_stats', { p_days: 30 });
+        if (gs.error) throw gs.error;
+        tabData = { captcha: gs.data || null };
       }
       if (seq !== st.renderSeq) return;
 
@@ -105,7 +262,7 @@
       '<div class="stat stat-wide"><span class="stat-label">Global free-tier storage</span><strong class="stat-value">' + esc(C2.fmtBytes(u.global_used_bytes)) + ' / ' + esc(C2.fmtBytes(u.global_limit_bytes)) + ' <span class="stat-pct">' + esc(gPct) + '%</span></strong>' +
         meterHtml(gRatio, 0.8, 0.9, 'Global storage ' + gPct + '%') +
         '<span class="stat-sub">80% warn (' + esc(C2.fmtBytes(u.global_warn_threshold_bytes)) + ') · 90% upload lock (' + esc(C2.fmtBytes(u.global_block_threshold_bytes)) + ') · ' + (u.uploads_locked ? C2.badge('Uploads LOCKED', 'danger') : C2.badge('Uploads open', 'ok')) + '</span></div>' +
-      '<div class="stat"><span class="stat-label">Billing</span><strong class="stat-value stat-lock">🔒 ' + (u.billing_enabled ? 'Enabled' : 'Disabled') + '</strong><span class="stat-sub">' + (u.billing_enabled ? 'Review billing settings' : 'Locked in Phase 1 · free for everyone') + '</span></div>' +
+      '<div class="stat"><span class="stat-label">Billing</span><strong class="stat-value stat-lock">' + ico('lock', 16) + ' ' + (u.billing_enabled ? 'Enabled' : 'Disabled') + '</strong><span class="stat-sub">' + (u.billing_enabled ? 'Review billing settings' : 'Locked in Phase 1 · free for everyone') + '</span></div>' +
       '<div class="stat"><span class="stat-label">Plan model</span><strong class="stat-value">100% Free</strong><span class="stat-sub">No paid tiers · ads off until approved</span></div>' +
       '</div>';
   }
@@ -118,7 +275,8 @@
     var tabs = TABS.map(function (x) {
       var n = '';
       if (x[0] === 'queue' && counts.pending) n = ' <span class="tab-count">' + counts.pending + '</span>';
-      return '<a class="admin-tab' + (x[0] === tab ? ' active' : '') + '" href="#/admin/' + x[0] + '"' + (x[0] === tab ? ' aria-current="page"' : '') + '>' + esc(x[1]) + n + '</a>';
+      var soon = x[0] === 'guardian' ? ' <span class="tab-soon">' + esc(tr('common.comingSoon', 'Coming soon')) + '</span>' : '';
+      return '<a class="admin-tab' + (x[0] === tab ? ' active' : '') + (x[0] === 'guardian' ? ' admin-tab-guardian' : '') + '" href="#/admin/' + x[0] + '"' + (x[0] === tab ? ' aria-current="page"' : '') + ' data-admin-tab="' + x[0] + '">' + (x[0] === 'guardian' ? ico('shield-check', 16) : '') + '<span>' + esc(x[1]) + n + soon + '</span></a>';
     }).join('');
 
     var body = '';
@@ -128,6 +286,7 @@
     else if (tab === 'ads') body = adsTabHtml();
     else if (tab === 'inbox') body = inboxHtml();
     else if (tab === 'audit') body = auditHtml();
+    else if (tab === 'guardian') body = guardianHtml();
 
     return '<section class="admin-page">' +
       '<header class="page-head admin-head"><div><p class="eyebrow">Admin console · server-gated by is_admin() + RLS</p><h1>Crevia 2.0 Admin</h1></div>' + C2.badge('Every action is audited', 'info') + '</header>' +
@@ -143,11 +302,11 @@
   function ipSignalHtml(r) {
     var out = '';
     if (r.ip_duplicate_flag) {
-      out += '<div class="ip-warning"><span class="ip-warn-icon" aria-hidden="true">⚠</span><div><strong>Shared IP signal — review context; not proof of same person</strong>' +
+      out += '<div class="ip-warning"><span class="ip-warn-icon" aria-hidden="true">' + ico('triangle-alert', 18) + '</span><div><strong>Shared IP signal — review context; not proof of same person</strong>' +
         '<span class="small">Same hashed-IP signal as ' + esc(r.ip_related_request_count || 0) + ' other account(s). Only an HMAC hash is stored — never the raw IP.</span></div></div>';
     }
     if (r.ip_over_account_limit) {
-      out += '<div class="ip-warning strong"><span class="ip-warn-icon" aria-hidden="true">⛔</span><div><strong>Over the per-person account limit</strong>' +
+      out += '<div class="ip-warning strong"><span class="ip-warn-icon" aria-hidden="true">' + ico('octagon-alert', 18) + '</span><div><strong>Over the per-person account limit</strong>' +
         '<span class="small">Approving this request requires the shared / family network exception below.</span></div></div>';
     }
     if (!out) out = '<p class="muted small ip-clear">IP signal: no matching hashed-IP requests · 0 related accounts.</p>';
@@ -338,14 +497,14 @@
         '<label class="checkbox-row" for="set-uploads-locked"><input type="checkbox" id="set-uploads-locked" name="uploads_locked"' + (s.uploads_locked ? ' checked' : '') + '> <span><strong>Lock all new uploads</strong> <code>uploads_locked</code> — kill switch for every attachment upload.</span></label>' +
         '<hr class="rule">' +
         '<dl class="kv wide">' +
-          '<div><dt>Billing <code>billing_enabled</code></dt><dd>🔒 ' + C2.badge('Disabled — locked in Phase 1', 'neutral') + '<span class="help">No payments, checkouts or upgrades. Crevia 2.0 is 100% free for everyone.</span></dd></div>' +
+          '<div><dt>Billing <code>billing_enabled</code></dt><dd>' + ico('lock', 16) + ' ' + C2.badge('Disabled — locked in Phase 1', 'neutral') + '<span class="help">No payments, checkouts or upgrades. Crevia 2.0 is 100% free for everyone.</span></dd></div>' +
           '<div><dt>Global free-tier budget <code>global_free_storage_bytes</code></dt><dd>' + esc(C2.fmtBytes(s.global_free_storage_bytes)) + ' <span class="muted small">(read-only)</span></dd></div>' +
           '<div><dt>Storage thresholds</dt><dd>' + esc(Math.round((s.storage_warn_ratio || 0.8) * 100)) + '% warn / ' + esc(Math.round((s.storage_block_ratio || 0.9) * 100)) + '% upload lock <span class="muted small">(read-only)</span>' +
             meterHtml(st.admin.usage.global_used_ratio, 0.8, 0.9, 'Global storage usage') + '</dd></div>' +
           '<div><dt>Max accounts per person <code>max_accounts_per_person</code></dt><dd>' + esc(s.max_accounts_per_person) + ' <span class="muted small">(shared-IP warning threshold)</span></dd></div>' +
           '<div><dt>Signup open <code>signup_open</code></dt><dd>' + (s.signup_open ? C2.badge('Open', 'ok') : C2.badge('Closed', 'warn')) + '</dd></div>' +
           '<div><dt>Email notifications <code>email_notifications_enabled</code></dt><dd>' + (s.email_notifications_enabled ? C2.badge('On', 'ok') : C2.badge('Off — in-app admin inbox only', 'neutral')) + '</dd></div>' +
-          '<div><dt>Ads</dt><dd>' + (s.ads_enabled ? C2.badge('Master ON', 'warn') : C2.badge('Master OFF', 'neutral')) + ' ' + (s.ads_approved ? C2.badge('Review approved', 'ok') : C2.badge('Review pending', 'neutral')) + ' <a href="#/admin/ads">Manage in Ads &amp; Monetization →</a></dd></div>' +
+          '<div><dt>Ads</dt><dd>' + (s.ads_enabled ? C2.badge('Master ON', 'warn') : C2.badge('Master OFF', 'neutral')) + ' ' + (s.ads_approved ? C2.badge('Review approved', 'ok') : C2.badge('Review pending', 'neutral')) + ' <a class="inline-link" href="#/admin/ads">Manage in Ads &amp; Monetization ' + ico('arrow-right', 16) + '</a></dd></div>' +
         '</dl>' +
         '<div class="btn-row"><button class="btn primary" type="submit">Save beta settings</button><span class="help">Updates are RLS-protected (admins only) and logged to <code>admin_audit_logs</code> by a trigger.</span></div>' +
       '</form>' +
@@ -408,7 +567,7 @@
           '<button type="button" role="switch" class="switch" id="ads-enabled-switch" aria-checked="' + (s.ads_enabled ? 'true' : 'false') + '" data-action="ad-switch" data-field="ads_enabled" aria-label="Ads master"><span class="switch-knob" aria-hidden="true"></span></button>' +
           '<input type="checkbox" id="ads-enabled" name="ads_enabled" hidden' + (s.ads_enabled ? ' checked' : '') + '></span></div>' +
         '<div class="srow srow-toggle">' +
-          '<span class="srow-main"><span class="srow-label">Ad Review Approved <code>ads_approved</code></span><span class="srow-sub">' + (s.ads_approved ? 'Review approved — real ads may render when the master switch is ON' : '🔒 Real ads blocked until review approved') + '</span></span>' +
+          '<span class="srow-main"><span class="srow-label">Ad Review Approved <code>ads_approved</code></span><span class="srow-sub">' + (s.ads_approved ? 'Review approved — real ads may render when the master switch is ON' : tr('admin.adsBlockedLocked', 'Real ads blocked until review approved')) + '</span></span>' +
           '<span class="srow-side"><span class="srow-value srow-value-mint">' + (s.ads_approved ? 'APPROVED' : 'PENDING') + '</span>' +
           '<button type="button" role="switch" class="switch" id="ads-approved-switch" aria-checked="' + (s.ads_approved ? 'true' : 'false') + '" data-action="ad-switch" data-field="ads_approved" aria-label="Ad review approved"><span class="switch-knob" aria-hidden="true"></span></button>' +
           '<input type="checkbox" id="ads-approved" name="ads_approved" hidden' + (s.ads_approved ? ' checked' : '') + '></span></div>' +

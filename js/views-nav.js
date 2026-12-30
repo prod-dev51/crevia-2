@@ -1,5 +1,5 @@
 /* =============================================================================
- * Crevia 2.0 — navigation views + Hamburger (☰) personal dashboard drawer
+ * Crevia 2.0 — navigation views + Hamburger menu personal dashboard drawer
  * Bottom tabs: Home · Explore · Write · Following · Alerts
  * Drawer: profile + real visitor stats (free for all) · quick actions · blog
  *         stats (7-day chart) · content · service menu · language/theme
@@ -62,6 +62,8 @@
 
   /* ================================================================ views */
 
+  function ico(name, size) { return C2.icon(name, size || 20); }
+
   C2.views.home = async function () {
     var seq = st.renderSeq;
     await ensureAdConfig();
@@ -80,7 +82,7 @@
         '</div>' +
       '</div>' +
       adSlot +
-      '<div class="section-head"><h2>' + esc(t('home.latest')) + '</h2><a class="link-btn" href="#/explore">' + esc(t('home.viewAll')) + ' →</a></div>' +
+      '<div class="section-head"><h2>' + esc(t('home.latest')) + '</h2><a class="link-btn" href="#/explore">' + esc(t('home.viewAll')) + ico('arrow-right', 16) + '</a></div>' +
       (preview ? '<div class="blog-grid">' + preview + '</div>' : '<div class="card empty-card"><p class="empty">' + esc(t('explore.empty')) + '</p></div>') +
     '</section>';
     C2.setMain(html);
@@ -103,7 +105,7 @@
 
   C2.views.write = function () {
     C2.setMain('<section class="stack narrow">' +
-      '<div class="center-card card coming-card"><div class="big-icon" aria-hidden="true">✍️</div>' +
+      '<div class="center-card card coming-card"><div class="big-icon" aria-hidden="true">' + ico('pen-line', 22) + '</div>' +
       '<p class="eyebrow">' + esc(t('write.eyebrow')) + '</p><h1>' + esc(t('write.title')) + ' · ' + C2.badge(t('common.comingSoon'), 'neutral') + '</h1>' +
       '<p class="muted">' + esc(t('write.body')) + '</p>' +
       '<div class="btn-row center"><a class="btn primary" href="#/explore">' + esc(t('home.exploreCta')) + '</a><a class="btn" href="#/home">' + esc(t('nav.home')) + '</a></div></div>' +
@@ -112,7 +114,7 @@
 
   C2.views.following = function () {
     C2.setMain('<section class="stack narrow">' +
-      '<div class="center-card card coming-card"><div class="big-icon" aria-hidden="true">👥</div>' +
+      '<div class="center-card card coming-card"><div class="big-icon" aria-hidden="true">' + ico('users', 22) + '</div>' +
       '<p class="eyebrow">' + esc(t('following.eyebrow')) + '</p><h1>' + esc(t('following.title')) + ' · ' + C2.badge(t('common.comingSoon'), 'neutral') + '</h1>' +
       '<p class="muted">' + esc(t('following.empty')) + '</p><p class="help">' + esc(t('following.body')) + '</p>' +
       '<div class="btn-row center"><a class="btn primary" href="#/explore">' + esc(t('following.cta')) + '</a></div></div>' +
@@ -164,7 +166,7 @@
       '<header class="page-head"><div><p class="eyebrow">' + esc(t('search.eyebrow')) + '</p><h1>' + esc(t('search.title')) + '</h1></div></header>' +
       '<div class="card search-card">' +
         '<label class="field"><span class="label sr-only">' + esc(t('nav.search')) + '</span>' +
-        '<span class="input-prefix"><span class="prefix" aria-hidden="true">🔍</span><input class="input" id="search-input" type="search" autocomplete="off" placeholder="' + esc(t('search.placeholder')) + '" data-input="search-input" aria-label="' + esc(t('search.placeholder')) + '"></span></label>' +
+        '<span class="input-prefix"><span class="prefix" aria-hidden="true">' + ico('search', 18) + '</span><input class="input" id="search-input" type="search" autocomplete="off" placeholder="' + esc(t('search.placeholder')) + '" data-input="search-input" aria-label="' + esc(t('search.placeholder')) + '"></span></label>' +
         '<div id="search-results" class="search-results" aria-live="polite"><p class="help">' + esc(t('search.hint')) + '</p></div>' +
       '</div>' +
     '</section>');
@@ -190,29 +192,72 @@
 
   /* =============================================================== drawer */
 
-  function chartSvg(days, tab) {
-    var vals = (days || []).map(function (d) { return Number(d[tab] || 0); });
-    var max = Math.max.apply(null, vals.concat([1]));
-    var n = vals.length || 7;
-    var W = 320, H = 132, top = 22, bottom = 24, left = 6, right = 6;
-    var chartH = H - top - bottom;
-    var slot = (W - left - right) / n;
-    var bw = Math.min(26, slot * 0.56);
-    var bars = '';
-    (days || []).forEach(function (d, i) {
-      var v = Number(d[tab] || 0);
-      var h = v > 0 ? Math.max(4, Math.round((v / max) * chartH)) : 2;
-      var x = left + slot * i + (slot - bw) / 2;
-      var y = top + chartH - h;
-      var isPeak = v === max && v > 0;
-      bars += '<g class="bar"><title>' + esc(d.date + ': ' + v) + '</title>' +
-        '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + h + '" rx="4" class="bar-rect' + (v === 0 ? ' is-zero' : '') + (isPeak ? ' is-peak' : '') + '"></rect>' +
-        (v > 0 ? '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (y - 5).toFixed(1) + '" text-anchor="middle" class="bar-val">' + v + '</text>' : '') +
-        '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (H - 7) + '" text-anchor="middle" class="bar-day">' + esc(dayLabel(d.date)) + '</text>' +
-        '</g>';
-    });
+  function lineChartSvg(days, tab) {
+    var list = days || [];
+    var vals = list.map(function (d) { return Number(d[tab] || 0); });
+    var n = list.length;
+    var sum = vals.reduce(function (a, b) { return a + b; }, 0);
+    var max = Math.max.apply(null, vals.concat([0]));
+    var W = 320, H = 148;
+    var left = 30, right = 14, top = 22, bottom = 26;
+    var plotW = W - left - right;
+    var plotH = H - top - bottom;
+    var base = top + plotH;
+    var scaleMax = max > 0 ? max : 1;
+    var stepX = n > 1 ? plotW / (n - 1) : 0;
+    function px(i) { return n > 1 ? left + stepX * i : left + plotW / 2; }
+    function py(v) { return base - (v / scaleMax) * plotH; }
+
+    /* subtle horizontal hairline grid (0 → max) */
+    var grid = '';
+    for (var g = 0; g <= 3; g++) {
+      var gy = top + (plotH * g) / 3;
+      grid += '<line class="chart-grid-line' + (g === 3 ? ' is-base' : '') + '" x1="' + left + '" x2="' + (W - right) + '" y1="' + gy.toFixed(1) + '" y2="' + gy.toFixed(1) + '"/>';
+    }
+    var axis = '';
+    if (max > 0) {
+      axis += '<text class="chart-axis-val" x="' + (left - 7) + '" y="' + (top + 3) + '" text-anchor="end">' + max + '</text>';
+      axis += '<text class="chart-axis-val" x="' + (left - 7) + '" y="' + (base + 3) + '" text-anchor="end">0</text>';
+    }
+
+    var pts = vals.map(function (v, i) { return [px(i), py(v)]; });
+    var lineD = '';
+    if (n > 1) {
+      lineD = 'M' + pts[0][0].toFixed(1) + ' ' + pts[0][1].toFixed(1);
+      for (var i = 0; i < n - 1; i++) {
+        var p0 = pts[i - 1] || pts[i];
+        var p1 = pts[i];
+        var p2 = pts[i + 1];
+        var p3 = pts[i + 2] || p2;
+        var c1x = p1[0] + (p2[0] - p0[0]) / 6;
+        var c1y = Math.max(top, Math.min(base, p1[1] + (p2[1] - p0[1]) / 6));
+        var c2x = p2[0] - (p3[0] - p1[0]) / 6;
+        var c2y = Math.max(top, Math.min(base, p2[1] - (p3[1] - p1[1]) / 6));
+        lineD += ' C' + c1x.toFixed(1) + ' ' + c1y.toFixed(1) + ' ' + c2x.toFixed(1) + ' ' + c2y.toFixed(1) + ' ' + p2[0].toFixed(1) + ' ' + p2[1].toFixed(1);
+      }
+    }
+    var isEmpty = sum <= 0;
+    var area = '';
+    if (!isEmpty && n > 1) {
+      var areaD = lineD + ' L' + pts[n - 1][0].toFixed(1) + ' ' + base.toFixed(1) + ' L' + pts[0][0].toFixed(1) + ' ' + base.toFixed(1) + ' Z';
+      area = '<defs><linearGradient id="c2StatsFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" class="chart-area-stop-a"/><stop offset="100%" class="chart-area-stop-b"/></linearGradient></defs>' +
+        '<path class="chart-area" d="' + areaD + '" fill="url(#c2StatsFill)"/>';
+    }
+    var peakIdx = -1;
+    if (!isEmpty) { for (var k = 0; k < n; k++) { if (vals[k] === max) { peakIdx = k; break; } } }
+    var dots = '', labels = '';
+    for (var j = 0; j < n; j++) {
+      var v = vals[j];
+      var cx = pts[j][0], cy = pts[j][1];
+      var isPeak = j === peakIdx;
+      dots += '<circle class="chart-dot' + (v === 0 ? ' is-zero' : '') + (isPeak ? ' is-peak' : '') + '" data-date="' + esc(list[j].date || '') + '" data-value="' + v + '" cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="' + (isPeak ? 4 : 3) + '"><title>' + esc((list[j].date || '') + ': ' + v) + '</title></circle>';
+      if (v > 0) labels += '<text class="chart-val' + (isPeak ? ' is-peak' : '') + '" x="' + cx.toFixed(1) + '" y="' + Math.max(11, cy - 9).toFixed(1) + '" text-anchor="middle">' + v + '</text>';
+      labels += '<text class="chart-day" x="' + cx.toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle">' + esc(dayLabel(list[j].date)) + '</text>';
+    }
     var label = t('drawer.chartLabel', '7-day {tab} chart', { tab: tab === 'visitors' ? t('drawer.tabVisitors') : t('drawer.tabViews') });
-    return '<svg class="stats-chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(label) + '" preserveAspectRatio="xMidYMid meet">' + bars + '</svg>';
+    var svg = '<svg class="stats-chart' + (isEmpty ? ' is-empty' : '') + '" data-empty="' + (isEmpty ? 'true' : 'false') + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(label) + '" preserveAspectRatio="xMidYMid meet">' +
+      grid + axis + area + '<path class="chart-line' + (isEmpty ? ' is-zero' : '') + '" d="' + lineD + '"/>' + dots + labels + '</svg>';
+    return svg + (isEmpty ? '<p class="chart-caption" role="status">' + esc(t('drawer.chartEmpty')) + '</p>' : '');
   }
 
   function drawerFootHtml() {
@@ -224,7 +269,7 @@
         '<button type="button" class="lang-btn' + (lang === 'en' ? ' active' : '') + '" data-action="drawer-lang" data-lang="en" aria-pressed="' + (lang === 'en') + '">EN</button>' +
         '<button type="button" class="lang-btn' + (lang === 'ko' ? ' active' : '') + '" data-action="drawer-lang" data-lang="ko" aria-pressed="' + (lang === 'ko') + '">KO</button>' +
       '</div>' +
-      '<button type="button" class="btn small drawer-theme" id="drawer-theme-toggle" data-action="theme-toggle">' + (dark ? '☀️ ' + esc(t('drawer.lightMode')) : '🌙 ' + esc(t('drawer.darkMode'))) + '</button>' +
+      '<button type="button" class="btn small drawer-theme" id="drawer-theme-toggle" data-action="theme-toggle">' + C2.icon(dark ? 'sun' : 'moon', 18) + '<span>' + esc(dark ? t('drawer.lightMode') : t('drawer.darkMode')) + '</span></button>' +
       (st.session ? '<button type="button" class="link-btn drawer-logout" data-action="signout">' + esc(t('settings.row.logout.label')) + '</button>' : '') +
       '<span class="beta-bar drawer-beta">' + esc(t('app.betaBar')) + '</span>' +
     '</footer>';
@@ -236,10 +281,9 @@
     var stats = st.myStats || {};
     var tab = st.drawerStatsTab === 'visitors' ? 'visitors' : 'views';
     var days = Array.isArray(stats.days) ? stats.days : [];
-    var sum = days.reduce(function (a, d) { return a + Number(d[tab] || 0); }, 0);
-    var chart = sum > 0
-      ? chartSvg(days, tab)
-      : '<div class="chart-empty" role="status"><span class="chart-empty-ico" aria-hidden="true">📈</span><p>' + esc(t('drawer.chartEmpty')) + '</p></div>';
+    var chart = days.length
+      ? lineChartSvg(days, tab)
+      : '<div class="chart-empty" role="status"><span class="chart-empty-ico" aria-hidden="true">' + ico('chart-line', 20) + '</span><p>' + esc(t('drawer.chartEmpty')) + '</p></div>';
     var todayViews = stats.today_views != null ? stats.today_views : 0;
     var todayVisitors = stats.today_visitors != null ? stats.today_visitors : 0;
     var totalViews = stats.total_views != null ? stats.total_views : 0;
@@ -259,26 +303,27 @@
     var pct = quota ? Math.min(100, Math.round((used / quota) * 1000) / 10) : 0;
     var excludeOwn = C2.excludeOwnVisits();
     var soon = function () { return '<span class="badge badge-neutral">' + esc(t('common.comingSoon')) + '</span>'; };
+    var chev = '<span class="chev" aria-hidden="true">' + ico('chevron-right', 16) + '</span>';
 
     var statusBadge = (p.status && p.status !== 'active') ? ' ' + C2.statusBadge(p.status) : '';
 
-    // Quick actions (5 items)
+    // Quick actions (5 items): soft gray circle + centered Lucide line icon + label
     var quick = '<nav class="drawer-quick" aria-label="' + esc(t('drawer.quickActions')) + '">' +
-      '<a class="qact" href="#/alerts"><span class="qact-ico" aria-hidden="true">🔔</span><span class="qact-label">' + esc(t('drawer.qa.alerts')) + '</span>' + (st.unreadCount > 0 ? '<span class="qact-badge">' + st.unreadCount + '</span>' : '') + '</a>' +
-      '<button type="button" class="qact" data-action="drawer-coming-soon" data-label="' + esc(t('drawer.qa.followers')) + '"><span class="qact-ico" aria-hidden="true">👥</span><span class="qact-label">' + esc(t('drawer.qa.followers')) + '</span><span class="qact-soon">' + esc(t('common.comingSoon')) + '</span></button>' +
-      '<button type="button" class="qact" data-action="drawer-scroll-stats"><span class="qact-ico" aria-hidden="true">📊</span><span class="qact-label">' + esc(t('drawer.qa.stats')) + '</span></button>' +
-      '<a class="qact" href="' + blogHref + '"><span class="qact-ico" aria-hidden="true">📝</span><span class="qact-label">' + esc(t('drawer.qa.myBlog')) + '</span></a>' +
-      '<button type="button" class="qact" data-action="drawer-goto" data-path="/write"><span class="qact-ico" aria-hidden="true">✏️</span><span class="qact-label">' + esc(t('drawer.qa.write')) + '</span><span class="qact-soon">' + esc(t('common.comingSoon')) + '</span></button>' +
+      '<a class="qact" href="#/alerts"><span class="qact-ico" aria-hidden="true">' + ico('bell', 20) + (st.unreadCount > 0 ? '<span class="qact-badge">' + st.unreadCount + '</span>' : '') + '</span><span class="qact-label">' + esc(t('drawer.qa.alerts')) + '</span></a>' +
+      '<button type="button" class="qact" data-action="drawer-coming-soon" data-label="' + esc(t('drawer.qa.followers')) + '"><span class="qact-ico" aria-hidden="true">' + ico('users', 20) + '</span><span class="qact-label">' + esc(t('drawer.qa.followers')) + '</span><span class="qact-soon">' + esc(t('common.comingSoon')) + '</span></button>' +
+      '<button type="button" class="qact" data-action="drawer-scroll-stats"><span class="qact-ico" aria-hidden="true">' + ico('chart-line', 20) + '</span><span class="qact-label">' + esc(t('drawer.qa.stats')) + '</span></button>' +
+      '<a class="qact" href="' + blogHref + '"><span class="qact-ico" aria-hidden="true">' + ico('notebook-pen', 20) + '</span><span class="qact-label">' + esc(t('drawer.qa.myBlog')) + '</span></a>' +
+      '<button type="button" class="qact" data-action="drawer-goto" data-path="/write"><span class="qact-ico" aria-hidden="true">' + ico('pen-line', 20) + '</span><span class="qact-label">' + esc(t('drawer.qa.write')) + '</span><span class="qact-soon">' + esc(t('common.comingSoon')) + '</span></button>' +
     '</nav>';
 
-    // Blog stats section
+    // Blog stats section — smooth SVG line chart with honest flat zero state
     var statsSec = '<section class="drawer-section" id="drawer-stats" aria-labelledby="drawer-stats-title">' +
       '<div class="drawer-sec-head"><h3 id="drawer-stats-title">' + esc(t('drawer.blogStats')) + '</h3>' + C2.badge(t('common.free'), 'ok') + '</div>' +
       '<div class="seg-tabs seg-tabs-sm" role="tablist" aria-label="Blog stats">' +
         '<button type="button" role="tab" aria-selected="' + (tab === 'views') + '" class="seg-tab' + (tab === 'views' ? ' active' : '') + '" data-action="drawer-stat-tab" data-tab="views">' + esc(t('drawer.tabViews')) + '</button>' +
         '<button type="button" role="tab" aria-selected="' + (tab === 'visitors') + '" class="seg-tab' + (tab === 'visitors' ? ' active' : '') + '" data-action="drawer-stat-tab" data-tab="visitors">' + esc(t('drawer.tabVisitors')) + '</button>' +
       '</div>' +
-      '<div class="chart-wrap">' + chart + '</div>' +
+      '<div class="chart-wrap" data-chart-tab="' + tab + '">' + chart + '</div>' +
       '<div class="stat-mini">' +
         '<div class="stat-mini-item"><span class="stat-mini-label">' + esc(t('drawer.today')) + '</span><strong>' + esc(todayViews) + '</strong> <span class="muted small">' + esc(t('drawer.views')) + ' · ' + esc(todayVisitors) + ' ' + esc(t('drawer.visitors')) + '</span></div>' +
         '<div class="stat-mini-item"><span class="stat-mini-label">' + esc(t('drawer.total')) + '</span><strong>' + esc(totalViews) + '</strong> <span class="muted small">' + esc(t('drawer.views')) + ' · ' + esc(totalVisitors) + ' ' + esc(t('drawer.visitors')) + '</span></div>' +
@@ -289,10 +334,10 @@
       '</div>' +
     '</section>';
 
-    // Personal content management
-    function drow(href, icon, label, right, soonBadge) {
-      var inner = '<span class="drow-ico" aria-hidden="true">' + icon + '</span><span class="drow-label">' + esc(label) + '</span>' +
-        (soonBadge ? soon() : '') + '<span class="drow-right">' + (right || '') + '<span class="chev" aria-hidden="true">›</span></span>';
+    // Personal content management — calm icon + text rows on hairline dividers
+    function drow(href, iconHtml, label, right, soonBadge) {
+      var inner = '<span class="drow-ico" aria-hidden="true">' + iconHtml + '</span><span class="drow-label">' + esc(label) + '</span>' +
+        (soonBadge ? soon() : '') + '<span class="drow-right">' + (right || '') + chev + '</span>';
       if (href) return '<a class="drow" href="' + href + '">' + inner + '</a>';
       return '<div class="drow drow-static">' + inner + '</div>';
     }
@@ -300,13 +345,13 @@
     var contentSec = '<section class="drawer-section" aria-labelledby="drawer-content-title">' +
       '<div class="drawer-sec-head"><h3 id="drawer-content-title">' + esc(t('drawer.content')) + '</h3></div>' +
       '<div class="drow-list">' +
-        drow(null, '📄', t('drawer.myPosts'), '<span class="drow-val">' + esc(counts.posts_count != null ? counts.posts_count : 0) + '</span>', true) +
-        drow(null, '🖼️', t('drawer.myPhotos'), '<span class="drow-val">' + esc(counts.photos_count != null ? counts.photos_count : 0) + '</span>', true) +
-        drow(null, '🎬', t('drawer.myVideos'), '<span class="drow-val">' + esc(counts.videos_count != null ? counts.videos_count : 0) + '</span>', true) +
-        drow(null, '🔖', t('drawer.bookmarks'), '<span class="drow-val">' + esc(counts.bookmarks_count != null ? counts.bookmarks_count : 0) + '</span>', true) +
-        drow(null, '♥', t('drawer.likedPosts'), '<span class="drow-val">' + esc(counts.likes_count != null ? counts.likes_count : 0) + '</span>', true) +
-        drow(null, '🕰️', t('drawer.onThisDay'), '', true) +
-        '<div class="drow drow-storage" data-storage-row><div class="drow-main"><div class="drow-storage-top"><span class="drow-ico" aria-hidden="true">💾</span><span class="drow-label">' + esc(t('drawer.storage')) + '</span><span class="drow-right"><span class="drow-val">' + esc(C2.fmtMb(used)) + ' / ' + esc(C2.fmtMb(quota)) + '</span></span></div>' +
+        drow(null, ico('file-text', 18), t('drawer.myPosts'), '<span class="drow-val">' + esc(counts.posts_count != null ? counts.posts_count : 0) + '</span>', true) +
+        drow(null, ico('image', 18), t('drawer.myPhotos'), '<span class="drow-val">' + esc(counts.photos_count != null ? counts.photos_count : 0) + '</span>', true) +
+        drow(null, ico('film', 18), t('drawer.myVideos'), '<span class="drow-val">' + esc(counts.videos_count != null ? counts.videos_count : 0) + '</span>', true) +
+        drow(null, ico('bookmark', 18), t('drawer.bookmarks'), '<span class="drow-val">' + esc(counts.bookmarks_count != null ? counts.bookmarks_count : 0) + '</span>', true) +
+        drow(null, ico('heart', 18), t('drawer.likedPosts'), '<span class="drow-val">' + esc(counts.likes_count != null ? counts.likes_count : 0) + '</span>', true) +
+        drow(null, ico('history', 18), t('drawer.onThisDay'), '', true) +
+        '<div class="drow drow-storage" data-storage-row><div class="drow-main"><div class="drow-storage-top"><span class="drow-ico" aria-hidden="true">' + ico('hard-drive', 18) + '</span><span class="drow-label">' + esc(t('drawer.storage')) + '</span><span class="drow-right"><span class="drow-val">' + esc(C2.fmtMb(used)) + ' / ' + esc(C2.fmtMb(quota)) + '</span></span></div>' +
           '<div class="meter meter-sm" role="img" aria-label="Storage ' + esc(pct) + '%"><span class="meter-fill" style="width:' + pct + '%"></span></div>' +
           '<span class="srow-sub">' + esc(t('drawer.storageRemaining', null, { used: C2.fmtMb(used), remaining: C2.fmtMb(remaining), quota: C2.fmtMb(quota) })) + '</span></div></div>' +
       '</div>' +
@@ -316,37 +361,49 @@
     var serviceSec = '<section class="drawer-section" aria-labelledby="drawer-service-title">' +
       '<div class="drawer-sec-head"><h3 id="drawer-service-title">' + esc(t('drawer.service')) + '</h3></div>' +
       '<div class="drow-list">' +
-        '<button type="button" class="drow" data-action="drawer-coming-soon" data-label="' + esc(t('drawer.globalTrends')) + '"><span class="drow-ico" aria-hidden="true">🌍</span><span class="drow-label">' + esc(t('drawer.globalTrends')) + '</span>' + soon() + '<span class="drow-right"><span class="chev" aria-hidden="true">›</span></span></button>' +
-        '<a class="drow" href="#/explore"><span class="drow-ico" aria-hidden="true">⭐</span><span class="drow-label">' + esc(t('drawer.featuredBlogs')) + '</span><span class="drow-right"><span class="chev" aria-hidden="true">›</span></span></a>' +
-        '<a class="drow" href="#/settings?panel=announcements"><span class="drow-ico" aria-hidden="true">📢</span><span class="drow-label">' + esc(t('drawer.announcements')) + '</span><span class="drow-right"><span class="chev" aria-hidden="true">›</span></span></a>' +
-        '<button type="button" class="drow" data-action="drawer-coming-soon" data-label="' + esc(t('drawer.aiSupport')) + '"><span class="drow-ico" aria-hidden="true">🤖</span><span class="drow-label">' + esc(t('drawer.aiSupport')) + '</span>' + soon() + '<span class="drow-right"><span class="chev" aria-hidden="true">›</span></span></button>' +
-        '<a class="drow" href="#/settings"><span class="drow-ico" aria-hidden="true">⚙️</span><span class="drow-label">' + esc(t('drawer.settings')) + '</span><span class="drow-right"><span class="chev" aria-hidden="true">›</span></span></a>' +
-        '<button type="button" class="drow" data-action="open-support"><span class="drow-ico" aria-hidden="true">💬</span><span class="drow-label">' + esc(t('drawer.contact')) + '</span><span class="drow-right"><span class="chev" aria-hidden="true">›</span></span></button>' +
-        (st.isAdmin ? '<a class="drow drow-admin" href="#/admin/queue"><span class="drow-ico" aria-hidden="true">🛡️</span><span class="drow-label">' + esc(t('drawer.admin')) + '</span>' + C2.badge('Admin', 'info') + '<span class="drow-right"><span class="chev" aria-hidden="true">›</span></span></a>' : '') +
+        '<button type="button" class="drow" data-action="drawer-coming-soon" data-label="' + esc(t('drawer.globalTrends')) + '"><span class="drow-ico" aria-hidden="true">' + ico('globe', 18) + '</span><span class="drow-label">' + esc(t('drawer.globalTrends')) + '</span>' + soon() + '<span class="drow-right">' + chev + '</span></button>' +
+        '<a class="drow" href="#/explore"><span class="drow-ico" aria-hidden="true">' + ico('star', 18) + '</span><span class="drow-label">' + esc(t('drawer.featuredBlogs')) + '</span><span class="drow-right">' + chev + '</span></a>' +
+        '<a class="drow" href="#/settings?panel=announcements"><span class="drow-ico" aria-hidden="true">' + ico('megaphone', 18) + '</span><span class="drow-label">' + esc(t('drawer.announcements')) + '</span><span class="drow-right">' + chev + '</span></a>' +
+        '<button type="button" class="drow" data-action="drawer-coming-soon" data-label="' + esc(t('drawer.aiSupport')) + '"><span class="drow-ico" aria-hidden="true">' + ico('bot', 18) + '</span><span class="drow-label">' + esc(t('drawer.aiSupport')) + '</span>' + soon() + '<span class="drow-right">' + chev + '</span></button>' +
+        '<a class="drow" href="#/settings"><span class="drow-ico" aria-hidden="true">' + ico('settings', 18) + '</span><span class="drow-label">' + esc(t('drawer.settings')) + '</span><span class="drow-right">' + chev + '</span></a>' +
+        '<button type="button" class="drow" data-action="open-support"><span class="drow-ico" aria-hidden="true">' + ico('message-circle', 18) + '</span><span class="drow-label">' + esc(t('drawer.contact')) + '</span><span class="drow-right">' + chev + '</span></button>' +
       '</div>' +
     '</section>';
+
+    // Admin-only section (never rendered for normal members or guests)
+    var adminSec = '';
+    if (st.isAdmin === true) {
+      adminSec = '<section class="drawer-section drawer-admin-section" aria-labelledby="drawer-admin-title">' +
+        '<div class="drawer-sec-head"><h3 id="drawer-admin-title">' + esc(t('drawer.adminSection')) + '</h3>' + C2.badge('Admin', 'info') + '</div>' +
+        '<div class="drow-list">' +
+          '<a class="drow drow-admin" href="#/admin/queue"><span class="drow-ico" aria-hidden="true">' + ico('shield', 18) + '</span><span class="drow-label">' + esc(t('drawer.admin')) + '</span>' + C2.badge('Admin', 'info') + '<span class="drow-right">' + chev + '</span></a>' +
+          '<a class="drow drow-guardian" href="#/admin/guardian" data-guardian="1"><span class="drow-ico" aria-hidden="true">' + ico('shield-check', 18) + '</span><span class="drow-label">' + esc(t('drawer.guardian')) + '</span>' + C2.badge(t('common.comingSoon'), 'warn') + '<span class="drow-right">' + chev + '</span></a>' +
+        '</div>' +
+      '</section>';
+    }
 
     return '<header class="drawer-head">' +
         '<div class="drawer-profile">' + C2.avatarHtml(p, 'avatar-lg') +
           '<div class="drawer-id"><p class="drawer-name" id="drawer-title">' + esc(p.display_name || p.handle || 'Member') + statusBadge + '</p>' +
           '<p class="drawer-handle">@' + esc(p.handle || 'member') + ' · ' + esc(p.email || '') + '</p></div>' +
         '</div>' +
-        '<button type="button" class="icon-btn drawer-x" data-action="drawer-close" aria-label="' + esc(t('nav.menuClose')) + '">✕</button>' +
+        '<button type="button" class="icon-btn drawer-x" data-action="drawer-close" aria-label="' + esc(t('nav.menuClose')) + '">' + ico('x', 18) + '</button>' +
       '</header>' +
       '<div class="drawer-profile-bar">' +
         '<div class="visitor-stat" data-stat="today-visitors"><span class="visitor-num">' + esc(todayVisitors) + '</span><span class="visitor-label">' + esc(t('drawer.todayVisitors')) + '</span></div>' +
         '<div class="visitor-stat" data-stat="total-visitors"><span class="visitor-num">' + esc(totalVisitors) + '</span><span class="visitor-label">' + esc(t('drawer.totalVisitors')) + '</span></div>' +
         '<a class="btn small" href="#/settings?panel=edit-profile">' + esc(t('drawer.editProfile')) + '</a>' +
       '</div>' +
-      '<div class="drawer-scroll">' + quick + statsSec + contentSec + serviceSec + '</div>' +
+      '<div class="drawer-scroll">' + quick + statsSec + contentSec + serviceSec + adminSec + '</div>' +
       drawerFootHtml();
   }
 
   function guestDrawer() {
+    var chev = '<span class="chev" aria-hidden="true">' + ico('chevron-right', 16) + '</span>';
     return '<header class="drawer-head">' +
         '<div class="drawer-profile"><span class="avatar avatar-lg avatar-initials" aria-hidden="true">C</span>' +
           '<div class="drawer-id"><p class="drawer-name" id="drawer-title">' + esc(t('drawer.loggedOutTitle')) + '</p><p class="drawer-handle">' + esc(t('app.betaBar')) + '</p></div></div>' +
-        '<button type="button" class="icon-btn drawer-x" data-action="drawer-close" aria-label="' + esc(t('nav.menuClose')) + '">✕</button>' +
+        '<button type="button" class="icon-btn drawer-x" data-action="drawer-close" aria-label="' + esc(t('nav.menuClose')) + '">' + ico('x', 18) + '</button>' +
       '</header>' +
       '<div class="drawer-scroll">' +
         '<div class="drawer-guest">' +
@@ -354,9 +411,9 @@
           '<div class="drawer-cta"><a class="btn primary block" href="#/signin">' + esc(t('nav.signin')) + '</a><a class="btn block" href="#/signup">' + esc(t('nav.signup')) + '</a></div>' +
           '<h3 class="drawer-mini-title">' + esc(t('drawer.publicInfo')) + '</h3>' +
           '<div class="drow-list">' +
-            '<a class="drow" href="#/home"><span class="drow-ico" aria-hidden="true">🏠</span><span class="drow-label">' + esc(t('nav.home')) + '</span><span class="drow-right"><span class="chev" aria-hidden="true">›</span></span></a>' +
-            '<a class="drow" href="#/explore"><span class="drow-ico" aria-hidden="true">🧭</span><span class="drow-label">' + esc(t('nav.explore')) + '</span><span class="drow-right"><span class="chev" aria-hidden="true">›</span></span></a>' +
-            '<a class="drow" href="#/search"><span class="drow-ico" aria-hidden="true">🔍</span><span class="drow-label">' + esc(t('nav.search')) + '</span><span class="drow-right"><span class="chev" aria-hidden="true">›</span></span></a>' +
+            '<a class="drow" href="#/home"><span class="drow-ico" aria-hidden="true">' + ico('home', 18) + '</span><span class="drow-label">' + esc(t('nav.home')) + '</span><span class="drow-right">' + chev + '</span></a>' +
+            '<a class="drow" href="#/explore"><span class="drow-ico" aria-hidden="true">' + ico('compass', 18) + '</span><span class="drow-label">' + esc(t('nav.explore')) + '</span><span class="drow-right">' + chev + '</span></a>' +
+            '<a class="drow" href="#/search"><span class="drow-ico" aria-hidden="true">' + ico('search', 18) + '</span><span class="drow-label">' + esc(t('nav.search')) + '</span><span class="drow-right">' + chev + '</span></a>' +
           '</div>' +
         '</div>' +
       '</div>' + drawerFootHtml();
@@ -404,6 +461,7 @@
   };
 
   C2.openDrawer = async function (scrollTarget) {
+    if (C2.closeCreviBot) C2.closeCreviBot(false);
     if (st.session && st.profile && st.myStats == null) {
       try { await C2.loadMyStats(); } catch (e) { /* ignore */ }
     }
