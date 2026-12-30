@@ -48,6 +48,10 @@
     publicAvatarKeySupported: true,
     blogPanel: null,
     blogData: null,
+    blogPolls: {},
+    blogComments: {},
+    feedPolls: {},
+    composer: null,
     countryRequests: [],
     countryFilter: { explore: 'all', search: 'all' },
     _countryCheckedFor: null,
@@ -437,6 +441,9 @@
     st.admin.memberPanel = null; st.admin.flash = null;
     st.settings.sheet = null;
     st.blogPanel = null; st.blogData = null;
+    st.blogPolls = {}; st.blogComments = {}; st.feedPolls = {};
+    st.composer = null;
+    if (C2.composer && C2.composer.reset) C2.composer.reset();
     st.myStats = null; st.unreadCount = 0;
     st.authError = null; st.captcha = null;
     st.drawerOpen = false; st._drawerShown = false;
@@ -573,6 +580,8 @@
     var route = C2.parseRoute();
     // Blog panels belong to #/u/<handle> only — clear them when navigating elsewhere.
     if (route.parts[0] !== 'u' && st.blogPanel) st.blogPanel = null;
+    if (route.parts[0] !== 'u') { st.blogPolls = {}; st.blogComments = {}; }
+    if (route.parts[0] !== 'home') { st.feedPolls = {}; }
     // Legacy one-way "Following" route → mutual Friends
     if (LEGACY_ROUTES[route.parts[0]]) { C2.redirectTo(LEGACY_ROUTES[route.parts[0]]); return; }
     C2.renderTopbar();

@@ -49,6 +49,40 @@ Live currently has **only** `supabase/000_phase0_schema.sql`. Phase 1 adds one i
 3. Note: 004 inserts **no demo posts**. Posts are created by members (composer is still a later phase) — until posts exist the
    feed shows its empty state.
 
+### 1d. Blog Power Tools Phase A patch (`007_blog_power_phase_a.sql`)
+
+1. Apply `005_blog_categories_and_home.sql`, `006_content_languages_and_post_lang.sql` and finally
+   `supabase/007_blog_power_phase_a.sql` in the SQL Editor (in that order; all idempotent and non-destructive).
+   What 007 adds (zero paid APIs, $0):
+   - **Post lifecycle & pinning**: `posts.status` now supports `draft | scheduled | published` (default `published`),
+     `scheduled_at`, `published_at`, `is_pinned`, `pin_order`; drafts/scheduled posts are author/admin-only via
+     `post_is_readable()` + `posts_select_readable` RLS + `get_home_feed()`.
+   - **Scheduled publishing**: `publish_due_scheduled_posts()` (atomic, duplicate-proof — only rows still `scheduled` and due),
+     `publish_post_now(uuid)` and `cancel_scheduled_post(uuid)` (owner only).
+   - **Pins**: `pin_post(uuid)` (max **3** pinned posts per blog enforced in the DB), `unpin_post(uuid)`,
+     `reorder_pinned_posts(uuid[])` (owner only; pinning never changes visibility).
+   - **Private comments**: `comments.is_private` + strict SELECT RLS; `get_post_comments(uuid)` returns the full body only to
+     the comment author and the blog owner, and `body = NULL` + `is_private = true` + `is_masked = true` to everyone else
+     (the UI shows a neutral “Private comment” placeholder — the text never crosses the network).
+   - **Polls**: `polls` (1 per post) · `poll_options` (2–10) · `poll_votes` (PK poll/option/user) with a guard trigger
+     (closed polls, invalid options, duplicates, single-choice rule); RPCs `create_or_update_poll(...)`,
+     `cast_poll_vote(uuid, uuid[])`, `get_poll_results(uuid)` (anonymous aggregate counts & percentages + viewer's own
+     selections — **never** other voters' identities).
+2. **Optional Supabase free `pg_cron` hook** (so scheduled posts publish even when nobody opens the app):
+   In Supabase Dashboard → **Database → Extensions**, enable `pg_cron` (included on the free plan). Then in SQL Editor run:
+   ```sql
+   select cron.schedule(
+     'crevia_publish_due_scheduled_posts',
+     '* * * * *',
+     $$ select public.publish_due_scheduled_posts(); $$
+   );
+   ```
+   That runs the idempotent publisher every minute on the server. To pause/remove it later:
+   `select cron.unschedule('crevia_publish_due_scheduled_posts');`.
+   The hook is **optional** — the app also calls `publish_due_scheduled_posts()` opportunistically when a signed-in member
+   opens Write or a blog page, so scheduled posts still go live without `pg_cron` (just not while everyone is away).
+   No paid API or external service is involved.
+
 ## 2. Edge Function `signup-ip-check` (hashed-IP fairness + rate limit)
 
 The Request Access form calls the Edge Function `signup-ip-check` (never the raw IP; HMAC-SHA256 only).
@@ -115,7 +149,9 @@ This repo is a zero-build static app: `index.html`, `styles.css`, `config.js`, `
 - **Ads / monetization**: stays OFF until the admin opens `Admin Console → Ads & Monetization`, sets a provider, enables the master switch **and** ticks “Ad review approved”.
   Even when live, Phase 1 only renders labelled, non-intrusive **placeholder** units (no external ad-network requests, no script, $0).
   Real Google AdSense / affiliate IDs are a Phase 2 decision and need the owner's own account.
-- **Global Trends / Crevia AI Support / post composer / following feed / followers / photos & videos / bookmarks / likes / On This Day**:
+- **Global Trends / Crevia AI Support / following feed / followers / photos & videos / bookmarks / likes / On This Day**:
   visibly marked **Coming soon** (Phase 2). No paid external APIs were added.
+- **Blog Power Tools Phase A** (post composer `#/write`, Drafts & Scheduled, Pinned Posts, Private Comments, Polls) is built
+  and tested in the local repo; it only goes live after `007_blog_power_phase_a.sql` is applied to the live project above.
 - **Billing**: `platform_settings.billing_enabled` remains `false` and is read-only in the Phase 1 admin UI.
   `plans` / `subscriptions` / `billing_events` tables are preserved untouched (never dropped). Crevia 2.0 is 100 % free for all members.

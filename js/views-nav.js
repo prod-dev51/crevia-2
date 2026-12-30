@@ -511,7 +511,7 @@
       '<a class="qact" href="#/friends" data-drawer-friends="1"><span class="qact-ico" aria-hidden="true">' + ico('users', 20) + (friendReq > 0 ? '<span class="qact-badge" data-friend-request-badge="1">' + friendReq + '</span>' : '') + '</span><span class="qact-label">' + esc(t('drawer.qa.friends')) + '</span>' + (friendCount > 0 ? '<span class="qact-sub">' + friendCount + '</span>' : '') + '</a>' +
       '<button type="button" class="qact" data-action="drawer-scroll-stats"><span class="qact-ico" aria-hidden="true">' + ico('chart-line', 20) + '</span><span class="qact-label">' + esc(t('drawer.qa.stats')) + '</span></button>' +
       '<a class="qact" href="' + blogHref + '"><span class="qact-ico" aria-hidden="true">' + ico('notebook-pen', 20) + '</span><span class="qact-label">' + esc(t('drawer.qa.myBlog')) + '</span></a>' +
-      '<button type="button" class="qact" data-action="drawer-goto" data-path="/write"><span class="qact-ico" aria-hidden="true">' + ico('pen-line', 20) + '</span><span class="qact-label">' + esc(t('drawer.qa.write')) + '</span><span class="qact-soon">' + esc(t('common.comingSoon')) + '</span></button>' +
+      '<a class="qact" href="#/write" data-drawer-write="1"><span class="qact-ico" aria-hidden="true">' + ico('pen-line', 20) + '</span><span class="qact-label">' + esc(t('drawer.qa.write')) + '</span></a>' +
     '</nav>';
 
     // Blog stats section — smooth SVG line chart with honest flat zero state

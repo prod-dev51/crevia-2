@@ -368,17 +368,40 @@
       }
       if (seq !== st.renderSeq) return;
 
+      // Opportunistic server-side publisher hook: scheduled posts that are due
+      // become published even before an optional pg_cron tick runs.
+      if (C2.composer && C2.composer.publishDue) { try { await C2.composer.publishDue(); } catch (e) { /* ignore */ } }
+      if (seq !== st.renderSeq) return;
+
       // Published posts this viewer may read (RLS decides public / friends / private).
       var posts = [];
       if (blog) {
-        var pRes = await st.sb.from('posts').select('id,title,excerpt,category,category_id,tags,visibility,status,published_at,created_at,cover_url')
+        var pRes = await st.sb.from('posts').select('id,title,excerpt,category,category_id,tags,visibility,status,published_at,created_at,cover_url,is_pinned,pin_order,language,author_id')
           .eq('blog_id', blog.id).eq('status', 'published').order('published_at', { ascending: false }).limit(30);
+        if (pRes.error && (pRes.error.code === '42703' || /category_id|tags|is_pinned|pin_order|language/.test(String(pRes.error.message || '')))) {
+          pRes = await st.sb.from('posts').select('id,title,excerpt,category,category_id,tags,visibility,status,published_at,created_at,cover_url')
+            .eq('blog_id', blog.id).eq('status', 'published').order('published_at', { ascending: false }).limit(30);
+        }
         if (pRes.error && (pRes.error.code === '42703' || /category_id|tags/.test(String(pRes.error.message || '')))) {
           pRes = await st.sb.from('posts').select('id,title,excerpt,category,visibility,status,published_at,created_at,cover_url')
             .eq('blog_id', blog.id).eq('status', 'published').order('published_at', { ascending: false }).limit(30);
         }
         if (seq !== st.renderSeq) return;
         posts = (!pRes.error && pRes.data) ? pRes.data : [];
+      }
+
+      // Pinned posts (up to 3, DB-enforced) render in their own top section in
+      // pin_order; pinned posts are removed from the regular post list to avoid
+      // duplicates. RLS still decides which pinned posts this viewer may see.
+      var pinnedPosts = posts.filter(function (po) { return po.is_pinned; })
+        .sort(function (a, b) { return ((a.pin_order == null ? 999 : a.pin_order) - (b.pin_order == null ? 999 : b.pin_order)); });
+      var feedPosts = posts.filter(function (po) { return !po.is_pinned; });
+
+      // Phase A extras: polls (anonymous results) + safe comments (masked body
+      // for third parties). Never blocks the page if a helper fails.
+      if (blog && posts.length && C2.composer && C2.composer.loadPostExtras) {
+        try { await C2.composer.loadPostExtras(posts); } catch (e) { /* extras are optional */ }
+        if (seq !== st.renderSeq) return;
       }
 
       // Owner-only: category list + per-category post counts for Manage Categories.
@@ -403,7 +426,8 @@
 
       st.blogData = {
         isOwner: isOwner, handle: prof.handle, ownerId: prof.id, blogId: blog ? blog.id : null,
-        categories: categories, posts: posts, postCounts: postCounts, stats: stats
+        categories: categories, posts: posts, pinnedPosts: pinnedPosts, feedPosts: feedPosts,
+        postCounts: postCounts, stats: stats
       };
 
       // Mutual friend bar — signed-in visitors only (never on your own blog).
@@ -456,9 +480,16 @@
       var coverHtml = (C2.blog && C2.blog.coverHtml)
         ? C2.blog.coverHtml(coverUrl, bg)
         : '<div class="blog-cover public-cover" aria-hidden="true"></div>';
-      var postsSection = blog
-        ? ((C2.blog && C2.blog.postsHtml) ? C2.blog.postsHtml(posts, viewMode) : '')
+      var cardOpts = { handle: prof.handle, ownerId: prof.id, isOwner: isOwner };
+      var pinnedSection = (C2.composer && C2.composer.pinnedSectionHtml)
+        ? C2.composer.pinnedSectionHtml(pinnedPosts, cardOpts)
         : '';
+      var postsSection = blog
+        ? ((C2.blog && C2.blog.postsHtml)
+            ? C2.blog.postsHtml(feedPosts, viewMode, cardOpts)
+            : '')
+        : '';
+      if (blog && !feedPosts.length && pinnedPosts.length) postsSection = '';
 
       var profileCard = '<div class="card public-card profile-card" data-profile-card="1">' +
         coverHtml +
@@ -495,6 +526,7 @@
           ownerBar +
           profileCard +
           manageCard +
+          pinnedSection +
           postsSection +
           (C2.country ? C2.country.previewHtml(prof) : '') +
           postBottom +
@@ -503,6 +535,21 @@
         (sidebar ? '<aside class="sidebar" aria-label="Sidebar">' + sidebar + '</aside>' : '') +
       '</section>';
       C2.setMain(html);
+      // Deep link from a Home card (#/u/<handle>?post=<id>): bring that post
+      // card (with its poll and comments) into view.
+      var wantPost = C2.parseRoute().query && C2.parseRoute().query.post;
+      if (wantPost) {
+        setTimeout(function () {
+          try {
+            var sel = '[data-post-id="' + String(wantPost).replace(/"/g, '\\"') + '"]';
+            var target = document.querySelector(sel);
+            if (target && target.scrollIntoView) {
+              target.classList.add('is-focused');
+              target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+          } catch (e) { /* ignore */ }
+        }, 60);
+      }
     } catch (e) {
       if (seq !== st.renderSeq) return;
       C2.setMain(C2.view_loadError('Could not load this public page: ' + (e && e.message ? e.message : e)));

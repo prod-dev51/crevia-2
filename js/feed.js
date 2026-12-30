@@ -107,6 +107,7 @@
       country_code: row.author_country_code, country_status: row.author_country_status
     };
     var href = '#/u/' + encodeURIComponent(row.author_handle || '');
+    var postHref = href + (row.post_id ? ('?post=' + encodeURIComponent(row.post_id)) : '');
     var cbadge = (C2.country && C2.country.badge) ? C2.country.badge(author, { size: 'sm' }) : '';
     var tags = (row.tags || []).map(function (tg) {
       return '<span class="topic-chip topic-tag" data-tag="' + esc(tg) + '">#' + esc(tg) + '</span>';
@@ -132,9 +133,10 @@
           '<span class="muted small">@' + esc(row.author_handle || '') + (row.blog_name ? ' · ' + esc(row.blog_name) : '') + '</span></span></a>' +
         '<span class="post-chips">' + reason + vis + '</span>' +
       '</header>' +
-      '<h2 class="post-title"><a href="' + href + '">' + esc(row.title || '') + '</a></h2>' +
+      '<h2 class="post-title"><a href="' + postHref + '">' + esc(row.title || '') + '</a></h2>' +
       (excerpt ? '<p class="post-excerpt">' + esc(excerpt) + '</p>' : '') +
       '<div class="post-tax">' + cat + tags + '</div>' +
+      ((C2.composer && C2.composer.pollHtml) ? C2.composer.pollHtml(row, { context: 'home' }) : '') +
       '<footer class="post-foot">' +
         '<span class="post-meta">' + C2.timeHtml(row.published_at || row.created_at) + ' · ' + esc(t('feed.meta.views', '{n} views', { n: row.view_count || 0 })) + ' · ' + esc(t('feed.meta.likes', '{n} likes', { n: row.like_count || 0 })) + '</span>' +
         actions +
@@ -220,7 +222,7 @@
           '<span class="hs-sub">@' + esc(p.handle) + ' · ' + esc(t('home.hs.sub', 'My Blog')) + '</span></span>' +
         '</a>' +
         '<div class="hs-actions">' +
-          '<button type="button" class="btn small hs-btn hs-write" data-action="home-write-open" data-hs-write="1">' + ico('pen-line', 16) + '<span>' + esc(t('home.hs.write', 'Write')) + '</span></button>' +
+          '<a class="btn small hs-btn hs-write" href="#/write" data-hs-write="1">' + ico('pen-line', 16) + '<span>' + esc(t('home.hs.write', 'Write')) + '</span></a>' +
           '<button type="button" class="btn small hs-btn hs-dm" data-action="home-dm" data-hs-dm="1">' + ico('message-square', 16) + '<span>' + esc(t('home.hs.dm', 'DM')) + '</span></button>' +
           '<a class="icon-btn hs-chev" href="' + href + '" data-hs-chevron="1" aria-label="' + esc(t('home.hs.open', 'Open My Blog')) + '" title="' + esc(t('home.hs.open', 'Open My Blog')) + '">' + ico('chevron-right', 18) + '</a>' +
         '</div>' +
@@ -260,6 +262,13 @@
     if (st.session && C2.friends && C2.friends.load && !(st.friends && st.friends.loaded)) { try { await C2.friends.load(); } catch (e) { /* ignore */ } }
     await api.load(f.tab);
     if (seq !== st.renderSeq) return;
+    if (f.rows.length && C2.composer && C2.composer.loadPollsForFeed) {
+      try { st.feedPolls = await C2.composer.loadPollsForFeed(f.rows.map(function (r) { return r.post_id; })); }
+      catch (e) { st.feedPolls = {}; }
+      if (seq !== st.renderSeq) return;
+    } else {
+      st.feedPolls = {};
+    }
 
     var tabsHtml = tabs.map(function (tb) {
       var on = tb === f.tab;
@@ -333,9 +342,7 @@
 
   /* My Blog shortcut strip actions */
   C2.actions['home-write-open'] = async function () {
-    var f = api.ensure();
-    f.writeSheetOpen = true;
-    await C2.rerenderKeepScroll();
+    C2.go('/write');
   };
   C2.actions['home-write-close'] = async function () {
     var f = api.ensure();

@@ -73,6 +73,27 @@
     return { cat: cat, tags: tags, vis: vis };
   }
 
+  api.postCardHtml = function (po, opts) {
+    opts = opts || {};
+    var p = postParts(po);
+    var when = esc(C2.fmtDate(po.published_at || po.created_at, false));
+    var handle = opts.handle || '';
+    var href = '#/u/' + encodeURIComponent(handle) + (po.id ? ('?post=' + encodeURIComponent(po.id)) : '');
+    var pinnedBadge = po.is_pinned
+      ? '<span class="pin-chip" data-pin-chip="1">' + ico('pin', 13) + '<span>' + esc(t('pin.pinned', 'Pinned')) + '</span></span>'
+      : '';
+    var ownerTools = (C2.composer && C2.composer.pinControlsHtml) ? C2.composer.pinControlsHtml(po, opts) : '';
+    var pollHtml = (C2.composer && C2.composer.pollHtml) ? C2.composer.pollHtml(po, opts) : '';
+    var commentsHtml = (C2.composer && C2.composer.commentsHtml) ? C2.composer.commentsHtml(po, opts) : '';
+    return '<article class="card blog-feed-card' + (po.is_pinned ? ' is-pinned' : '') + '" data-post-card="1" data-post-id="' + esc(po.id) + '" data-category-id="' + esc(po.category_id || '') + '" data-pinned="' + (po.is_pinned ? 'true' : 'false') + '" data-visibility="' + esc(po.visibility || 'public') + '">' +
+      '<div class="blog-feed-head"><h3><a class="post-title-link" href="' + href + '">' + esc(po.title || '') + '</a></h3>' + pinnedBadge + p.vis + ownerTools + '</div>' +
+      (po.excerpt ? '<p class="post-excerpt">' + esc(po.excerpt) + '</p>' : '') +
+      '<div class="post-tax">' + p.cat + (p.tags ? ' ' + p.tags : '') + '</div>' +
+      '<p class="post-meta">' + when + '</p>' +
+      pollHtml + commentsHtml +
+      '</article>';
+  };
+
   api.postsHtml = function (posts, mode, opts) {
     opts = opts || {};
     var m = VIEW_MODES.indexOf(mode) >= 0 ? mode : 'feed';
@@ -98,11 +119,7 @@
           '<span class="album-title">' + esc(po.title || '') + '</span>' +
           '<span class="album-date">' + when + '</span></article>';
       }
-      return '<article class="card blog-feed-card" data-post-card="1" data-post-id="' + esc(po.id) + '" data-category-id="' + esc(po.category_id || '') + '">' +
-        '<div class="blog-feed-head"><h3>' + esc(po.title || '') + '</h3>' + p.vis + '</div>' +
-        (po.excerpt ? '<p class="post-excerpt">' + esc(po.excerpt) + '</p>' : '') +
-        '<div class="post-tax">' + p.cat + (p.tags ? ' ' + p.tags : '') + '</div>' +
-        '<p class="post-meta">' + when + '</p></article>';
+      return api.postCardHtml(po, opts);
     }).join('');
     var inner = m === 'list' ? '<div class="card post-list-card">' + rows + '</div>'
       : (m === 'album' ? '<div class="blog-album-grid">' + rows + '</div>' : '<div class="blog-feed-grid">' + rows + '</div>');
