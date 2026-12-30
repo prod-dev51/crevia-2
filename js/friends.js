@@ -124,7 +124,10 @@
 
       var profMap = {};
       if (ids.length) {
-        var pr = await sb.from('public_profiles').select('id,handle,display_name,avatar_url,bio,country_code,country_status,has_public_blog,blog_slug').in('id', ids).limit(200);
+        var pr = await sb.from('public_profiles').select('id,handle,display_name,avatar_url,bio,country_code,country_status,has_public_blog,blog_slug,default_avatar_key').in('id', ids).limit(200);
+        if (pr.error && /default_avatar_key/.test(String(pr.error.message || ''))) {
+          pr = await sb.from('public_profiles').select('id,handle,display_name,avatar_url,bio,country_code,country_status,has_public_blog,blog_slug').in('id', ids).limit(200);
+        }
         if (!pr.error) (pr.data || []).forEach(function (p) { profMap[p.id] = p; });
       }
       function prof(id) { return profMap[id] || { id: id, handle: '', display_name: '', country_status: 'unverified', country_code: null }; }

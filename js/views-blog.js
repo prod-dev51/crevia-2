@@ -78,7 +78,7 @@
           '</fieldset>' +
           '<fieldset class="fieldset"><legend>3 · Avatar <span class="muted">(optional)</span></legend>' +
             '<div class="avatar-picker">' +
-              '<span class="avatar avatar-lg" id="wiz-avatar-preview">' + (avatarUrl && C2.safeUrl(avatarUrl) ? '<img src="' + esc(C2.safeUrl(avatarUrl)) + '" alt="">' : '<span class="avatar-initials avatar-initials" aria-hidden="true">' + esc(C2.initials(display || handle || '?')) + '</span>') + '</span>' +
+              '<span class="avatar avatar-lg avatar-resolved" id="wiz-avatar-preview">' + (avatarUrl && C2.safeUrl(avatarUrl) ? '<img src="' + esc(C2.safeUrl(avatarUrl)) + '" alt="">' : C2.avatarHtml({ display_name: display || handle, default_avatar_key: (p.default_avatar_key || 'bee-mint') }, '').replace(/^<span[^>]*>|<\/span>$/g, '')) + '</span>' +
               '<div class="avatar-controls">' +
                 '<label class="field"><span class="label">Upload an image <span class="muted">(PNG, JPG, WebP or GIF · max ' + esc(C2.fmtBytes(maxAvatar)) + ')</span></span>' +
                   '<input class="input file-input" id="wiz-avatar-file" name="avatar_file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-change="wiz-avatar-file"></label>' +
@@ -86,7 +86,7 @@
                   '<input class="input" id="wiz-avatar-url" name="avatar_url" type="url" maxlength="500" value="' + esc(avatarUrl) + '" placeholder="https://…" data-input="wiz-avatar-url"></label>' +
               '</div>' +
             '</div>' +
-            '<p class="help" id="wiz-avatar-msg">Leave empty to use a letter avatar. Uploads are checked against your storage guardrails before sending.</p>' +
+            '<p class="help" id="wiz-avatar-msg">Leave empty to use your default honeybee avatar (0 bytes of storage). Uploads are checked against your storage guardrails before sending.</p>' +
           '</fieldset>' +
           '<div class="btn-row"><button class="btn primary" type="submit">Create my blog</button><span class="help">Profile + blog are saved to Supabase with RLS. Duplicate handles or slugs are rejected by unique constraints.</span></div>' +
         '</form>' +
@@ -122,7 +122,7 @@
     var u = C2.safeUrl(String(el.value || '').trim());
     var display = (document.getElementById('wiz-display') || {}).value || '';
     var handle = (document.getElementById('wiz-handle') || {}).value || '';
-    box.innerHTML = u ? '<img src="' + esc(u) + '" alt="">' : '<span class="avatar-initials" aria-hidden="true">' + esc(C2.initials(display || handle || '?')) + '</span>';
+    box.innerHTML = u ? '<img src="' + esc(u) + '" alt="">' : C2.avatarHtml({ display_name: display, default_avatar_key: (p.default_avatar_key || 'bee-mint') }, '').replace(/^<span[^>]*>|<\/span>$/g, '');
   };
 
   C2.actions['wiz-avatar-file'] = function (el) {
@@ -289,6 +289,21 @@
   };
 
   /* -------------------------------------------------------------- Public */
+  /* The public page #/u/<handle> IS "My Blog" for the owner (Crevia 1.0
+   * rounded-card heritage): soft themed background + calm white rounded cards.
+   *   · Profile Card  — avatar (C2.avatars.resolve), nickname + country flag,
+   *                     blog name, blog intro / bio, Today's & Total visitors,
+   *                     Friends count. Email is NEVER shown publicly.
+   *   · Blog Management Card directly BELOW the Profile Card —
+   *                     Edit Home · Manage Categories (owner only) ·
+   *                     Share Blog (everyone) — vertical rows, 1px hairlines.
+   *   · NO guestbook, NO floating buttons over the cover, NO recommended
+   *     people/blogs — content-based post recommendations only.
+   * The panels themselves live in js/blog-home.js (C2.blog). */
+
+  function validThemeBg(v) { return ['mint', 'cream', 'sky', 'lavender'].indexOf(v) >= 0 ? v : 'mint'; }
+  function validThemeAccent(v) { return ['mint', 'teal', 'sage', 'slate'].indexOf(v) >= 0 ? v : 'mint'; }
+  function validViewMode(v) { return ['list', 'feed', 'album'].indexOf(v) >= 0 ? v : 'feed'; }
 
   C2.views.publicBlog = async function (handleArg, seq) {
     var h = String(handleArg || '').trim().toLowerCase();
@@ -300,10 +315,18 @@
 
     try {
       var baseCols = 'id,handle,display_name,avatar_url,bio,created_at,blog_slug,has_public_blog';
-      var profRes = await st.sb.from('public_profiles').select(baseCols + (st.publicCountrySupported ? ',country_code,country_status' : '')).eq('handle', h).maybeSingle();
-      if (profRes.error && st.publicCountrySupported && (profRes.error.code === '42703' || /country_/.test(String(profRes.error.message || '')))) {
-        st.publicCountrySupported = false;
-        profRes = await st.sb.from('public_profiles').select(baseCols).eq('handle', h).maybeSingle();
+      function profSelect() {
+        var extra = (st.publicCountrySupported ? ',country_code,country_status' : '') +
+          (st.publicAvatarKeySupported !== false ? ',default_avatar_key' : '');
+        return st.sb.from('public_profiles').select(baseCols + extra).eq('handle', h).maybeSingle();
+      }
+      var profRes = await profSelect();
+      if (profRes.error) {
+        var pm = String(profRes.error.message || '');
+        var retryProf = false;
+        if (st.publicCountrySupported && (profRes.error.code === '42703' || /country_/.test(pm))) { st.publicCountrySupported = false; retryProf = true; }
+        if (st.publicAvatarKeySupported !== false && /default_avatar_key/.test(pm)) { st.publicAvatarKeySupported = false; retryProf = true; }
+        if (retryProf) profRes = await profSelect();
       }
       if (seq !== st.renderSeq) return;
       if (profRes.error) throw profRes.error;
@@ -312,7 +335,15 @@
 
       var blog = null;
       if (prof.has_public_blog) {
-        var bRes = await st.sb.from('blogs').select('id,owner_id,name,slug,tagline,description,cover_url,created_at').eq('owner_id', prof.id).eq('is_public', true).eq('is_suspended', false).maybeSingle();
+        function blogSelect() {
+          return st.sb.from('blogs').select('id,owner_id,name,slug,tagline,description,cover_url,theme_bg,theme_accent,default_view_mode,created_at')
+            .eq('owner_id', prof.id).eq('is_public', true).eq('is_suspended', false).maybeSingle();
+        }
+        var bRes = await blogSelect();
+        if (bRes.error && (bRes.error.code === '42703' || /theme_bg|theme_accent|default_view_mode/.test(String(bRes.error.message || '')))) {
+          bRes = await st.sb.from('blogs').select('id,owner_id,name,slug,tagline,description,cover_url,created_at')
+            .eq('owner_id', prof.id).eq('is_public', true).eq('is_suspended', false).maybeSingle();
+        }
         if (seq !== st.renderSeq) return;
         blog = bRes.error ? null : bRes.data;
         if (blog) C2.trackBlogView(blog, h);
@@ -321,6 +352,59 @@
       // Refresh the mutual-friend state so the profile friend button is never stale.
       if (st.session && C2.friends && C2.friends.load) { try { await C2.friends.load(); } catch (e) { /* ignore */ } }
       var isOwner = !!(st.profile && String(st.profile.id) === String(prof.id));
+
+      // Profile card stats — real DB values, honest 0 on failure / no data.
+      var stats = { today_visitors: 0, total_visitors: 0, friends_count: 0, posts_count: 0 };
+      var statsRes = await st.sb.rpc('get_blog_public_stats', { p_owner_id: prof.id });
+      if (!statsRes.error && statsRes.data && typeof statsRes.data === 'object') {
+        stats.today_visitors = Number(statsRes.data.today_visitors || 0);
+        stats.total_visitors = Number(statsRes.data.total_visitors || 0);
+        stats.friends_count = Number(statsRes.data.friends_count || 0);
+        stats.posts_count = Number(statsRes.data.posts_count || 0);
+      } else if (isOwner && st.myStats) {
+        stats.today_visitors = Number(st.myStats.today_visitors || 0);
+        stats.total_visitors = Number(st.myStats.total_visitors || 0);
+        stats.friends_count = (st.friends && st.friends.friends) ? st.friends.friends.length : 0;
+      }
+      if (seq !== st.renderSeq) return;
+
+      // Published posts this viewer may read (RLS decides public / friends / private).
+      var posts = [];
+      if (blog) {
+        var pRes = await st.sb.from('posts').select('id,title,excerpt,category,category_id,tags,visibility,status,published_at,created_at,cover_url')
+          .eq('blog_id', blog.id).eq('status', 'published').order('published_at', { ascending: false }).limit(30);
+        if (pRes.error && (pRes.error.code === '42703' || /category_id|tags/.test(String(pRes.error.message || '')))) {
+          pRes = await st.sb.from('posts').select('id,title,excerpt,category,visibility,status,published_at,created_at,cover_url')
+            .eq('blog_id', blog.id).eq('status', 'published').order('published_at', { ascending: false }).limit(30);
+        }
+        if (seq !== st.renderSeq) return;
+        posts = (!pRes.error && pRes.data) ? pRes.data : [];
+      }
+
+      // Owner-only: category list + per-category post counts for Manage Categories.
+      var categories = [];
+      var postCounts = { all: 0, byCat: {} };
+      if (isOwner && blog) {
+        var cRes = await st.sb.from('blog_categories').select('id,blog_id,owner_id,name,sort_order,is_default,visibility,rec_topic,created_at,updated_at')
+          .eq('blog_id', blog.id).order('sort_order', { ascending: true });
+        if (!cRes.error && cRes.data) categories = cRes.data;
+        var pcRes = await st.sb.from('posts').select('id,category_id,status,visibility').eq('blog_id', blog.id);
+        if (!pcRes.error && pcRes.data) {
+          postCounts.all = pcRes.data.length;
+          pcRes.data.forEach(function (r) { if (r.category_id) postCounts.byCat[r.category_id] = (postCounts.byCat[r.category_id] || 0) + 1; });
+        }
+      }
+      if (seq !== st.renderSeq) return;
+
+      var bg = validThemeBg(blog && blog.theme_bg);
+      var accent = validThemeAccent(blog && blog.theme_accent);
+      var viewMode = validViewMode(blog && blog.default_view_mode);
+      var coverUrl = blog ? (blog.cover_url || '') : '';
+
+      st.blogData = {
+        isOwner: isOwner, handle: prof.handle, ownerId: prof.id, blogId: blog ? blog.id : null,
+        categories: categories, posts: posts, postCounts: postCounts, stats: stats
+      };
 
       // Mutual friend bar — signed-in visitors only (never on your own blog).
       var friendBar = '';
@@ -341,9 +425,6 @@
 
       var postBottom = C2.ads.renderSlot('post_bottom');
       var sidebar = C2.ads.renderSlot('desktop_sidebar', { desktopOnly: true });
-      var cta = st.session
-        ? '<a class="btn primary" href="#/">Back to my Crevia</a>'
-        : '<a class="btn primary" href="#/signup">Join the beta</a><a class="btn" href="#/signin">Sign in</a>';
 
       var ownerBar = isOwner
         ? '<div class="card owner-bar"><div class="owner-bar-text"><strong>This is your public blog</strong><span class="muted small"> · 1 blog per account · #/u/' + esc(prof.handle) + '</span></div>' +
@@ -351,29 +432,73 @@
             '<button type="button" class="btn small" data-action="drawer-open" data-scroll="drawer-stats">Blog stats</button>' +
             '<button type="button" class="btn small" data-action="open-support">Contact Support</button></div></div>'
         : '';
-      var html = '<section class="with-sidebar' + (sidebar ? ' has-sidebar' : '') + '">' +
-        '<div class="stack">' +
-          ownerBar +
-          '<div class="card public-card">' +
-            '<div class="blog-cover public-cover" aria-hidden="true"></div>' +
-            '<div class="public-body">' +
-              C2.avatarHtml(prof, 'avatar-xl') +
-              '<div class="title-row"><h1>' + esc(prof.display_name || prof.handle) + '</h1>' + (C2.country ? C2.country.badge(prof) : '') + '<span class="handle-pill">@' + esc(prof.handle) + '</span></div>' +
-              (prof.bio ? '<p class="bio-line">' + esc(prof.bio) + '</p>' : '') +
-              '<p class="muted small">Member since ' + C2.timeHtml(prof.created_at, false) + '</p>' +
-              friendBar +
-              (blog
-                ? '<div class="public-blog-block"><p class="eyebrow">Personal blog</p><h2>' + esc(blog.name) + '</h2>' +
-                    (blog.tagline ? '<p class="tagline">' + esc(blog.tagline) + '</p>' : '') +
-                    (blog.description ? '<p class="pre-wrap">' + esc(blog.description) + '</p>' : '') +
-                    '<p class="help">Slug: <code>' + esc(blog.slug) + '</code></p></div>'
-                : '<div class="info-box soft">This member’s blog is not public yet.</div>') +
-              '<div class="info-box soft"><strong>Writing from this blog appears in the Home feed.</strong> Public posts show up for everyone; friends-only posts open up once you and @' + esc(prof.handle) + ' are mutual friends.</div>' +
-              (C2.country ? C2.country.previewHtml(prof) : '') +
-              '<div class="btn-row">' + cta + '</div>' +
+
+      // Blog Management Card — owner: Edit Home · Manage Categories · Share Blog.
+      // Visitor: Share Blog ONLY.
+      var manageRows = '';
+      if (isOwner) {
+        manageRows +=
+          '<button type="button" class="mng-row" data-action="blog-panel-open" data-panel="edit-home" data-manage-row="edit-home">' +
+            '<span class="mng-ico" aria-hidden="true">' + C2.icon('pen-line', 18) + '</span>' +
+            '<span class="mng-text"><span class="mng-label">' + esc(t('blog.manage.editHome', 'Edit Home')) + '</span><span class="mng-sub">' + esc(t('blog.manage.editHomeSub', 'Name, intro, avatar, cover, theme, view')) + '</span></span>' +
+            '<span class="mng-chev" aria-hidden="true">' + C2.icon('chevron-right', 16) + '</span></button>' +
+          '<button type="button" class="mng-row" data-action="blog-panel-open" data-panel="categories" data-manage-row="categories">' +
+            '<span class="mng-ico" aria-hidden="true">' + C2.icon('folder', 18) + '</span>' +
+            '<span class="mng-text"><span class="mng-label">' + esc(t('blog.manage.categories', 'Manage Categories')) + '</span><span class="mng-sub">' + esc(t('blog.manage.categoriesSub', 'Add, edit, reorder, visibility, topics')) + '</span></span>' +
+            '<span class="mng-chev" aria-hidden="true">' + C2.icon('chevron-right', 16) + '</span></button>';
+      }
+      manageRows +=
+        '<button type="button" class="mng-row" data-action="blog-panel-open" data-panel="share" data-manage-row="share">' +
+          '<span class="mng-ico" aria-hidden="true">' + C2.icon('share-2', 18) + '</span>' +
+          '<span class="mng-text"><span class="mng-label">' + esc(t('blog.manage.share', 'Share Blog')) + '</span><span class="mng-sub">' + esc(t('blog.manage.shareSub', 'Copy link, native share, QR code')) + '</span></span>' +
+          '<span class="mng-chev" aria-hidden="true">' + C2.icon('chevron-right', 16) + '</span></button>';
+
+      var coverHtml = (C2.blog && C2.blog.coverHtml)
+        ? C2.blog.coverHtml(coverUrl, bg)
+        : '<div class="blog-cover public-cover" aria-hidden="true"></div>';
+      var postsSection = blog
+        ? ((C2.blog && C2.blog.postsHtml) ? C2.blog.postsHtml(posts, viewMode) : '')
+        : '';
+
+      var profileCard = '<div class="card public-card profile-card" data-profile-card="1">' +
+        coverHtml +
+        '<div class="public-body profile-body">' +
+          '<div class="profile-top">' +
+            C2.avatarHtml(prof, 'avatar-xl') +
+            '<div class="profile-id">' +
+              '<div class="title-row"><h1>' + esc(prof.display_name || prof.handle) + '</h1>' + (C2.country ? ' ' + C2.country.badge(prof) : '') + '<span class="handle-pill">@' + esc(prof.handle) + '</span></div>' +
+              (blog ? '<h2 class="profile-blog-name">' + esc(blog.name) + '</h2>' : '') +
+              (blog && blog.tagline ? '<p class="tagline profile-intro">' + esc(blog.tagline) + '</p>' : '') +
+              (prof.bio ? '<p class="bio-line profile-bio">' + esc(prof.bio) + '</p>' : '') +
             '</div>' +
           '</div>' +
+          '<div class="profile-stats" data-profile-stats="1" aria-label="' + esc(t('blog.stat.label', 'Blog stats')) + '">' +
+            '<div class="pstat" data-stat="today-visitors"><strong class="pstat-num">' + esc(stats.today_visitors) + '</strong><span class="pstat-label">' + esc(t('blog.stat.todayVisitors', "Today's visitors")) + '</span></div>' +
+            '<div class="pstat" data-stat="total-visitors"><strong class="pstat-num">' + esc(stats.total_visitors) + '</strong><span class="pstat-label">' + esc(t('blog.stat.totalVisitors', 'Total visitors')) + '</span></div>' +
+            '<div class="pstat" data-stat="friends-count"><strong class="pstat-num">' + esc(stats.friends_count) + '</strong><span class="pstat-label">' + esc(t('blog.stat.friends', 'Friends')) + '</span></div>' +
+          '</div>' +
+          friendBar +
+          (!blog ? '<div class="info-box soft">' + esc(t('blog.notPublic', 'This member’s blog is not public yet.')) + '</div>' : '') +
+        '</div>' +
+      '</div>';
+
+      var manageCard = '<div class="card blog-manage-card" data-blog-manage="1">' +
+        '<div class="blog-manage-head"><p class="eyebrow">' + esc(t('blog.manage.eyebrow', 'Blog')) + '</p>' +
+        '<h2 class="blog-manage-title">' + esc(isOwner ? t('blog.manage.title', 'Blog management') : t('blog.manage.shareOnlyTitle', 'Share this blog')) + '</h2></div>' +
+        '<div class="mng-list">' + manageRows + '</div>' +
+      '</div>';
+
+      var panelRoot = '<div id="blog-panel-root">' + ((C2.blog && C2.blog.panelHtml) ? C2.blog.panelHtml() : '') + '</div>';
+
+      var html = '<section class="with-sidebar' + (sidebar ? ' has-sidebar' : '') + ' blog-page blog-bg-' + bg + ' blog-accent-' + accent + '" data-blog-page="1" data-blog-bg="' + bg + '" data-blog-accent="' + accent + '" data-blog-view-mode="' + viewMode + '" data-blog-owner="' + (isOwner ? 'true' : 'false') + '">' +
+        '<div class="stack">' +
+          ownerBar +
+          profileCard +
+          manageCard +
+          postsSection +
+          (C2.country ? C2.country.previewHtml(prof) : '') +
           postBottom +
+          panelRoot +
         '</div>' +
         (sidebar ? '<aside class="sidebar" aria-label="Sidebar">' + sidebar + '</aside>' : '') +
       '</section>';

@@ -100,7 +100,8 @@
   function postCardHtml(row, tab) {
     var author = {
       id: row.author_id, handle: row.author_handle, display_name: row.author_display_name,
-      avatar_url: row.author_avatar_url, country_code: row.author_country_code, country_status: row.author_country_status
+      avatar_url: row.author_avatar_url, default_avatar_key: row.author_default_avatar_key,
+      country_code: row.author_country_code, country_status: row.author_country_status
     };
     var href = '#/u/' + encodeURIComponent(row.author_handle || '');
     var cbadge = (C2.country && C2.country.badge) ? C2.country.badge(author, { size: 'sm' }) : '';

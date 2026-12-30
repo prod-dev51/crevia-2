@@ -41,6 +41,10 @@
     profilePrefsSupported: true,
     countrySupported: true,
     publicCountrySupported: true,
+    avatarKeySupported: true,
+    publicAvatarKeySupported: true,
+    blogPanel: null,
+    blogData: null,
     countryRequests: [],
     countryFilter: { explore: 'all', search: 'all' },
     _countryCheckedFor: null,
@@ -169,6 +173,9 @@
   };
 
   C2.avatarHtml = function (profile, sizeClass, alt) {
+    // Every member avatar resolves through C2.avatars (custom upload first, else
+    // the member's default honeybee SVG — 0 bytes of storage quota).
+    if (C2.avatars && C2.avatars.avatarHtml) return C2.avatars.avatarHtml(profile, sizeClass, alt);
     var url = profile && profile.avatar_url ? C2.safeUrl(profile.avatar_url) : null;
     var name = (profile && (profile.display_name || profile.handle)) || '?';
     if (url) {
@@ -325,6 +332,12 @@
         return (window.C2_I18N && window.C2_I18N.t) ? window.C2_I18N.t('friend.error.' + fk[j], m) : m;
       }
     }
+    var bk = ['blog_not_found','invalid_category_name','category_name_duplicate','category_limit_reached','invalid_visibility','invalid_rec_topic','category_not_found','cannot_delete_default_category','invalid_category_order','invalid_blog_name','invalid_intro','invalid_bio','invalid_avatar_key','invalid_cover_url','invalid_theme_bg','invalid_theme_accent','invalid_view_mode'];
+    for (var k = 0; k < bk.length; k++) {
+      if (l.indexOf(bk[k]) >= 0) {
+        return (window.C2_I18N && window.C2_I18N.t) ? window.C2_I18N.t('blog.error.' + bk[k], m) : m;
+      }
+    }
     return m || 'Something went wrong.';
   };
 
@@ -417,6 +430,7 @@
     st.requestError = null; st.requestNotice = null;
     st.admin.memberPanel = null; st.admin.flash = null;
     st.settings.sheet = null;
+    st.blogPanel = null; st.blogData = null;
     st.myStats = null; st.unreadCount = 0;
     st.authError = null; st.captcha = null;
     st.drawerOpen = false; st._drawerShown = false;
@@ -432,17 +446,20 @@
     var st = C2.state;
     var cols = 'id,email,handle,display_name,avatar_url,bio,role,status,plan_code,created_at';
     // Graceful capability fallback: if the 001 (user_preferences) or 003 (country_*)
-    // patches are not applied yet, keep loading with the columns that exist.
-    for (var attempt = 0; attempt < 3; attempt++) {
+    // or 005 (default_avatar_key) patches are not applied yet, keep loading with
+    // the columns that exist.
+    for (var attempt = 0; attempt < 4; attempt++) {
       var extra = '';
       if (st.profilePrefsSupported) extra += ',user_preferences';
       if (st.countrySupported) extra += ',country_code,country_status,country_updated_at';
+      if (st.avatarKeySupported) extra += ',default_avatar_key';
       var r = await st.sb.from('profiles').select(cols + extra).eq('id', uid).maybeSingle();
       if (!r.error) return r;
       var msg = String(r.error.message || '');
       var missing = r.error.code === '42703' || /does not exist/i.test(msg);
       if (missing && st.profilePrefsSupported && msg.indexOf('user_preferences') >= 0) { st.profilePrefsSupported = false; continue; }
       if (missing && st.countrySupported && /country_/.test(msg)) { st.countrySupported = false; continue; }
+      if (missing && st.avatarKeySupported && msg.indexOf('default_avatar_key') >= 0) { st.avatarKeySupported = false; continue; }
       return r;
     }
     return st.sb.from('profiles').select(cols).eq('id', uid).maybeSingle();
@@ -457,7 +474,13 @@
     if (profRes.error) throw profRes.error;
     var rest = await Promise.all([
       sb.from('signup_requests').select('id,user_id,requested_handle,display_name,reason,status,admin_note,reviewed_at,created_at,ip_duplicate_flag,ip_over_account_limit').eq('user_id', uid).order('created_at', { ascending: false }).limit(5),
-      sb.from('blogs').select('id,owner_id,name,slug,tagline,description,cover_url,theme_key,is_public,is_suspended,created_at').eq('owner_id', uid).maybeSingle(),
+      (async function () {
+        var bq = await sb.from('blogs').select('id,owner_id,name,slug,tagline,description,cover_url,theme_key,theme_bg,theme_accent,default_view_mode,is_public,is_suspended,created_at').eq('owner_id', uid).maybeSingle();
+        if (bq.error && (bq.error.code === '42703' || /theme_bg|theme_accent|default_view_mode/.test(String(bq.error.message || '')))) {
+          bq = await sb.from('blogs').select('id,owner_id,name,slug,tagline,description,cover_url,theme_key,is_public,is_suspended,created_at').eq('owner_id', uid).maybeSingle();
+        }
+        return bq;
+      })(),
       sb.rpc('is_admin'),
       sb.from('effective_user_entitlements').select('*').eq('user_id', uid).maybeSingle(),
       sb.from('media_usage_summary').select('used_bytes,quota_bytes,remaining_bytes,used_ratio,over_quota,near_quota,uploads_locked,global_used_bytes,global_limit_bytes,global_used_ratio,global_blocked').eq('user_id', uid).maybeSingle(),
@@ -542,6 +565,8 @@
     var st = C2.state;
     var seq = ++st.renderSeq;
     var route = C2.parseRoute();
+    // Blog panels belong to #/u/<handle> only — clear them when navigating elsewhere.
+    if (route.parts[0] !== 'u' && st.blogPanel) st.blogPanel = null;
     // Legacy one-way "Following" route → mutual Friends
     if (LEGACY_ROUTES[route.parts[0]]) { C2.redirectTo(LEGACY_ROUTES[route.parts[0]]); return; }
     C2.renderTopbar();
@@ -551,8 +576,16 @@
       return;
     }
 
-    // Public profile page works signed-out (anon) too.
+    // Public profile page works signed-out (anon) too. For a signed-in member we
+    // first load their context (profile / blog / friends) so the OWNER view and the
+    // mutual-friend bar stay correct even after a hard reload of #/u/<handle>.
     if (route.parts[0] === 'u') {
+      if (st.session && st.contextUserId !== st.session.user.id) {
+        C2.setMain('<div class="loading-card card" role="status"><span class="spinner" aria-hidden="true"></span><span>Loading your Crevia space…</span></div>');
+        try { await C2.loadContext(); } catch (e) { /* keep the public page renderable */ }
+        if (seq !== st.renderSeq) return;
+        C2.renderTopbar();
+      }
       if (C2.views.publicBlog) await C2.views.publicBlog(route.parts[1] || '', seq);
       return;
     }
@@ -1032,6 +1065,10 @@
       if (e.key !== 'Escape') return;
       if (C2.state.creviBotOpen && C2.closeCreviBot) { C2.closeCreviBot(); return; }
       if (C2.state.drawerOpen && C2.closeDrawer) { C2.closeDrawer(); return; }
+      if (C2.state.blogPanel) {
+        if (C2.blog && C2.blog.closePanel) C2.blog.closePanel();
+        return;
+      }
       if (C2.state.settings && C2.state.settings.sheet) {
         C2.state.settings.sheet = null;
         if (C2.parseRoute().parts[0] === 'settings') C2.rerenderKeepScroll();

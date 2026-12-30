@@ -33,10 +33,18 @@
     if (!sb) return [];
     try {
       var baseCols = 'id,handle,display_name,avatar_url,bio,created_at,has_public_blog';
-      var profRes = await sb.from('public_profiles').select(baseCols + (C2.state.publicCountrySupported ? ',country_code,country_status' : '')).eq('has_public_blog', true).limit(60);
-      if (profRes.error && C2.state.publicCountrySupported && (profRes.error.code === '42703' || /country_/.test(String(profRes.error.message || '')))) {
-        C2.state.publicCountrySupported = false;
-        profRes = await sb.from('public_profiles').select(baseCols).eq('has_public_blog', true).limit(60);
+      function selectProfs() {
+        var extra = (C2.state.publicCountrySupported ? ',country_code,country_status' : '') +
+          (C2.state.publicAvatarKeySupported !== false ? ',default_avatar_key' : '');
+        return sb.from('public_profiles').select(baseCols + extra).eq('has_public_blog', true).limit(60);
+      }
+      var profRes = await selectProfs();
+      if (profRes.error) {
+        var pmsg = String(profRes.error.message || '');
+        var retry = false;
+        if (C2.state.publicCountrySupported && (profRes.error.code === '42703' || /country_/.test(pmsg))) { C2.state.publicCountrySupported = false; retry = true; }
+        if (C2.state.publicAvatarKeySupported !== false && /default_avatar_key/.test(pmsg)) { C2.state.publicAvatarKeySupported = false; retry = true; }
+        if (retry) profRes = await selectProfs();
       }
       var blogsRes = await sb.from('blogs').select('id,owner_id,name,slug,tagline,description,is_public,is_suspended,created_at').eq('is_public', true).eq('is_suspended', false).limit(60);
       var blogs = blogsRes.data || [];
@@ -296,25 +304,47 @@
   C2.views.alerts = async function () {
     var seq = st.renderSeq;
     var sb = st.sb;
-    var res = await sb.from('notifications').select('id,type,title,body,link,is_read,read_at,created_at').eq('recipient_id', st.user.id).order('created_at', { ascending: false }).limit(50);
+    var res = await sb.from('notifications').select('id,type,title,body,link,is_read,read_at,created_at,payload_json').eq('recipient_id', st.user.id).order('created_at', { ascending: false }).limit(50);
     if (seq !== st.renderSeq) return;
     var rows = res.error ? [] : (res.data || []);
     st.unreadCount = rows.filter(function (n) { return !n.is_read; }).length;
     var unread = st.unreadCount;
+    // Actor avatars (C2.avatars.resolve) for friend notifications — never people suggestions.
+    var actorIds = [];
+    rows.forEach(function (n) {
+      var pl = n.payload_json || {};
+      var aid = pl.sender_id || pl.user_id;
+      if (aid && actorIds.indexOf(aid) < 0) actorIds.push(aid);
+    });
+    var profMap = {};
+    if (actorIds.length) {
+      try {
+        var pr = await sb.from('public_profiles').select('id,handle,display_name,avatar_url,country_code,country_status,default_avatar_key').in('id', actorIds).limit(100);
+        if (pr.error && /default_avatar_key/.test(String(pr.error.message || ''))) {
+          pr = await sb.from('public_profiles').select('id,handle,display_name,avatar_url,country_code,country_status').in('id', actorIds).limit(100);
+        }
+        if (!pr.error) (pr.data || []).forEach(function (p) { profMap[p.id] = p; });
+      } catch (e) { /* avatars are optional */ }
+    }
+    if (seq !== st.renderSeq) return;
     var list = rows.map(function (n) {
       var href = (n.link && /^\//.test(n.link)) ? ('#' + n.link) : null;
       var typeLabel = n.type === 'friend_request' ? t('alerts.type.friendRequest', 'Friend request')
         : n.type === 'friend_accepted' ? t('alerts.type.friendAccepted', 'New friend') : n.type;
       var typeKind = n.type === 'support_ticket' ? 'warn' : n.type === 'signup_request' ? 'info'
         : n.type === 'friend_request' ? 'warn' : n.type === 'friend_accepted' ? 'ok' : 'neutral';
-      return '<article class="card notif-card' + (n.is_read ? ' is-read' : '') + '" data-notif-id="' + esc(n.id) + '" data-notif-type="' + esc(n.type) + '">' +
+      var pl = n.payload_json || {};
+      var actor = profMap[pl.sender_id || pl.user_id];
+      var actorAvatar = actor ? '<div class="notif-avatar" data-notif-avatar="1">' + C2.avatarHtml(actor, 'avatar-sm') + '</div>' : '';
+      return '<article class="card notif-card' + (n.is_read ? ' is-read' : '') + (actorAvatar ? ' has-actor' : '') + '" data-notif-id="' + esc(n.id) + '" data-notif-type="' + esc(n.type) + '">' + actorAvatar +
+        '<div class="notif-main">' +
         '<header class="ticket-head"><h3>' + esc(n.title) + '</h3><span class="ticket-badges">' + C2.badge(typeLabel, typeKind) +
         (n.is_read ? ' ' + C2.badge(t('alerts.read'), 'neutral') : ' ' + C2.badge(t('alerts.unread'), 'ok')) + '</span></header>' +
         (n.body ? '<p class="pre-wrap notif-body">' + esc(n.body) + '</p>' : '') +
         '<p class="ticket-meta">' + C2.timeHtml(n.created_at) + '</p>' +
         '<div class="btn-row">' + (href ? '<a class="btn small" href="' + href + '">Open</a>' : '') +
         (!n.is_read ? '<button type="button" class="btn small" data-action="alert-read" data-id="' + esc(n.id) + '">' + esc(t('alerts.markRead')) + '</button>' : '') +
-        '</div></article>';
+        '</div></div></article>';
     }).join('');
     C2.setMain('<section class="alerts-page stack narrow">' +
       '<header class="page-head"><div><p class="eyebrow">' + esc(t('alerts.eyebrow')) + '</p><h1>' + esc(t('alerts.title')) + '</h1><p class="muted">' + esc(t('alerts.sub')) + '</p></div>' +

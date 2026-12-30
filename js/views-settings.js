@@ -259,8 +259,8 @@
       case 'edit-profile':
         return { title: 'Edit profile', html:
           '<form class="form" data-form="edit-profile" novalidate>' +
-            '<div class="avatar-picker"><span class="avatar avatar-lg">' + (p.avatar_url && C2.safeUrl(p.avatar_url) ? '<img src="' + esc(C2.safeUrl(p.avatar_url)) + '" alt="">' : '<span class="avatar-initials">' + esc(C2.initials(p.display_name || p.handle || '?')) + '</span>') + '</span>' +
-            '<p class="help">To upload an image file, use the blog setup wizard. You can paste an https image URL below.</p></div>' +
+            '<div class="avatar-picker"><span class="avatar-preview" id="edit-profile-avatar">' + C2.avatarHtml(p, 'avatar-lg') + '</span>' +
+            '<p class="help">Your default honeybee avatar is built in (0 bytes of storage). To change it — or upload a custom avatar — open My Blog → Edit Home. You can also paste an https image URL below.</p></div>' +
             '<label class="field"><span class="label">Nickname / display name</span><input class="input" name="display_name" type="text" maxlength="80" required value="' + esc(p.display_name || '') + '"></label>' +
             '<label class="field"><span class="label">Bio <span class="muted">(500 max)</span></span><textarea class="input" name="bio" rows="3" maxlength="500">' + esc(p.bio || '') + '</textarea></label>' +
             '<label class="field"><span class="label">Avatar URL <span class="muted">(https://…)</span></span><input class="input" name="avatar_url" type="url" maxlength="500" value="' + esc(p.avatar_url || '') + '" placeholder="https://…"></label>' +
