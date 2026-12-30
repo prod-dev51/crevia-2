@@ -30,14 +30,17 @@
     var sb = C2.state.sb;
     if (!sb) return [];
     try {
-      var res = await Promise.all([
-        sb.from('public_profiles').select('id,handle,display_name,avatar_url,bio,created_at,has_public_blog').eq('has_public_blog', true).limit(60),
-        sb.from('blogs').select('id,owner_id,name,slug,tagline,description,is_public,is_suspended,created_at').eq('is_public', true).eq('is_suspended', false).limit(60)
-      ]);
-      var blogs = res[1].data || [];
+      var baseCols = 'id,handle,display_name,avatar_url,bio,created_at,has_public_blog';
+      var profRes = await sb.from('public_profiles').select(baseCols + (C2.state.publicCountrySupported ? ',country_code,country_status' : '')).eq('has_public_blog', true).limit(60);
+      if (profRes.error && C2.state.publicCountrySupported && (profRes.error.code === '42703' || /country_/.test(String(profRes.error.message || '')))) {
+        C2.state.publicCountrySupported = false;
+        profRes = await sb.from('public_profiles').select(baseCols).eq('has_public_blog', true).limit(60);
+      }
+      var blogsRes = await sb.from('blogs').select('id,owner_id,name,slug,tagline,description,is_public,is_suspended,created_at').eq('is_public', true).eq('is_suspended', false).limit(60);
+      var blogs = blogsRes.data || [];
       var byOwner = {};
       blogs.forEach(function (b) { byOwner[b.owner_id] = b; });
-      return (res[0].data || []).map(function (p) {
+      return (profRes.data || []).map(function (p) {
         return { profile: p, blog: byOwner[p.id] || null };
       }).filter(function (x) { return !!x.blog; });
     } catch (e) { return []; }
@@ -45,14 +48,58 @@
 
   function blogCardHtml(item) {
     var p = item.profile; var b = item.blog;
-    return '<a class="blog-card card" href="#/u/' + encodeURIComponent(p.handle) + '">' +
+    var verified = C2.country && C2.country.isVerified(p);
+    var badge = C2.country ? C2.country.badge(p) : '';
+    return '<a class="blog-card card" href="#/u/' + encodeURIComponent(p.handle) + '" data-country-card="1" data-country-code="' + esc(verified ? String(p.country_code).toUpperCase() : '') + '" data-country-verified="' + (verified ? 'true' : 'false') + '">' +
       '<div class="blog-card-top">' + C2.avatarHtml(p, 'avatar-md') +
-        '<div class="blog-card-who"><strong>' + esc(p.display_name || p.handle) + '</strong><span class="muted small">@' + esc(p.handle) + '</span></div>' +
+        '<div class="blog-card-who"><span class="blog-card-name"><strong>' + esc(p.display_name || p.handle) + '</strong>' + badge + '</span><span class="muted small">@' + esc(p.handle) + '</span></div>' +
       '</div>' +
       '<h3>' + esc(b.name) + '</h3>' +
       (b.tagline ? '<p class="tagline">' + esc(b.tagline) + '</p>' : '') +
       (p.bio ? '<p class="muted small clamp-2">' + esc(p.bio) + '</p>' : '') +
     '</a>';
+  }
+
+  function countryFilterOf(scope) {
+    var f = (st.countryFilter && st.countryFilter[scope]) || 'all';
+    return f;
+  }
+
+  function presentCountryCodes(list) {
+    var codes = [];
+    (list || []).forEach(function (item) {
+      var p = item.profile || {};
+      if (C2.country && C2.country.isVerified(p)) {
+        var c = String(p.country_code).toUpperCase();
+        if (codes.indexOf(c) < 0) codes.push(c);
+      }
+    });
+    return codes;
+  }
+
+  function exploreCardsHtml(list, filter) {
+    var filtered = list.filter(function (it) { return C2.country.matches(it.profile, filter); });
+    if (!filtered.length) return '<div class="card empty-card"><p class="empty">' + esc(filter === 'all' ? t('explore.empty') : t('country.filter.empty')) + '</p></div>';
+    return filtered.map(blogCardHtml).join('');
+  }
+
+  function applySearch(qRaw) {
+    var box = document.getElementById('search-results');
+    if (!box) return;
+    var q = String(qRaw || '').trim().toLowerCase();
+    var cf = countryFilterOf('search');
+    if (!q && cf === 'all') { box.innerHTML = '<p class="help">' + esc(t('search.hint')) + '</p>'; return; }
+    var list = (st._searchList || []).filter(function (item) {
+      var p = item.profile; var b = item.blog;
+      if (C2.country && !C2.country.matches(p, cf)) return false;
+      if (!q) return true;
+      return String(p.handle || '').toLowerCase().indexOf(q) >= 0 ||
+        String(p.display_name || '').toLowerCase().indexOf(q) >= 0 ||
+        String(b.name || '').toLowerCase().indexOf(q) >= 0 ||
+        String(b.tagline || '').toLowerCase().indexOf(q) >= 0;
+    });
+    if (!list.length) { box.innerHTML = '<p class="empty">' + esc(q ? t('search.empty', null, { q: String(qRaw || '').trim() }) : t('country.filter.empty')) + '</p>'; return; }
+    box.innerHTML = '<p class="help">' + esc(t('search.count', null, { n: list.length })) + '</p><div class="blog-grid">' + list.map(blogCardHtml).join('') + '</div>';
   }
 
   function ensureAdConfig() {
@@ -93,14 +140,45 @@
     await ensureAdConfig();
     var list = await C2.fetchPublicBlogs();
     if (seq !== st.renderSeq) return;
-    var cards = list.map(blogCardHtml).join('');
+    var route = C2.parseRoute();
+    if (route.query && route.query.country) {
+      var qc = String(route.query.country).trim();
+      if (st.countryFilter) st.countryFilter.explore = qc.toLowerCase() === 'unverified' ? 'unverified' : qc.toUpperCase();
+    }
+    st._exploreList = list;
+    var filter = countryFilterOf('explore');
+    var cards = exploreCardsHtml(list, filter);
+    var filteredCount = list.filter(function (it) { return C2.country.matches(it.profile, filter); }).length;
     var adSlot = C2.ads ? C2.ads.renderSlot('blog_list') : '';
+    var countLabel = t('country.filter.count', '{n} of {total} blogs', { n: filteredCount, total: list.length });
     var html = '<section class="explore-page stack">' +
-      '<header class="page-head"><div><p class="eyebrow">' + esc(t('explore.eyebrow')) + '</p><h1>' + esc(t('explore.title')) + '</h1><p class="muted">' + esc(t('explore.sub')) + '</p></div>' + C2.badge(String(list.length) + ' blogs', 'info') + '</header>' +
-      (cards ? '<div class="blog-grid">' + cards + '</div>' : '<div class="card empty-card"><p class="empty">' + esc(t('explore.empty')) + '</p></div>') +
+      '<header class="page-head"><div><p class="eyebrow">' + esc(t('explore.eyebrow')) + '</p><h1>' + esc(t('explore.title')) + '</h1><p class="muted">' + esc(t('explore.sub')) + '</p></div><span id="explore-count">' + C2.badge(countLabel, 'info') + '</span></header>' +
+      '<div class="card country-filter-bar" data-country-filter-bar="explore">' +
+        '<label class="field country-filter-field"><span class="label">' + esc(t('country.filter.label')) + '</span>' + C2.country.filterSelectHtml('explore', filter, presentCountryCodes(list)) + '</label>' +
+        '<p class="help">' + esc(t('country.disclosure.scope')) + '</p>' +
+      '</div>' +
+      '<div id="explore-list" class="blog-grid">' + cards + '</div>' +
       adSlot +
     '</section>';
     C2.setMain(html);
+  };
+
+  C2.actions['country-filter'] = function (el) {
+    var scope = el.dataset.scope === 'search' ? 'search' : 'explore';
+    var val = el.value || 'all';
+    if (!st.countryFilter) st.countryFilter = { explore: 'all', search: 'all' };
+    st.countryFilter[scope] = val;
+    if (scope === 'explore') {
+      var list = st._exploreList || [];
+      var box = document.getElementById('explore-list');
+      if (box) box.innerHTML = exploreCardsHtml(list, val);
+      var filtered = list.filter(function (it) { return C2.country.matches(it.profile, val); }).length;
+      var cnt = document.getElementById('explore-count');
+      if (cnt) cnt.innerHTML = C2.badge(t('country.filter.count', '{n} of {total} blogs', { n: filtered, total: list.length }), 'info');
+    } else {
+      var input = document.getElementById('search-input');
+      applySearch(input ? input.value : '');
+    }
   };
 
   C2.views.write = function () {
@@ -113,11 +191,20 @@
   };
 
   C2.views.following = function () {
+    var me = st.profile || { display_name: t('country.preview.followerName'), handle: 'member', country_status: 'unverified', country_code: null };
+    var badge = C2.country ? C2.country.badge(me) : '';
     C2.setMain('<section class="stack narrow">' +
       '<div class="center-card card coming-card"><div class="big-icon" aria-hidden="true">' + ico('users', 22) + '</div>' +
       '<p class="eyebrow">' + esc(t('following.eyebrow')) + '</p><h1>' + esc(t('following.title')) + ' · ' + C2.badge(t('common.comingSoon'), 'neutral') + '</h1>' +
       '<p class="muted">' + esc(t('following.empty')) + '</p><p class="help">' + esc(t('following.body')) + '</p>' +
       '<div class="btn-row center"><a class="btn primary" href="#/explore">' + esc(t('following.cta')) + '</a></div></div>' +
+      '<div class="card country-preview-card" data-country-preview="followers">' +
+        '<div class="card-head"><div><p class="eyebrow">' + esc(t('country.preview.soon')) + '</p><h2>' + esc(t('country.preview.follower')) + '</h2></div>' + C2.badge(t('common.comingSoon'), 'neutral') + '</div>' +
+        '<p class="help">' + esc(t('country.preview.sub')) + '</p>' +
+        '<ul class="country-preview-list">' +
+          '<li class="country-preview-row">' + C2.avatarHtml(me, 'avatar-sm') + '<span class="country-preview-name"><strong>' + esc(me.display_name || me.handle || t('country.preview.followerName')) + '</strong>' + badge + '</span><span class="muted small">@' + esc(me.handle || 'member') + '</span></li>' +
+        '</ul>' +
+      '</div>' +
     '</section>');
   };
 
@@ -167,6 +254,7 @@
       '<div class="card search-card">' +
         '<label class="field"><span class="label sr-only">' + esc(t('nav.search')) + '</span>' +
         '<span class="input-prefix"><span class="prefix" aria-hidden="true">' + ico('search', 18) + '</span><input class="input" id="search-input" type="search" autocomplete="off" placeholder="' + esc(t('search.placeholder')) + '" data-input="search-input" aria-label="' + esc(t('search.placeholder')) + '"></span></label>' +
+        '<div class="search-filter-row" data-country-filter-bar="search"><label class="field country-filter-field"><span class="label">' + esc(t('country.filter.label')) + '</span>' + C2.country.filterSelectHtml('search', countryFilterOf('search'), presentCountryCodes(list)) + '</label></div>' +
         '<div id="search-results" class="search-results" aria-live="polite"><p class="help">' + esc(t('search.hint')) + '</p></div>' +
       '</div>' +
     '</section>');
@@ -174,21 +262,7 @@
     if (input) { try { input.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
   };
 
-  C2.actions['search-input'] = function (el) {
-    var q = String(el.value || '').trim().toLowerCase();
-    var box = document.getElementById('search-results');
-    if (!box) return;
-    if (!q) { box.innerHTML = '<p class="help">' + esc(t('search.hint')) + '</p>'; return; }
-    var list = (st._searchList || []).filter(function (item) {
-      var p = item.profile; var b = item.blog;
-      return String(p.handle || '').toLowerCase().indexOf(q) >= 0 ||
-        String(p.display_name || '').toLowerCase().indexOf(q) >= 0 ||
-        String(b.name || '').toLowerCase().indexOf(q) >= 0 ||
-        String(b.tagline || '').toLowerCase().indexOf(q) >= 0;
-    });
-    if (!list.length) { box.innerHTML = '<p class="empty">' + esc(t('search.empty', null, { q: el.value.trim() })) + '</p>'; return; }
-    box.innerHTML = '<p class="help">' + esc(t('search.count', null, { n: list.length })) + '</p><div class="blog-grid">' + list.map(blogCardHtml).join('') + '</div>';
-  };
+  C2.actions['search-input'] = function (el) { applySearch(el.value); };
 
   /* =============================================================== drawer */
 
@@ -384,7 +458,7 @@
 
     return '<header class="drawer-head">' +
         '<div class="drawer-profile">' + C2.avatarHtml(p, 'avatar-lg') +
-          '<div class="drawer-id"><p class="drawer-name" id="drawer-title">' + esc(p.display_name || p.handle || 'Member') + statusBadge + '</p>' +
+          '<div class="drawer-id"><p class="drawer-name" id="drawer-title"><span class="drawer-name-text">' + esc(p.display_name || p.handle || 'Member') + '</span>' + (C2.country ? C2.country.badge(p, { size: 'sm' }) : '') + statusBadge + '</p>' +
           '<p class="drawer-handle">@' + esc(p.handle || 'member') + ' · ' + esc(p.email || '') + '</p></div>' +
         '</div>' +
         '<button type="button" class="icon-btn drawer-x" data-action="drawer-close" aria-label="' + esc(t('nav.menuClose')) + '">' + ico('x', 18) + '</button>' +

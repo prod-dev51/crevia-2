@@ -80,6 +80,31 @@
     return esc(st.prefs.quiet_hours_start || '22:00') + ' – ' + esc(st.prefs.quiet_hours_end || '07:00');
   }
 
+  /* Country / flag: read-only badge + admin-review request form (NO hide toggle, NO self-edit) */
+  function countrySummaryHtml(p, compact) {
+    if (!C2.country) return '';
+    var badge = C2.country.badge(p, { size: compact ? 'sm' : 'md', showLabel: !compact });
+    var chip = C2.country.statusChip(p);
+    var updated = p && p.country_updated_at
+      ? ' <span class="muted small">' + esc(t('country.settings.updated')) + ' ' + C2.timeHtml(p.country_updated_at, false) + '</span>'
+      : '';
+    return '<span class="country-current" data-country-current="1">' +
+      '<span class="country-current-badge">' + badge + '</span> ' + chip + updated +
+    '</span>';
+  }
+
+  function countryBlockHtml(p) {
+    if (!C2.country) return '';
+    var requests = st.countryRequests || [];
+    return '<section class="country-panel" data-country-panel="1">' +
+      '<div class="country-readonly"><p class="label">' + esc(t('country.settings.current')) + '</p>' + countrySummaryHtml(p) +
+        '<p class="help">' + esc(t('country.settings.readonly')) + '</p></div>' +
+      '<div class="info-box soft country-privacy-box"><strong>' + esc(t('country.settings.privacyTitle')) + '</strong> ' + esc(t('country.settings.privacyBody')) + '</div>' +
+      '<div class="country-requests-block"><h3 class="h4">' + esc(t('country.settings.requestsTitle')) + ' <span class="count-pill">' + requests.length + '</span></h3>' + C2.country.requestsHtml(requests) + '</div>' +
+      '<div class="country-request-block"><h3 class="h4">' + esc(t('country.settings.requestTitle')) + '</h3><p class="help">' + esc(t('country.settings.requestSub')) + '</p>' + C2.country.requestFormHtml(p, requests) + '</div>' +
+    '</section>';
+  }
+
   /* ----------------------------------------------------------------- render */
 
   C2.views.settings = function () {
@@ -132,6 +157,7 @@
         rowLink('edit-profile', t('settings.row.editProfile.label'), t('settings.row.editProfile.sub'), esc(p.display_name || '—'), 'square-pen') +
         rowLink('security', t('settings.row.security.label'), t('settings.row.security.sub'), esc(providerLabel()), 'lock') +
         rowLink('blog', t('settings.row.blog.label'), t('settings.row.blog.sub'), p.handle ? '@' + esc(p.handle) : '—', 'notebook-pen') +
+        rowLink('country', t('settings.row.country.label'), t('settings.row.country.sub'), (C2.country ? C2.country.badge(p, { size: 'sm', showLabel: true }) : ''), 'globe') +
         rowLink('storage', t('settings.row.storage.label'), t('settings.row.storage.sub'), esc(C2.fmtMb(used)) + ' / ' + esc(C2.fmtMb(quota)), 'hard-drive') +
       '</div>' +
 
@@ -221,9 +247,14 @@
             '<div><dt>Approval status</dt><dd>' + C2.statusBadge(p.status) + '</dd></div>' +
             '<div><dt>Role</dt><dd>' + C2.statusBadge(p.role || 'user') + '</dd></div>' +
             '<div><dt>Handle</dt><dd>' + (p.handle ? '@' + esc(p.handle) : 'Not set yet') + '</dd></div>' +
+            '<div><dt>' + esc(t('country.settings.current')) + '</dt><dd>' + countrySummaryHtml(p) + '</dd></div>' +
             '<div><dt>Member since</dt><dd>' + C2.timeHtml(p.created_at, false) + '</dd></div>' +
           '</dl>' +
-          '<p class="help">Your email is only visible to you and admins. Public visitors see your display name, handle, bio and avatar.</p>' };
+          '<p class="help">Your email is only visible to you and admins. Public visitors see your display name, handle, bio, avatar and public country flag.</p>' +
+          countryBlockHtml(p) }; 
+
+      case 'country':
+        return { title: t('country.settings.title'), html: countryBlockHtml(p) };
 
       case 'edit-profile':
         return { title: 'Edit profile', html:
@@ -235,7 +266,9 @@
             '<label class="field"><span class="label">Avatar URL <span class="muted">(https://…)</span></span><input class="input" name="avatar_url" type="url" maxlength="500" value="' + esc(p.avatar_url || '') + '" placeholder="https://…"></label>' +
             '<p class="field-error" id="edit-profile-error" role="alert" hidden></p>' +
             '<div class="btn-row"><button class="btn primary" type="submit">Save profile</button><button class="btn" type="button" data-action="sheet-close">Cancel</button></div>' +
-          '</form>' };
+          '</form>' +
+          '<div class="country-readonly-inline"><p class="label">' + esc(t('country.settings.current')) + '</p>' + countrySummaryHtml(p) +
+            '<p class="help">' + esc(t('country.settings.readonly')) + '</p></div>' }; 
 
       case 'security':
         return { title: 'Login & security', html:
@@ -258,10 +291,12 @@
               '<div><dt>Slug</dt><dd><code>' + esc(st.blog.slug) + '</code></dd></div>' +
               '<div><dt>Public page</dt><dd><a href="#/u/' + encodeURIComponent(p.handle || '') + '">#/u/' + esc(p.handle || '') + '</a></dd></div>' +
               '<div><dt>Visibility</dt><dd>' + C2.badge(st.blog.is_public ? 'Public' : 'Private', st.blog.is_public ? 'ok' : 'neutral') + '</dd></div>' +
+              '<div><dt>' + esc(t('country.settings.current')) + '</dt><dd>' + countrySummaryHtml(p) + '</dd></div>' +
             '</dl>' +
             '<p class="help">One personal blog per account — enforced by the database (unique owner). Editing blog title and tagline arrives with the Phase 2 editor.</p>' +
             '<div class="btn-row"><a class="btn primary" href="#/u/' + encodeURIComponent(p.handle || '') + '" data-action="sheet-close">Open my public blog</a>' +
-            '<a class="btn" href="#/settings?panel=edit-profile" data-action="sheet-close">Edit profile</a></div>' };
+            '<a class="btn" href="#/settings?panel=edit-profile" data-action="sheet-close">Edit profile</a></div>' +
+            countryBlockHtml(p) }; 
         }
         return { title: 'Blog management', html:
           '<p class="muted">You don’t have a personal blog yet.</p>' +
@@ -348,10 +383,25 @@
           '<p class="help">Full Terms will be published before public launch.</p>' };
 
       case 'privacy-policy':
-        return { title: 'Privacy Policy', html:
-          '<p class="help">Plain-language summary (placeholder until launch review):</p>' +
-          '<ul class="check-list"><li><strong>IP addresses:</strong> never stored. The signup service keeps only an HMAC-SHA256 hash (keyed with a server-side secret) as an anti-abuse warning signal — never proof of identity.</li><li><strong>Data minimization:</strong> we store your email, display name, handle, bio, avatar and the blog content you create.</li><li><strong>Ad tracking:</strong> none in Phase 1. Ads stay disabled until review approval.</li><li><strong>Support tickets:</strong> visible only to you and admins.</li><li><strong>Deletion:</strong> request it in Settings → Delete account; an admin reviews and processes it.</li></ul>' +
-          '<p class="help">Full Privacy Policy will be published before public launch.</p>' };
+        return { title: t('settings.row.privacyPolicy.label'), html:
+          '<p class="help">' + esc(t('settings.privacy.summaryIntro')) + '</p>' +
+          '<ul class="check-list country-privacy-list" data-privacy-policy="country">' +
+            '<li><strong>' + esc(t('country.privacy.title')) + '</strong></li>' +
+            '<li>' + esc(t('country.privacy.b1')) + '</li>' +
+            '<li><strong>' + esc(t('country.privacy.b2')) + '</strong></li>' +
+            '<li>' + esc(t('country.privacy.b3')) + '</li>' +
+            '<li><strong>' + esc(t('country.privacy.b4')) + '</strong></li>' +
+            '<li>' + esc(t('country.privacy.b5')) + '</li>' +
+            '<li><strong>' + esc(t('country.privacy.b6')) + '</strong></li>' +
+          '</ul>' +
+          '<ul class="check-list">' +
+            '<li>' + esc(t('settings.privacy.ip')) + '</li>' +
+            '<li>' + esc(t('settings.privacy.min')) + '</li>' +
+            '<li>' + esc(t('settings.privacy.ads')) + '</li>' +
+            '<li>' + esc(t('settings.privacy.tickets')) + '</li>' +
+            '<li>' + esc(t('settings.privacy.deletion')) + '</li>' +
+          '</ul>' +
+          '<p class="help">' + esc(t('settings.privacy.fullLater')) + '</p>' };
 
       case 'guidelines':
         return { title: 'Community Guidelines', html:

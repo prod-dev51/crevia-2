@@ -13,6 +13,7 @@
   var TABS = [
     ['queue', 'Signup Queue'],
     ['members', 'Members'],
+    ['country', 'Country Review'],
     ['settings', 'Beta Settings'],
     ['inbox', 'Inbox & Tickets'],
     ['ads', 'Ads & Monetization'],
@@ -199,11 +200,19 @@
         tabData = q.data || [];
       } else if (tab === 'members') {
         var m = await Promise.all([
-          sb.from('profiles').select('id,email,handle,display_name,avatar_url,role,status,created_at').order('created_at', { ascending: true }).limit(500),
+          sb.from('profiles').select('id,email,handle,display_name,avatar_url,role,status,created_at,country_code,country_status,country_updated_at').order('created_at', { ascending: true }).limit(500),
           sb.from('blogs').select('id,owner_id,name,slug,is_public,is_suspended,created_at').limit(500)
         ]);
         if (m[0].error) throw m[0].error;
         tabData = { profiles: m[0].data || [], blogs: m[1].data || [] };
+      } else if (tab === 'country') {
+        var cc = await Promise.all([
+          sb.from('country_change_requests').select('id,user_id,current_country_code,requested_country_code,reason,status,admin_note,reviewed_by,reviewed_at,created_at').order('created_at', { ascending: false }).limit(200),
+          sb.from('profiles').select('id,email,handle,display_name,avatar_url,role,status,country_code,country_status,country_updated_at,created_at').order('created_at', { ascending: true }).limit(500)
+        ]);
+        if (cc[0].error) throw cc[0].error;
+        if (cc[1].error) throw cc[1].error;
+        tabData = { requests: cc[0].data || [], profiles: cc[1].data || [] };
       } else if (tab === 'ads') {
         var a = await sb.from('ad_slots').select('key,label,description,is_enabled,sort_order,updated_at').order('sort_order', { ascending: true });
         if (a.error) throw a.error;
@@ -276,12 +285,14 @@
       var n = '';
       if (x[0] === 'queue' && counts.pending) n = ' <span class="tab-count">' + counts.pending + '</span>';
       var soon = x[0] === 'guardian' ? ' <span class="tab-soon">' + esc(tr('common.comingSoon', 'Coming soon')) + '</span>' : '';
-      return '<a class="admin-tab' + (x[0] === tab ? ' active' : '') + (x[0] === 'guardian' ? ' admin-tab-guardian' : '') + '" href="#/admin/' + x[0] + '"' + (x[0] === tab ? ' aria-current="page"' : '') + ' data-admin-tab="' + x[0] + '">' + (x[0] === 'guardian' ? ico('shield-check', 16) : '') + '<span>' + esc(x[1]) + n + soon + '</span></a>';
+      var label = x[0] === 'country' ? tr('country.admin.tab', x[1]) : x[1];
+      return '<a class="admin-tab' + (x[0] === tab ? ' active' : '') + (x[0] === 'guardian' ? ' admin-tab-guardian' : '') + '" href="#/admin/' + x[0] + '"' + (x[0] === tab ? ' aria-current="page"' : '') + ' data-admin-tab="' + x[0] + '">' + (x[0] === 'guardian' ? ico('shield-check', 16) : '') + (x[0] === 'country' ? ico('globe', 16) : '') + '<span>' + esc(label) + n + soon + '</span></a>';
     }).join('');
 
     var body = '';
     if (tab === 'queue') body = queueHtml();
     else if (tab === 'members') body = membersHtml();
+    else if (tab === 'country') body = countryTabHtml();
     else if (tab === 'settings') body = settingsTabHtml();
     else if (tab === 'ads') body = adsTabHtml();
     else if (tab === 'inbox') body = inboxHtml();
@@ -431,7 +442,7 @@
       return '<article class="member-row card" data-user-id="' + esc(p.id) + '">' +
         C2.avatarHtml(p, 'avatar-md') +
         '<div class="member-main">' +
-          '<div class="member-title"><strong>' + esc(p.display_name || p.handle || '—') + '</strong> <span class="muted">@' + esc(p.handle || '—') + '</span>' +
+          '<div class="member-title"><strong>' + esc(p.display_name || p.handle || '—') + '</strong>' + (C2.country ? ' ' + C2.country.badge(p, { size: 'sm' }) : '') + ' <span class="muted">@' + esc(p.handle || '—') + '</span>' +
           ' <span class="badge badge-neutral">' + (isAdmin ? 'Admin' : 'Member') + '</span> ' + C2.statusBadge(p.status) + '</div>' +
           '<p class="muted small">' + esc(p.email || '') + ' · joined ' + C2.timeHtml(p.created_at, false) + '</p>' +
           (b ? '<p class="small">Blog: <strong>' + esc(b.name) + '</strong> <code>' + esc(b.slug) + '</code> ' + (b.is_suspended ? C2.badge('Blog hidden (suspended)', 'danger') : C2.badge('Blog live', 'ok')) + '</p>'
@@ -475,6 +486,154 @@
     st.admin.flash = null;
     st.admin.memberPanel = null;
     C2.toast(mode === 'suspend' ? 'Member suspended — blog hidden' : 'Member reinstated');
+    await C2.render();
+  };
+
+  /* ---------------------------------------------------------- country tab */
+
+  function countryTabHtml() {
+    var C = C2.country;
+    var d = st.admin.tabData || { requests: [], profiles: [] };
+    var profiles = d.profiles || [];
+    var byId = {};
+    profiles.forEach(function (p) { byId[p.id] = p; });
+    var requests = d.requests || [];
+    var pending = requests.filter(function (r) { return r.status === 'pending'; });
+    var reviewed = requests.filter(function (r) { return r.status !== 'pending'; });
+    var verifiedN = 0, unverifiedN = 0, vpnN = 0;
+    profiles.forEach(function (p) {
+      if (C.isVerified(p)) verifiedN++;
+      else if (p.country_status === 'vpn_flagged') vpnN++;
+      else unverifiedN++;
+    });
+
+    function userLine(p, fallback) {
+      if (!p) return '<strong>' + esc(fallback || '—') + '</strong>';
+      return '<strong>' + esc(p.display_name || p.handle || '—') + '</strong>' + C.badge(p, { size: 'sm' }) +
+        ' <span class="muted small">@' + esc(p.handle || '—') + ' · ' + esc(p.email || '') + '</span>';
+    }
+
+    function flagName(code) {
+      if (!code) return ico('globe', 14) + ' <span>' + esc(tr('country.badge.unverified', 'Unverified')) + '</span>';
+      return C.flag(code) + ' <span>' + esc(C.name(code) + ' (' + code + ')') + '</span>';
+    }
+
+    function codeOptions(selected) {
+      var o = '<option value="">' + esc(tr('country.admin.setNone', 'No country')) + '</option>';
+      C.options([selected], {}).forEach(function (x) {
+        o += '<option value="' + esc(x.code) + '"' + (selected === x.code ? ' selected' : '') + '>' + esc(x.label) + '</option>';
+      });
+      return o;
+    }
+    function statusOptions(selected) {
+      return ['verified', 'unverified', 'vpn_flagged'].map(function (s) {
+        return '<option value="' + s + '"' + (selected === s ? ' selected' : '') + '>' + esc(tr('country.status.' + s, s)) + '</option>';
+      }).join('');
+    }
+
+    var pendingCards = pending.map(function (r) {
+      var u = byId[r.user_id] || null;
+      var id = esc(r.id);
+      return '<article class="card country-review-card" data-country-request-card="' + id + '">' +
+        '<header class="queue-head"><div><h3>' + userLine(u, r.user_id) + '</h3>' +
+          '<p class="muted small">' + esc(tr('country.requests.sent', 'Sent')) + ' ' + C2.timeHtml(r.created_at) + '</p></div>' +
+          '<div class="queue-badges">' + C2.badge(tr('country.status.pending', 'Pending review'), 'warn') + '</div></header>' +
+        '<div class="country-review-move"><span class="country-review-col"><span class="label">' + esc(tr('country.admin.current', 'Current')) + '</span><span class="country-review-val">' + flagName(r.current_country_code) + '</span></span>' +
+          '<span class="country-arrow" aria-hidden="true">' + ico('arrow-right', 16) + '</span>' +
+          '<span class="country-review-col"><span class="label">' + esc(tr('country.admin.requested', 'Requested')) + '</span><span class="country-review-val">' + flagName(r.requested_country_code) + '</span></span></div>' +
+        (r.reason ? '<p class="pre-wrap queue-reason">' + esc(r.reason) + '</p>' : '') +
+        '<label class="field"><span class="label">' + esc(tr('country.admin.noteLabel', 'Admin note (optional · shown to the member)')) + '</span>' +
+          '<input class="input" id="country-note-' + id + '" type="text" maxlength="500" placeholder="' + esc(tr('country.admin.notePlaceholder', 'Approval note or rejection reason')) + '"></label>' +
+        '<div class="btn-row"><button type="button" class="btn primary" data-action="country-approve" data-id="' + id + '">' + esc(tr('country.admin.approve', 'Approve & set verified')) + '</button>' +
+        '<button type="button" class="btn danger-outline" data-action="country-reject" data-id="' + id + '">' + esc(tr('country.admin.reject', 'Reject')) + '</button></div>' +
+      '</article>';
+    }).join('');
+
+    var reviewedRows = reviewed.map(function (r) {
+      var u = byId[r.user_id] || null;
+      var approved = r.status === 'approved';
+      return '<article class="card country-history-card" data-country-history-id="' + esc(r.id) + '" data-country-history-status="' + esc(r.status) + '">' +
+        '<header class="ticket-head"><h3>' + userLine(u, r.user_id) + '</h3><span class="ticket-badges">' + C2.badge(approved ? tr('country.status.approved', 'Approved') : tr('country.status.rejected', 'Rejected'), approved ? 'ok' : 'danger') + '</span></header>' +
+        '<p class="small">' + flagName(r.current_country_code) + ' <span class="country-arrow" aria-hidden="true">' + ico('arrow-right', 14) + '</span> ' + flagName(r.requested_country_code) + '</p>' +
+        (r.reason ? '<p class="small muted">' + esc(r.reason) + '</p>' : '') +
+        (r.admin_note ? '<blockquote class="quote"><span class="quote-label">' + esc(tr('country.requests.adminNote', 'Note from the admin')) + '</span><p class="pre-wrap">' + esc(r.admin_note) + '</p></blockquote>' : '') +
+        '<p class="ticket-meta">' + esc(tr('country.requests.reviewed', 'Reviewed')) + ' ' + C2.timeHtml(r.reviewed_at) + '</p>' +
+      '</article>';
+    }).join('');
+
+    var attention = profiles.filter(function (p) { return !C.isVerified(p); });
+    var attentionRows = attention.map(function (p) {
+      var id = esc(p.id);
+      return '<article class="member-row card country-account-card" data-country-account="' + id + '" data-country-status="' + esc(p.country_status || 'unverified') + '">' +
+        C2.avatarHtml(p, 'avatar-md') +
+        '<div class="member-main">' +
+          '<div class="member-title"><strong>' + esc(p.display_name || p.handle || '—') + '</strong>' + C.badge(p, { size: 'sm' }) + ' <span class="muted">@' + esc(p.handle || '—') + '</span> ' + C2.statusBadge(p.status) + ' ' + C.statusChip(p) + '</div>' +
+          '<p class="muted small">' + esc(p.email || '') + ' · ' + esc(tr('country.settings.updated', 'Last updated')) + ' ' + (p.country_updated_at ? C2.timeHtml(p.country_updated_at, false) : '—') + '</p>' +
+          '<p class="help country-neutral-note">' + ico('shield-check', 14) + ' ' + esc(tr('country.admin.accountsSub', 'VPN-flagged and unverified accounts — inspected neutrally. No auto-ban: VPN use alone is not a policy violation.')) + '</p>' +
+          '<div class="country-set-row">' +
+            '<label class="field"><span class="label">' + esc(tr('country.admin.setTitle', 'Set country (audited)')) + '</span><select class="input" id="country-set-code-' + id + '">' + codeOptions(p.country_code || '') + '</select></label>' +
+            '<label class="field"><span class="label">' + esc(tr('country.settings.current', 'Current public country')) + '</span><select class="input" id="country-set-status-' + id + '">' + statusOptions(p.country_status || 'unverified') + '</select></label>' +
+            '<label class="field grow"><span class="label">' + esc(tr('country.admin.setReason', 'Reason (audit log)')) + '</span><input class="input" id="country-set-reason-' + id + '" type="text" maxlength="500"></label>' +
+            '<button type="button" class="btn small" data-action="country-set" data-uid="' + id + '">' + esc(tr('country.admin.setSave', 'Save & audit')) + '</button>' +
+          '</div>' +
+        '</div>' +
+      '</article>';
+    }).join('');
+
+    return '<div class="tab-panel country-admin-panel" data-admin-country="1">' +
+      '<div class="info-box soft"><strong>' + esc(tr('country.admin.title', 'Country & flag review')) + ':</strong> ' + esc(tr('country.admin.info', '')) + '</div>' +
+      '<div class="stat-grid country-stats">' +
+        '<div class="stat"><span class="stat-label">' + esc(tr('country.admin.statPending', 'Pending requests')) + '</span><strong class="stat-value" data-country-stat="pending">' + pending.length + '</strong></div>' +
+        '<div class="stat"><span class="stat-label">' + esc(tr('country.admin.statVerified', 'Verified accounts')) + '</span><strong class="stat-value" data-country-stat="verified">' + verifiedN + '</strong></div>' +
+        '<div class="stat"><span class="stat-label">' + esc(tr('country.admin.statUnverified', 'Unverified accounts')) + '</span><strong class="stat-value" data-country-stat="unverified">' + unverifiedN + '</strong></div>' +
+        '<div class="stat"><span class="stat-label">' + esc(tr('country.admin.statVpn', 'VPN-flagged accounts')) + '</span><strong class="stat-value" data-country-stat="vpn_flagged">' + vpnN + '</strong></div>' +
+      '</div>' +
+      '<div class="card"><div class="card-head"><div><p class="eyebrow">' + esc(tr('country.admin.pendingTitle', 'Pending country change requests')) + '</p><h2>' + esc(tr('country.admin.pendingTitle', 'Pending country change requests')) + ' <span class="muted small">(' + pending.length + ')</span></h2></div>' + C2.badge('is_admin() only', 'info') + '</div>' +
+        (pendingCards || '<p class="empty">' + esc(tr('country.admin.pendingEmpty', 'No pending country change requests.')) + '</p>') + '</div>' +
+      '<div class="card"><div class="card-head"><div><p class="eyebrow">' + esc(tr('country.admin.historyTitle', 'Reviewed requests')) + '</p><h2>' + esc(tr('country.admin.historyTitle', 'Reviewed requests')) + ' <span class="muted small">(' + reviewed.length + ')</span></h2></div></div>' +
+        (reviewedRows || '<p class="empty">' + esc(tr('country.admin.historyEmpty', 'No reviewed requests yet.')) + '</p>') + '</div>' +
+      '<div class="card"><div class="card-head"><div><p class="eyebrow">' + esc(tr('country.admin.accountsSub', '')) + '</p><h2>' + esc(tr('country.admin.accountsTitle', 'Accounts that need attention')) + ' <span class="muted small">(' + attention.length + ')</span></h2></div>' + C2.badge(tr('country.admin.noAutoBan', 'No auto-ban'), 'ok') + '</div>' +
+        (attentionRows || '<p class="empty">' + esc(tr('country.admin.accountsEmpty', 'No VPN-flagged or unverified accounts.')) + '</p>') + '</div>' +
+    '</div>';
+  }
+
+  async function reviewCountryRequest(el, decision) {
+    var id = el.dataset.id;
+    var noteEl = document.getElementById('country-note-' + id);
+    var note = noteEl ? (noteEl.value || '').trim() : '';
+    el.disabled = true;
+    var res = await st.sb.rpc('admin_review_country_request', { p_request_id: id, p_decision: decision, p_admin_note: note || null });
+    if (res.error) {
+      el.disabled = false;
+      st.admin.flash = { text: C2.rpcErrMsg(res.error.message) };
+      await C2.rerenderKeepScroll();
+      return;
+    }
+    st.admin.flash = null;
+    C2.toast(tr('country.admin.reviewed', 'Request reviewed — member notified'));
+    await C2.render();
+  }
+  C2.actions['country-approve'] = async function (el) { await reviewCountryRequest(el, 'approved'); };
+  C2.actions['country-reject'] = async function (el) { await reviewCountryRequest(el, 'rejected'); };
+
+  C2.actions['country-set'] = async function (el) {
+    var uid = el.dataset.uid;
+    var codeEl = document.getElementById('country-set-code-' + uid);
+    var statusEl = document.getElementById('country-set-status-' + uid);
+    var reasonEl = document.getElementById('country-set-reason-' + uid);
+    var code = codeEl ? (codeEl.value || '') : '';
+    var status = statusEl ? (statusEl.value || 'unverified') : 'unverified';
+    var reason = reasonEl ? (reasonEl.value || '').trim() : '';
+    el.disabled = true;
+    var res = await st.sb.rpc('admin_set_user_country', { p_user_id: uid, p_country_code: code || null, p_status: status, p_reason: reason || null });
+    if (res.error) {
+      el.disabled = false;
+      st.admin.flash = { text: C2.rpcErrMsg(res.error.message) };
+      await C2.rerenderKeepScroll();
+      return;
+    }
+    st.admin.flash = null;
+    C2.toast(tr('country.admin.saved', 'Country updated — member notified and audit log written'));
     await C2.render();
   };
 

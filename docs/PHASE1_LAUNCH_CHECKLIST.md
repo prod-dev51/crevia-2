@@ -23,6 +23,18 @@ Live currently has **only** `supabase/000_phase0_schema.sql`. Phase 1 adds one i
    - `get_my_blog_stats(p_days)` RPC (drawer visitor stats + 7-day series + content counts; honest zeros when no events)
 3. Expected result: “Success. No rows returned”.
 
+### 1b. Country / flag system patch (`003_country_system.sql` + `002` if CAPTCHA keys are configured)
+
+1. Run `supabase/002_phase1_captcha_events.sql` (if not applied yet) → then `supabase/003_country_system.sql` in the SQL Editor (both idempotent, safe to re-run; locally validated 3× incl. after data exists).
+   What 003 adds (never drops anything): `profiles.country_code` / `country_status` / `country_updated_at`,
+   table `country_change_requests` (member reads own, admin review RPCs), `public_profiles` view exposes
+   **`country_code` + `country_status` only** (no email / IP / city / street), server-managed guard
+   (BEFORE trigger + RLS WITH CHECK — direct member PATCH fails), RPCs `submit_country_change_request`,
+   `admin_review_country_request`, `admin_set_user_country`, `apply_country_check` (service_role only).
+2. Deploy the zero-cost Edge Function `supabase/functions/country-check/index.ts` (`$0`, no paid geo/VPN API).
+   It reads `CF-IPCountry` / `x-vercel-ip-country` from the proxy in front of the site (or set `COUNTRY_HEADER`).
+   Until deployed, profiles simply stay **`Unverified`** (globe icon) — nothing breaks; the app calls the function silently.
+
 ## 2. Edge Function `signup-ip-check` (hashed-IP fairness + rate limit)
 
 The Request Access form calls the Edge Function `signup-ip-check` (never the raw IP; HMAC-SHA256 only).

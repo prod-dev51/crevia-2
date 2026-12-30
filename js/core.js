@@ -39,6 +39,12 @@
     user: null,
     profile: null,
     profilePrefsSupported: true,
+    countrySupported: true,
+    publicCountrySupported: true,
+    countryRequests: [],
+    countryFilter: { explore: 'all', search: 'all' },
+    _countryCheckedFor: null,
+    _countryCheckResult: null,
     requests: [],
     blog: null,
     isAdmin: false,
@@ -304,6 +310,12 @@
     if (l.indexOf('invalid_message') >= 0) return 'Please enter a message (1–5000 characters).';
     if (l.indexOf('not_authenticated') >= 0) return 'Your session expired. Please sign in again.';
     if (l.indexOf('row-level security') >= 0 || l.indexOf('permission denied') >= 0) return 'The server blocked that action (RLS: insufficient permission).';
+    var ck = ['invalid_country_code','invalid_reason','country_request_already_pending','country_request_rate_limited','country_request_not_found','country_request_not_pending','invalid_decision','invalid_country_status','country_code_required','service_role_only','admin_only'];
+    for (var i = 0; i < ck.length; i++) {
+      if (l.indexOf(ck[i]) >= 0) {
+        return (window.C2_I18N && window.C2_I18N.t) ? window.C2_I18N.t('country.error.' + ck[i], m) : m;
+      }
+    }
     return m || 'Something went wrong.';
   };
 
@@ -407,15 +419,19 @@
   C2.loadProfile = async function (uid) {
     var st = C2.state;
     var cols = 'id,email,handle,display_name,avatar_url,bio,role,status,plan_code,created_at';
-    if (st.profilePrefsSupported) {
-      var r = await st.sb.from('profiles').select(cols + ',user_preferences').eq('id', uid).maybeSingle();
+    // Graceful capability fallback: if the 001 (user_preferences) or 003 (country_*)
+    // patches are not applied yet, keep loading with the columns that exist.
+    for (var attempt = 0; attempt < 3; attempt++) {
+      var extra = '';
+      if (st.profilePrefsSupported) extra += ',user_preferences';
+      if (st.countrySupported) extra += ',country_code,country_status,country_updated_at';
+      var r = await st.sb.from('profiles').select(cols + extra).eq('id', uid).maybeSingle();
       if (!r.error) return r;
       var msg = String(r.error.message || '');
-      if (r.error.code === '42703' || msg.indexOf('user_preferences') >= 0) {
-        st.profilePrefsSupported = false;
-      } else {
-        return r;
-      }
+      var missing = r.error.code === '42703' || /does not exist/i.test(msg);
+      if (missing && st.profilePrefsSupported && msg.indexOf('user_preferences') >= 0) { st.profilePrefsSupported = false; continue; }
+      if (missing && st.countrySupported && /country_/.test(msg)) { st.countrySupported = false; continue; }
+      return r;
     }
     return st.sb.from('profiles').select(cols).eq('id', uid).maybeSingle();
   };
@@ -438,7 +454,10 @@
       sb.from('platform_settings').select('max_beta_members,per_account_quota_bytes,max_accounts_per_person,storage_warn_ratio,storage_block_ratio,uploads_locked,global_free_storage_bytes,billing_enabled,signup_open').eq('id', 1).maybeSingle(),
       sb.from('public_ad_settings').select('*').maybeSingle(),
       sb.rpc('get_my_blog_stats', { p_days: 7 }),
-      sb.from('notifications').select('id').eq('recipient_id', uid).eq('is_read', false).limit(50)
+      sb.from('notifications').select('id').eq('recipient_id', uid).eq('is_read', false).limit(50),
+      st.countrySupported
+        ? sb.from('country_change_requests').select('id,current_country_code,requested_country_code,reason,status,admin_note,reviewed_at,created_at').eq('user_id', uid).order('created_at', { ascending: false }).limit(20)
+        : Promise.resolve({ data: [], error: null })
     ]);
     st.profile = profRes.data || null;
     st.requests = rest[0].data || [];
@@ -452,10 +471,14 @@
     st.adConfig = rest[8].data || null;
     st.myStats = (!rest[9].error && rest[9].data) ? rest[9].data : null;
     st.unreadCount = (rest[10].data || []).length;
+    st.countryRequests = (!rest[11].error && rest[11].data) ? rest[11].data : [];
     st.contextUserId = uid;
     if (st.profile) {
       C2.mergePrefs(st.profile.user_preferences);
       st.prefsSync = st.profilePrefsSupported ? 'server' : 'local';
+      // Zero-cost country check (header-based Edge Function, silent if not deployed).
+      // Updates st.profile.country_code / country_status before the first render.
+      if (C2.country && C2.country.check) { try { await C2.country.check(); } catch (e) { /* never break load */ } }
     }
   };
 

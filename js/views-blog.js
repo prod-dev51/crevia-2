@@ -248,7 +248,7 @@
             C2.avatarHtml(p, 'avatar-xl') +
             '<div class="blog-hero-text">' +
               '<div class="title-row"><h1>' + esc(b.name || 'Your blog') + '</h1>' + C2.badge('Beta member', 'ok') + '</div>' +
-              '<p class="handle-line"><strong>' + esc(p.display_name || handle) + '</strong> <span class="muted">@' + esc(handle) + '</span></p>' +
+              '<p class="handle-line"><strong>' + esc(p.display_name || handle) + '</strong> <span class="muted">@' + esc(handle) + '</span>' + (C2.country ? ' ' + C2.country.badge(p, { size: 'sm' }) : '') + '</p>' +
               (b.tagline ? '<p class="tagline">' + esc(b.tagline) + '</p>' : '') +
             '</div>' +
           '</div>' +
@@ -278,6 +278,7 @@
           '<p class="help">Crevia 2.0 is free for everyone — no paid tiers, and ads stay off until review approval.</p>' +
         '</div>' +
 
+        (C2.country ? C2.country.previewHtml(p) : '') +
         postBottom +
         C2.supportSectionHtml({ flashOk: flashOk }) +
       '</div>' +
@@ -297,7 +298,12 @@
     if (!/^[a-z0-9_]{3,24}$/.test(h)) return notFound('“' + (handleArg || '') + '” is not a valid Crevia handle.');
 
     try {
-      var profRes = await st.sb.from('public_profiles').select('id,handle,display_name,avatar_url,bio,created_at,blog_slug,has_public_blog').eq('handle', h).maybeSingle();
+      var baseCols = 'id,handle,display_name,avatar_url,bio,created_at,blog_slug,has_public_blog';
+      var profRes = await st.sb.from('public_profiles').select(baseCols + (st.publicCountrySupported ? ',country_code,country_status' : '')).eq('handle', h).maybeSingle();
+      if (profRes.error && st.publicCountrySupported && (profRes.error.code === '42703' || /country_/.test(String(profRes.error.message || '')))) {
+        st.publicCountrySupported = false;
+        profRes = await st.sb.from('public_profiles').select(baseCols).eq('handle', h).maybeSingle();
+      }
       if (seq !== st.renderSeq) return;
       if (profRes.error) throw profRes.error;
       var prof = profRes.data;
@@ -332,7 +338,7 @@
             '<div class="blog-cover public-cover" aria-hidden="true"></div>' +
             '<div class="public-body">' +
               C2.avatarHtml(prof, 'avatar-xl') +
-              '<div class="title-row"><h1>' + esc(prof.display_name || prof.handle) + '</h1><span class="handle-pill">@' + esc(prof.handle) + '</span></div>' +
+              '<div class="title-row"><h1>' + esc(prof.display_name || prof.handle) + '</h1>' + (C2.country ? C2.country.badge(prof) : '') + '<span class="handle-pill">@' + esc(prof.handle) + '</span></div>' +
               (prof.bio ? '<p class="bio-line">' + esc(prof.bio) + '</p>' : '') +
               '<p class="muted small">Member since ' + C2.timeHtml(prof.created_at, false) + '</p>' +
               (blog
@@ -342,6 +348,7 @@
                     '<p class="help">Slug: <code>' + esc(blog.slug) + '</code></p></div>'
                 : '<div class="info-box soft">This member’s blog is not public yet.</div>') +
               '<div class="info-box soft"><strong>Posts are coming in Phase 2.</strong> This public page already shows the member’s profile and blog details — writing, photos and comments arrive next.</div>' +
+              (C2.country ? C2.country.previewHtml(prof) : '') +
               '<div class="btn-row">' + cta + '</div>' +
             '</div>' +
           '</div>' +

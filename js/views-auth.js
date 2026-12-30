@@ -88,6 +88,7 @@
         '<label class="field"><span class="label">Confirm password</span><input class="input" type="password" name="confirm" autocomplete="new-password" minlength="8" required placeholder="Repeat your password"></label>' +
         '<label class="hp-field" aria-hidden="true"><span>Website</span><input type="text" name="website" tabindex="-1" autocomplete="off"></label>' +
         '<p class="help">Email verification is required. New accounts enter the admin approval queue before a blog is created.</p>' +
+        (window.C2 && C2.country ? C2.country.disclosureHtml('signup') : '') +
         authErrHtml +
         captchaHtml +
         '<button class="btn primary block" type="submit">Create account</button>' +
@@ -412,6 +413,7 @@
           '<label class="field"><span class="label">Short intro or reason <span class="muted">(optional)</span></span>' +
             '<textarea class="input" name="reason" rows="3" maxlength="1000" placeholder="What kind of blog do you want to run?">' + esc(reason) + '</textarea></label>' +
           '<div class="info-box"><strong>How the IP check works (fairness &amp; privacy):</strong> to prevent abuse, the signup service hashes your IP address with a server-side secret (HMAC-SHA256) before it is saved. The raw IP is never stored. A matching hash is only a warning signal for the admin to review — <strong>it is never used alone to assume accounts belong to the same person</strong>.</div>' +
+          (window.C2 && C2.country ? C2.country.disclosureHtml('request') : '') +
           '<div class="btn-row"><button class="btn primary" type="submit">Submit request</button>' +
           '<button class="btn" type="button" data-action="goto-support">Contact Support instead</button></div>' +
         '</form>' +
