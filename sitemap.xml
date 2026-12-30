@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Crevia 2.0 — sitemap TEMPLATE (for official launch).
+  Pre-launch default: robots.txt blocks every crawler, and index.html carries
+  <meta name="robots" content="noindex, nofollow">. Submit this sitemap only
+  after flipping those at launch (see docs/SEO_LAUNCH_GUIDE.md).
+
+  This template lists ONLY public entry pages (home · EN · KO). It must NEVER
+  list friends, private areas, DMs, settings, admin routes or private blogs.
+  Per-blog / per-post URLs (#/u/<handle>) need static prerender / SSR before
+  they can be listed or previewed by social crawlers.
+-->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://prod-dev51.github.io/crevia-2/</loc>
+    <changefreq>daily</changefreq>
+    <priority>1.0</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://prod-dev51.github.io/crevia-2/?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://prod-dev51.github.io/crevia-2/?lang=ko"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://prod-dev51.github.io/crevia-2/"/>
+  </url>
+  <url>
+    <loc>https://prod-dev51.github.io/crevia-2/?lang=en</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://prod-dev51.github.io/crevia-2/?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://prod-dev51.github.io/crevia-2/?lang=ko"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://prod-dev51.github.io/crevia-2/"/>
+  </url>
+  <url>
+    <loc>https://prod-dev51.github.io/crevia-2/?lang=ko</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://prod-dev51.github.io/crevia-2/?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://prod-dev51.github.io/crevia-2/?lang=ko"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://prod-dev51.github.io/crevia-2/"/>
+  </url>
+</urlset>

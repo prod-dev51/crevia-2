@@ -20,6 +20,9 @@
   C2.DEFAULT_PREFS = {
     font_size: 'default',
     language: 'en',
+    // Reading / recommendation languages — separate from the Display Language
+    // (language) and from the public country flag. ['all'] = every language equal.
+    content_languages: ['all'],
     notify_comments: true,
     notify_likes: true,
     notify_followers: true,
@@ -234,6 +237,9 @@
     if (font) merged.font_size = font;
     if (['small', 'default', 'large'].indexOf(merged.font_size) < 0) merged.font_size = 'default';
     if (merged.language !== 'ko') merged.language = 'en';
+    merged.content_languages = (C2.contentLanguages && C2.contentLanguages.normalize)
+      ? C2.contentLanguages.normalize(merged.content_languages)
+      : (Array.isArray(merged.content_languages) && merged.content_languages.length ? merged.content_languages : ['all']);
     C2.state.prefs = merged;
     C2.applyTheme(merged.theme || C2.currentTheme());
     C2.applyFont(merged.font_size);
@@ -1069,6 +1075,10 @@
         if (C2.blog && C2.blog.closePanel) C2.blog.closePanel();
         return;
       }
+      if (C2.state.pwa && C2.state.pwa.sheetOpen) {
+        if (C2.pwa && C2.pwa.closeSheet) C2.pwa.closeSheet();
+        return;
+      }
       if (C2.state.settings && C2.state.settings.sheet) {
         C2.state.settings.sheet = null;
         if (C2.parseRoute().parts[0] === 'settings') C2.rerenderKeepScroll();
@@ -1076,6 +1086,11 @@
       }
       if (C2.state.feed && C2.state.feed.sheetOpen) {
         C2.state.feed.sheetOpen = false;
+        if (C2.parseRoute().parts[0] === 'home') C2.rerenderKeepScroll();
+        return;
+      }
+      if (C2.state.feed && C2.state.feed.writeSheetOpen) {
+        C2.state.feed.writeSheetOpen = false;
         if (C2.parseRoute().parts[0] === 'home') C2.rerenderKeepScroll();
       }
     });
@@ -1087,7 +1102,18 @@
     var st = C2.state;
     var params = new URLSearchParams(location.search);
     var next = params.get('next');
-    if (!params.has('code') && !next) return;
+    var langParam = params.get('lang');
+    var hasLang = (langParam === 'en' || langParam === 'ko');
+    // hreflang language query (?lang=en | ?lang=ko) — a Display Language hint
+    // from crawled / shared links. It only sets the UI locale, never content.
+    if (hasLang) {
+      st.prefs.language = langParam;
+      var lp = C2.readLocalPrefs();
+      lp.language = langParam;
+      try { localStorage.setItem(KEYS.prefs, JSON.stringify(Object.assign({}, C2.readLocalPrefs(), lp))); } catch (e) { /* ignore */ }
+      if (window.C2_I18N && window.C2_I18N.setLanguage) window.C2_I18N.setLanguage(langParam);
+    }
+    if (!params.has('code') && !next && !hasLang) return;
     if (next === 'reset-password') { st.recovery = true; }
     if (next === 'verified') { st.verifyNotice = 'Your email is verified. Welcome to Crevia 2.0!'; }
     try { history.replaceState(null, '', location.pathname + (location.hash || '#/')); } catch (e) { /* ignore */ }
@@ -1113,6 +1139,7 @@
     if (window.C2_I18N && window.C2_I18N.setLanguage) window.C2_I18N.setLanguage(st.prefs.language === 'ko' ? 'ko' : 'en');
     C2.updateThemeButton();
     bindEvents();
+    if (C2.pwa && C2.pwa.init) { try { C2.pwa.init(); } catch (e) { /* PWA must never break boot */ } }
 
     st.oauth = await C2.fetchOAuthProviders();
 

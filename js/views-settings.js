@@ -105,6 +105,68 @@
     '</section>';
   }
 
+  /* Language panel — Display Language (UI locale) vs Content Languages
+   * (reading / recommendation languages) + honest Auto-Translation future hook. */
+  function languagePanelHtml() {
+    var curLang = window.C2_I18N.current === 'ko' ? 'ko' : 'en';
+    var cl = C2.contentLanguages;
+    var content = cl ? cl.current() : ['all'];
+    var allOn = content[0] === 'all';
+    var langs = cl ? cl.codes() : [];
+    var displayRows = window.C2_I18N.locales.map(function (l) {
+      var active = window.C2_I18N.active.indexOf(l.code) >= 0;
+      if (active) {
+        var on = curLang === l.code;
+        return '<div class="sheet-row" data-lang-row="' + esc(l.code) + '"><span>' + esc(t(l.key)) + '</span><span class="lang-row-actions">' +
+          (on ? C2.badge(t('common.active'), 'ok') : '') +
+          '<button type="button" class="btn small' + (on ? '' : ' primary') + '" data-action="set-language" data-lang="' + l.code + '" aria-pressed="' + on + '">' + (on ? 'Selected' : 'Use ' + esc(t(l.key))) + '</button></span></div>';
+      }
+      return '<div class="sheet-row" data-lang-row="' + esc(l.code) + '"><span>' + esc(t(l.key)) + '</span>' + C2.badge(t('common.comingSoon'), 'neutral') + '</div>';
+    }).join('');
+
+    var chips = '<button type="button" class="topic-chip topic-pick content-lang-chip content-lang-all' + (allOn ? ' is-active' : '') + '" data-action="content-lang-all" data-lang="all" aria-pressed="' + allOn + '">' +
+        ico('globe', 16) + '<span>' + esc(t('settings.lang.all', 'All Languages')) + '</span></button>' +
+      langs.map(function (code) {
+        var on = !allOn && content.indexOf(code) >= 0;
+        return '<button type="button" class="topic-chip topic-pick content-lang-chip' + (on ? ' is-active' : '') + '" data-action="content-lang-toggle" data-lang="' + esc(code) + '" data-content-lang-chip="' + esc(code) + '" aria-pressed="' + on + '">' + esc(cl ? cl.chipLabel(code) : code) + '</button>';
+      }).join('');
+
+    var names = allOn ? '' : content.map(function (c) { return cl.label(c); }).join(', ');
+    var summary = allOn
+      ? t('settings.lang.allSub', 'Recommended treats every language equally.')
+      : t('settings.lang.prioritized', 'Recommended shows these languages first: {list}', { list: names });
+    var countLabel = allOn ? '' : (content.length === 1 ? t('settings.lang.selectedOne', '1 language selected') : t('settings.lang.selectedMany', '{n} languages selected', { n: content.length }));
+
+    return '<div class="lang-panel" data-lang-panel="1">' +
+      '<section class="lang-section" data-lang-section="display">' +
+        '<h3 class="h4 lang-h">' + ico('type', 16) + '<span>' + esc(t('settings.lang.displayTitle', 'Display Language')) + '</span></h3>' +
+        '<p class="help">' + esc(t('settings.lang.displaySub')) + '</p>' +
+        '<div class="sheet-list lang-display-list">' + displayRows + '</div>' +
+        '<p class="help">English and 한국어 are active (EN / KO toggle in the drawer). More languages plug into the same <code>i18n</code> dictionary — no layout changes needed.</p>' +
+      '</section>' +
+      '<section class="lang-section" data-lang-section="content">' +
+        '<h3 class="h4 lang-h">' + ico('globe', 16) + '<span>' + esc(t('settings.lang.contentTitle', 'Content Languages')) + '</span>' +
+          (countLabel ? ' <span class="count-pill" data-content-lang-count="1">' + esc(countLabel) + '</span>' : '') + '</h3>' +
+        '<p class="help">' + esc(t('settings.lang.contentSub')) + '</p>' +
+        '<div class="content-lang-chips" role="group" aria-label="' + esc(t('settings.lang.contentTitle')) + '" data-content-lang-chips="1">' + chips + '</div>' +
+        '<p class="content-lang-summary" data-content-lang-summary="1" data-content-lang-value="' + esc(content.join(',')) + '">' + ico('info', 16) + '<span>' + esc(summary) + '</span></p>' +
+      '</section>' +
+      '<section class="lang-section" data-lang-section="translate">' +
+        '<h3 class="h4 lang-h">' + ico('translate', 16) + '<span>' + esc(t('settings.lang.translateTitle', 'Auto-Translation')) + '</span> ' + C2.badge(t('settings.lang.translateStatus', 'Coming soon'), 'neutral') + '</h3>' +
+        '<div class="info-box soft lang-translate-box" data-auto-translate-status="coming_soon">' +
+          '<p>' + esc(t('settings.lang.translateBody')) + '</p>' +
+          '<dl class="kv stacked lang-translate-kv">' +
+            '<div><dt>' + esc(t('settings.lang.translateTarget')) + '</dt><dd>' + esc(t('settings.lang.translateTargetVal')) + '</dd></div>' +
+            '<div><dt>' + esc(t('common.comingSoon')) + '</dt><dd><div class="seg-control auto-translate-stub" data-auto-translate-stub="1" role="group" aria-disabled="true" aria-label="' + esc(t('settings.lang.translateTitle', 'Auto-Translation')) + ' — ' + esc(t('settings.lang.translateStatus', 'Coming soon')) + '">' +
+              '<button type="button" class="seg-btn active" disabled aria-disabled="true" data-translate-mode="original">' + esc(t('settings.lang.original', 'Original')) + '</button>' +
+              '<button type="button" class="seg-btn" disabled aria-disabled="true" data-translate-mode="translated">' + esc(t('settings.lang.translated', 'Translated')) + '</button>' +
+            '</div><span class="help">' + esc(t('settings.lang.stubNote', 'Preview only — not wired')) + '</span></dd></div>' +
+          '</dl>' +
+        '</div>' +
+      '</section>' +
+    '</div>';
+  }
+
   /* ----------------------------------------------------------------- render */
 
   C2.views.settings = function () {
@@ -317,21 +379,8 @@
           '<p class="help">Attachment uploads arrive with posts in Phase 2. Avatars use the small <code>crevia2-avatars</code> bucket.</p>' };
       }
 
-      case 'language': {
-        var curLang = window.C2_I18N.current === 'ko' ? 'ko' : 'en';
-        return { title: t('settings.row.language.label'), html:
-          '<div class="sheet-list">' + window.C2_I18N.locales.map(function (l) {
-            var active = window.C2_I18N.active.indexOf(l.code) >= 0;
-            if (active) {
-              var on = curLang === l.code;
-              return '<div class="sheet-row"><span>' + esc(t(l.key)) + '</span><span class="lang-row-actions">' +
-                (on ? C2.badge(t('common.active'), 'ok') : '') +
-                '<button type="button" class="btn small' + (on ? '' : ' primary') + '" data-action="set-language" data-lang="' + l.code + '" aria-pressed="' + on + '">' + (on ? 'Selected' : 'Use ' + esc(t(l.key))) + '</button></span></div>';
-            }
-            return '<div class="sheet-row"><span>' + esc(t(l.key)) + '</span>' + C2.badge(t('common.comingSoon'), 'neutral') + '</div>';
-          }).join('') + '</div>' +
-          '<p class="help">English and 한국어 are active (EN / KO toggle in the drawer). More languages plug into the same <code>i18n</code> dictionary — no layout changes needed.</p>' };
-      }
+      case 'language':
+        return { title: t('settings.row.language.label'), html: languagePanelHtml() };
 
       case 'font-size':
         return { title: 'Font size', html:
@@ -416,7 +465,8 @@
             '<div><dt>Ads</dt><dd>' + (C2.ads.isLive() ? C2.badge('Live', 'ok') : C2.badge('Disabled until review approval', 'neutral')) + '</dd></div>' +
             '<div><dt>Repository</dt><dd><a href="https://github.com/prod-dev51/crevia-2" target="_blank" rel="noopener noreferrer">prod-dev51/crevia-2</a></dd></div>' +
           '</dl>' +
-          '<p class="help">Phase 1: auth, approval-gated access, personal blog setup, settings, admin console and Contact Support.</p>' };
+          '<p class="help">Phase 1: auth, approval-gated access, personal blog setup, settings, admin console and Contact Support.</p>' +
+          (C2.pwa && C2.pwa.settingsSectionHtml ? C2.pwa.settingsSectionHtml() : '') };
 
       case 'delete-account':
         return { title: 'Delete account', html:
@@ -479,6 +529,23 @@
     C2.setPref('language', lang);
     C2.toast(lang === 'ko' ? '언어: 한국어' : 'Language: English');
     await C2.render();
+  };
+
+  /* Content Languages — multi-select saved to profiles.user_preferences.content_languages */
+  C2.actions['content-lang-all'] = async function () {
+    if (!C2.contentLanguages) return;
+    if (C2.contentLanguages.isAll()) return;
+    C2.contentLanguages.selectAll();
+    C2.toast(t('settings.lang.contentSaved', 'Content languages saved — Recommended will prioritize them.'));
+    await C2.rerenderKeepScroll();
+  };
+  C2.actions['content-lang-toggle'] = async function (el) {
+    if (!C2.contentLanguages) return;
+    var code = el.dataset.lang;
+    if (!C2.contentLanguages.has(code)) return;
+    C2.contentLanguages.toggle(code);
+    C2.toast(t('settings.lang.contentSaved', 'Content languages saved — Recommended will prioritize them.'));
+    await C2.rerenderKeepScroll();
   };
 
   C2.actions['set-font'] = async function (el) {

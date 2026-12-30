@@ -24,5 +24,13 @@ window.CREVIA2_CONFIG = {
     provider: 'none',
     siteKey: '',
     verifyEndpoint: 'verify-captcha'
+  },
+  // Optional future app-store listings (PWA install sheet + Settings → App info).
+  // Leave empty during the beta: the UI shows an honest "Coming soon" badge.
+  // Paste real https:// store URLs here only when the apps are actually live.
+  appLinks: {
+    googlePlay: '',
+    appStore: '',
+    oneStore: ''
   }
 };

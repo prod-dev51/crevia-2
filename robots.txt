@@ -1,0 +1,27 @@
+# Crevia 2.0 — robots.txt
+# ---------------------------------------------------------------------------
+# PRE-LAUNCH SAFE DEFAULT
+# Keep the whole site out of search indexes until official launch. This pairs
+# with <meta name="robots" content="noindex, nofollow" /> in index.html.
+# ---------------------------------------------------------------------------
+User-agent: *
+Disallow: /
+
+# ---------------------------------------------------------------------------
+# OFFICIAL LAUNCH TEMPLATE — at launch, delete the two pre-launch lines above
+# and use these rules instead (also flip the <meta name="robots"> tag in
+# index.html to "index, follow"). See docs/SEO_LAUNCH_GUIDE.md.
+#
+# User-agent: *
+# Allow: /
+# # Private / member-only areas — never crawled or indexed:
+# Disallow: /#/admin
+# Disallow: /#/settings
+# Disallow: /#/friends
+# Disallow: /#/alerts
+# Disallow: /#/write
+# Disallow: /#/search
+# Sitemap: https://prod-dev51.github.io/crevia-2/sitemap.xml
+# ---------------------------------------------------------------------------
+
+Sitemap: https://prod-dev51.github.io/crevia-2/sitemap.xml

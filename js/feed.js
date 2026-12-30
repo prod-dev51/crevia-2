@@ -28,11 +28,11 @@
   var ALL_TABS = ['recommended', 'friends', 'popular', 'latest'];
 
   api.ensure = function () {
-    if (!st.feed) st.feed = { tab: 'recommended', rows: [], error: null, sheetOpen: false, loading: false };
+    if (!st.feed) st.feed = { tab: 'recommended', rows: [], error: null, sheetOpen: false, writeSheetOpen: false, loading: false };
     return st.feed;
   };
   api.reset = function () {
-    st.feed = { tab: 'recommended', rows: [], error: null, sheetOpen: false, loading: false };
+    st.feed = { tab: 'recommended', rows: [], error: null, sheetOpen: false, writeSheetOpen: false, loading: false };
   };
   api.tabs = function () {
     return st.session ? ALL_TABS.slice() : ['recommended', 'popular', 'latest'];
@@ -83,6 +83,9 @@
     } else if (kind === 'latest') {
       label = t('feed.reason.latest', 'Latest');
       icon = 'clock';
+    } else if (kind === 'language_match') {
+      label = t('feed.reason.language', 'Matches your language');
+      icon = 'languages';
     } else {
       label = t('feed.reason.popular', 'Popular in beta');
       icon = 'trending-up';
@@ -200,6 +203,54 @@
       '</section>';
   }
 
+  /* ------------------------------------------------- Home · My Blog shortcut strip
+   * Placed below the top header + collapsed home_feed ad slot, and ABOVE the
+   * Recommended · Friends · Popular · Latest feed. No people suggestions. */
+
+  function homeShortcutHtml() {
+    var p = st.profile || {};
+    if (st.session && p && p.handle) {
+      var href = '#/u/' + encodeURIComponent(p.handle);
+      var badge = (C2.country && C2.country.badge) ? C2.country.badge(p, { size: 'sm' }) : '';
+      var name = p.display_name || p.handle;
+      return '<section class="card home-shortcut" data-home-shortcut="member" aria-label="' + esc(t('home.hs.aria', 'My Blog shortcut')) + '">' +
+        '<a class="hs-profile" href="' + href + '" data-hs-profile-link="1">' +
+          C2.avatarHtml(p, 'avatar-md hs-avatar') +
+          '<span class="hs-id"><span class="hs-name" data-hs-name="1"><strong>' + esc(name) + '</strong>' + badge + '</span>' +
+          '<span class="hs-sub">@' + esc(p.handle) + ' · ' + esc(t('home.hs.sub', 'My Blog')) + '</span></span>' +
+        '</a>' +
+        '<div class="hs-actions">' +
+          '<button type="button" class="btn small hs-btn hs-write" data-action="home-write-open" data-hs-write="1">' + ico('pen-line', 16) + '<span>' + esc(t('home.hs.write', 'Write')) + '</span></button>' +
+          '<button type="button" class="btn small hs-btn hs-dm" data-action="home-dm" data-hs-dm="1">' + ico('message-square', 16) + '<span>' + esc(t('home.hs.dm', 'DM')) + '</span></button>' +
+          '<a class="icon-btn hs-chev" href="' + href + '" data-hs-chevron="1" aria-label="' + esc(t('home.hs.open', 'Open My Blog')) + '" title="' + esc(t('home.hs.open', 'Open My Blog')) + '">' + ico('chevron-right', 18) + '</a>' +
+        '</div>' +
+      '</section>';
+    }
+    return '<section class="card home-shortcut home-shortcut-guest" data-home-shortcut="guest" aria-label="' + esc(t('home.hs.aria', 'My Blog shortcut')) + '">' +
+      '<div class="hs-guest-text"><strong>' + esc(t('home.hs.guestTitle', 'Your own little world starts here')) + '</strong>' +
+      '<span class="hs-sub">' + esc(t('home.hs.guestSub', 'Sign in or create an account to open your own blog on Crevia.')) + '</span></div>' +
+      '<div class="hs-guest-actions">' +
+        '<a class="btn small primary" href="#/signin" data-hs-guest-signin="1">' + esc(t('home.hs.guestSignin', 'Sign in')) + '</a>' +
+        '<a class="btn small" href="#/signup" data-hs-guest-signup="1">' + esc(t('home.hs.guestSignup', 'Sign up')) + '</a>' +
+      '</div>' +
+    '</section>';
+  }
+
+  function homeWriteSheetHtml() {
+    var f = api.ensure();
+    if (!f.writeSheetOpen) return '';
+    return '<div class="sheet-backdrop" data-action="home-write-close" aria-hidden="true"></div>' +
+      '<section class="sheet home-write-sheet" role="dialog" aria-modal="true" aria-labelledby="home-write-title" data-sheet="home-write">' +
+        '<header class="sheet-head"><h2 id="home-write-title">' + esc(t('home.write.title', 'Write · Coming soon')) + '</h2>' +
+          '<button type="button" class="icon-btn sheet-x" data-action="home-write-close" aria-label="' + esc(t('common.close', 'Close')) + '">' + ico('x', 18) + '</button></header>' +
+        '<div class="sheet-body">' +
+          '<p class="eyebrow">' + esc(t('home.write.phase', 'Phase 2 feature')) + '</p>' +
+          '<p class="muted">' + esc(t('home.write.body', 'Writing posts, photos and videos arrives with Phase 2. Your blog, handle and storage are already ready for it.')) + '</p>' +
+          '<div class="btn-row"><button type="button" class="btn primary" data-action="home-write-close">' + esc(t('common.close', 'Close')) + '</button></div>' +
+        '</div>' +
+      '</section>';
+  }
+
   /* ---------------------------------------------------------- view */
 
   api.view = async function (seq) {
@@ -241,9 +292,17 @@
       ? '<div class="btn-row"><a class="btn primary" href="#/signup">' + esc(t('nav.signup', 'Sign up')) + '</a><a class="btn" href="#/signin">' + esc(t('nav.signin', 'Sign in')) + '</a><a class="btn ghost" href="#/explore">' + esc(t('home.exploreCta', 'Explore blogs')) + '</a></div>'
       : '';
 
+    // Order on #/home: top header → home_feed ad slot (collapses to nothing —
+    // no element, 0px gap — while ads are disabled/unapproved) → My Blog
+    // shortcut strip → optional Install Crevia banner → feed (tabs + cards).
     var adSlot = C2.ads ? C2.ads.renderSlot('home_feed') : '';
+    var shortcut = homeShortcutHtml();
+    var installBanner = (C2.pwa && C2.pwa.homeBannerHtml) ? C2.pwa.homeBannerHtml() : '';
 
     var html = '<section class="home-page stack">' +
+      adSlot +
+      shortcut +
+      installBanner +
       '<div class="card feed-head">' +
         '<p class="eyebrow">' + esc(t('feed.eyebrow', 'Home · Content-based feed')) + '</p>' +
         '<h1>' + esc(t('feed.title', 'Posts picked for you')) + '</h1>' +
@@ -252,9 +311,9 @@
         tools +
         guestCta +
       '</div>' +
-      adSlot +
       '<div id="feed-list" class="post-feed" data-feed-tab="' + esc(f.tab) + '">' + cards + '</div>' +
       interestsSheetHtml() +
+      homeWriteSheetHtml() +
     '</section>';
     C2.setMain(html);
   };
@@ -270,6 +329,25 @@
     var f = api.ensure();
     f.tab = el.dataset.tab || 'recommended';
     await C2.render();
+  };
+
+  /* My Blog shortcut strip actions */
+  C2.actions['home-write-open'] = async function () {
+    var f = api.ensure();
+    f.writeSheetOpen = true;
+    await C2.rerenderKeepScroll();
+  };
+  C2.actions['home-write-close'] = async function () {
+    var f = api.ensure();
+    if (!f.writeSheetOpen) return;
+    f.writeSheetOpen = false;
+    await C2.rerenderKeepScroll();
+  };
+  C2.actions['home-dm'] = function () {
+    C2.toast(t('home.dm.soon', 'Direct messages · Coming soon'));
+  };
+  C2.actions['home-coming-soon'] = function () {
+    C2.toast(t('common.comingSoon', 'Coming soon'));
   };
 
   C2.actions['interests-open'] = async function () {

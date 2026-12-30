@@ -1,0 +1,35 @@
+{
+  "name": "Crevia",
+  "short_name": "Crevia",
+  "description": "Create your own blog, discover stories that match your interests, and make friends around the world.",
+  "id": "/crevia-2/",
+  "start_url": "/crevia-2/#/home",
+  "scope": "/crevia-2/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f2faf6",
+  "theme_color": "#1f8f6d",
+  "lang": "en",
+  "dir": "ltr",
+  "categories": ["social", "blogs", "writing"],
+  "icons": [
+    {
+      "src": "assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icons/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
