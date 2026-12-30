@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en" data-theme="light" data-font="default">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>Crevia 2.0 — Your own little world.</title>
+  <meta name="description" content="Crevia 2.0 — an invite-only, SNS-style blogging beta. Free for everyone; ads stay off until review approval. Beta · Free Plan Only · Billing Disabled.">
+  <link rel="stylesheet" href="styles.css">
+  <script>
+    /* Apply the saved theme/font before first paint (no flash). */
+    try {
+      var t = localStorage.getItem('crevia2_theme');
+      if (t !== 'dark' && t !== 'light') t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      document.documentElement.dataset.theme = t;
+      var f = localStorage.getItem('crevia2_font');
+      if (f === 'small' || f === 'default' || f === 'large') document.documentElement.dataset.font = f;
+    } catch (e) { /* ignore */ }
+  </script>
+  <script src="config.js"></script>
+  <script src="vendor/supabase.js" defer></script>
+  <script src="js/i18n.js" defer></script>
+  <script src="js/core.js" defer></script>
+  <script src="js/ads.js" defer></script>
+  <script src="js/views-nav.js" defer></script>
+  <script src="js/views-auth.js" defer></script>
+  <script src="js/views-blog.js" defer></script>
+  <script src="js/views-settings.js" defer></script>
+  <script src="js/views-admin.js" defer></script>
+  <script src="js/boot.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#app">Skip to content</a>
+  <header class="topbar" id="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#/" aria-label="Crevia 2.0 home">
+        <span class="brand-mark" aria-hidden="true">C</span>
+        <span class="brand-name">Crevia <span class="brand-ver">2.0</span></span>
+      </a>
+      <div class="topbar-actions">
+        <a id="search-btn" class="icon-btn" href="#/search" aria-label="Search" title="Search"></a>
+        <a id="settings-btn" class="icon-btn" href="#/settings" aria-label="Settings" title="Settings" hidden></a>
+        <button id="menu-btn" class="icon-btn menu-btn" type="button" data-action="drawer-open" aria-label="Open menu" title="Menu" aria-controls="drawer" aria-expanded="false"></button>
+      </div>
+    </div>
+  </header>
+
+  <main id="app" class="app" tabindex="-1">
+    <div class="loading-card card" role="status"><span class="spinner" aria-hidden="true"></span><span>Loading Crevia 2.0…</span></div>
+  </main>
+
+  <footer class="footer" id="footer">
+    <div class="footer-inner">
+      <span class="footer-brand">Crevia 2.0 · Your own little world.</span>
+      <span class="beta-bar" aria-label="Beta status">Beta · Free Plan Only · Billing Disabled</span>
+    </div>
+  </footer>
+
+  <nav class="bottomnav" id="bottomnav" aria-label="Primary navigation" hidden></nav>
+  <div id="drawer-root"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <noscript>Crevia 2.0 needs JavaScript enabled to sign in and load your blog.</noscript>
+</body>
+</html>

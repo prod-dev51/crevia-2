@@ -1,0 +1,198 @@
+// =============================================================================
+// Crevia 2.0 — Edge Function: signup-ip-check
+// =============================================================================
+// Handles "Request access" for the approval-gated beta without ever exposing or
+// storing a raw IP address:
+//
+//   1. Verifies the caller's Supabase Auth JWT (must be a signed-in user).
+//   2. Reads the client IP from the platform headers *in memory only*.
+//   3. Derives HMAC-SHA256(IP, IP_HASH_SECRET) -> 64-char hex hash.
+//      The raw IP is never written to the database, logs, or the response.
+//   4. Applies a hashed-IP rate limit via public.record_ip_rate_limit() (service role).
+//   5. Calls public.submit_signup_request(handle, display_name, reason, ip_hash)
+//      with the user's own JWT (the SECURITY DEFINER RPC stores only the hash and
+//      computes the shared-IP *warning* flags — a warning signal, never proof of
+//      identity).
+//
+// Required secrets (Supabase Dashboard -> Edge Functions -> Secrets):
+//   IP_HASH_SECRET   long random string (e.g. `openssl rand -hex 32`)
+// Auto-provided by Supabase: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY
+// Optional: ALLOWED_ORIGINS  comma-separated list (default: *)
+//
+// Deploy:
+//   supabase functions deploy signup-ip-check --project-ref <CREVIA2_PROJECT_REF>
+//   supabase secrets set IP_HASH_SECRET=<random> --project-ref <CREVIA2_PROJECT_REF>
+// =============================================================================
+
+import { createClient } from 'npm:@supabase/supabase-js@2';
+
+const RATE_LIMIT = 5; // signup requests per hashed IP per hour
+const RATE_WINDOW_SECONDS = 3600;
+
+const ALLOWED_ORIGINS = (Deno.env.get('ALLOWED_ORIGINS') ?? '*')
+  .split(',')
+  .map((o) => o.trim())
+  .filter(Boolean);
+
+function corsHeaders(origin: string | null): Record<string, string> {
+  let allow = '*';
+  if (!ALLOWED_ORIGINS.includes('*')) {
+    allow = origin && ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0] ?? 'null';
+  }
+  return {
+    'Access-Control-Allow-Origin': allow,
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Vary': 'Origin',
+  };
+}
+
+function json(body: unknown, status: number, headers: Record<string, string>): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...headers, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
+  });
+}
+
+/** First hop IP from the proxy headers. Never leaves this function or gets logged. */
+function clientIp(req: Request): string | null {
+  const xff = req.headers.get('x-forwarded-for');
+  if (xff) {
+    const first = xff.split(',')[0]?.trim();
+    if (first) return first;
+  }
+  return req.headers.get('cf-connecting-ip')?.trim()
+    || req.headers.get('x-real-ip')?.trim()
+    || null;
+}
+
+function toHex(bytes: ArrayBuffer): string {
+  return Array.from(new Uint8Array(bytes)).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function hmacSha256Hex(secret: string, message: string): Promise<string> {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    'raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'],
+  );
+  const sig = await crypto.subtle.sign('HMAC', key, enc.encode(message));
+  return toHex(sig);
+}
+
+/** Map PostgreSQL / PostgREST errors to a short client-safe code. */
+function errorCode(message: string): { code: string; status: number } {
+  const m = message.toLowerCase();
+  if (m.includes('not_authenticated')) return { code: 'not_authenticated', status: 401 };
+  if (m.includes('account_suspended')) return { code: 'account_suspended', status: 403 };
+  if (m.includes('already_has_blog')) return { code: 'already_has_blog', status: 409 };
+  if (m.includes('signup_request_already_pending')) return { code: 'signup_request_already_pending', status: 409 };
+  if (m.includes('handle_taken')) return { code: 'handle_taken', status: 409 };
+  if (m.includes('invalid_handle')) return { code: 'invalid_handle', status: 400 };
+  if (m.includes('signup_closed')) return { code: 'signup_closed', status: 403 };
+  if (m.includes('ip_hash_required')) return { code: 'ip_hash_required', status: 400 };
+  if (m.includes('profile_not_found')) return { code: 'profile_not_found', status: 404 };
+  return { code: 'server_error', status: 500 };
+}
+
+Deno.serve(async (req: Request) => {
+  const origin = req.headers.get('origin');
+  const cors = corsHeaders(origin);
+
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+  if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405, cors);
+
+  const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
+  const anonKey = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
+  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+  const ipSecret = Deno.env.get('IP_HASH_SECRET') ?? '';
+
+  if (!ipSecret || ipSecret.length < 16) {
+    // Honest failure: do not pretend an IP check happened.
+    return json({ error: 'server_not_configured', detail: 'IP_HASH_SECRET is not set' }, 503, cors);
+  }
+
+  const authHeader = req.headers.get('Authorization') ?? '';
+  if (!authHeader.startsWith('Bearer ')) {
+    return json({ error: 'not_authenticated' }, 401, cors);
+  }
+
+  // 1. Verify the caller's JWT with the anon client (no service role needed for this).
+  const userClient = createClient(supabaseUrl, anonKey, {
+    global: { headers: { Authorization: authHeader } },
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data: userData, error: userError } = await userClient.auth.getUser();
+  if (userError || !userData?.user) {
+    return json({ error: 'not_authenticated' }, 401, cors);
+  }
+  const userId = userData.user.id;
+
+  // 2-3. Hash the client IP in memory (HMAC-SHA256). Raw IP is never stored.
+  const ip = clientIp(req);
+  if (!ip) return json({ error: 'ip_unavailable' }, 400, cors);
+  const ipHash = await hmacSha256Hex(ipSecret, ip);
+
+  // 4. Parse + validate the request body.
+  let body: Record<string, unknown>;
+  try {
+    body = await req.json();
+  } catch {
+    return json({ error: 'invalid_json' }, 400, cors);
+  }
+  const handle = String(body.requested_handle ?? '').trim().toLowerCase();
+  const displayName = String(body.display_name ?? '').trim().slice(0, 80);
+  const reason = String(body.reason ?? '').trim().slice(0, 1000);
+  if (!/^[a-z0-9_]{3,24}$/.test(handle)) {
+    return json({ error: 'invalid_handle' }, 400, cors);
+  }
+
+  // Service-role client: bypasses RLS for the rate limiter + RPC only.
+  const admin = createClient(supabaseUrl, serviceKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+  // 5. Hashed-IP rate limit (hash only — the table never sees the raw IP).
+  const { data: rl, error: rlError } = await admin.rpc('record_ip_rate_limit', {
+    p_ip_hash: ipHash,
+    p_action: 'signup_request',
+    p_limit: RATE_LIMIT,
+    p_window_seconds: RATE_WINDOW_SECONDS,
+  });
+  if (rlError) {
+    return json({ error: 'rate_limit_unavailable' }, 503, cors);
+  }
+  if (rl && (rl as { blocked?: boolean }).blocked) {
+    return json({
+      error: 'rate_limited',
+      retry_after_seconds: (rl as { retry_after_seconds?: number }).retry_after_seconds ?? RATE_WINDOW_SECONDS,
+    }, 429, cors);
+  }
+
+  // 6. Create the pending signup request (stores only the hash + warning flags).
+  //    Called with the USER'S JWT (not service role): submit_signup_request()
+  //    is SECURITY DEFINER and derives the member from auth.uid(). The service
+  //    role is only used above for the hashed-IP rate limiter.
+  const { data: rpcData, error: rpcError } = await userClient.rpc('submit_signup_request', {
+    p_requested_handle: handle,
+    p_display_name: displayName || null,
+    p_reason: reason || null,
+    p_ip_hash: ipHash,
+  });
+  if (rpcError) {
+    const mapped = errorCode(rpcError.message ?? '');
+    return json({ error: mapped.code }, mapped.status, cors);
+  }
+
+  const result = (rpcData ?? {}) as Record<string, unknown>;
+  // Only the user's own request metadata is returned — never the ip_hash.
+  return json({
+    ok: true,
+    request_id: result.request_id ?? null,
+    status: result.status ?? 'pending',
+    ip_duplicate_flag: Boolean(result.ip_duplicate_flag),
+    ip_related_request_count: result.ip_related_request_count ?? 0,
+    ip_over_account_limit: Boolean(result.ip_over_account_limit),
+    max_accounts_per_person: result.max_accounts_per_person ?? null,
+    user_id: userId,
+  }, 200, cors);
+});

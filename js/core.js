@@ -1,0 +1,965 @@
+/* =============================================================================
+ * Crevia 2.0 — core (config, state, helpers, routing, auth context, shell)
+ * Zero-build classic script. Exposes the shared namespace `window.C2`.
+ * ========================================================================== */
+(function () {
+  'use strict';
+
+  var C2 = (window.C2 = window.C2 || {});
+  var t = window.C2_I18N.t;
+
+  var CFG = window.CREVIA2_CONFIG || {};
+  C2.CFG = CFG;
+  C2.SUPABASE_URL = String(CFG.SUPABASE_URL || '').replace(/\/+$/, '');
+  C2.SUPABASE_ANON_KEY = CFG.SUPABASE_ANON_KEY || '';
+  C2.VERSION = '0.1.0-phase1';
+  C2.t = t;
+
+  var KEYS = { theme: 'crevia2_theme', font: 'crevia2_font', prefs: 'crevia2_prefs' };
+
+  C2.DEFAULT_PREFS = {
+    font_size: 'default',
+    language: 'en',
+    notify_comments: true,
+    notify_likes: true,
+    notify_followers: true,
+    push_enabled: false,
+    push_preview: true,
+    quiet_hours_enabled: false,
+    quiet_hours_start: '22:00',
+    quiet_hours_end: '07:00',
+    default_post_view: 'card',
+    draft_autosave: true,
+    video_autoplay: false
+  };
+
+  C2.state = {
+    sb: null,
+    session: null,
+    user: null,
+    profile: null,
+    profilePrefsSupported: true,
+    requests: [],
+    blog: null,
+    isAdmin: false,
+    entitlements: null,
+    usage: null,
+    plans: [],
+    platformSettings: null,
+    tickets: [],
+    contextUserId: null,
+    renderSeq: 0,
+    renderQueued: false,
+    authMode: 'signin',
+    authNotice: null,
+    authBusy: false,
+    pendingEmail: null,
+    verifyNotice: null,
+    recovery: false,
+    oauth: { google: null, github: null },
+    prefs: Object.assign({}, C2.DEFAULT_PREFS),
+    prefsSync: 'local',
+    adConfig: null,
+    suspendedNote: null,
+    wizardDraft: null,
+    wizardError: null,
+    requestError: null,
+    requestNotice: null,
+    supportFlash: null,
+    settings: { sheet: null, supportPreset: null, pushMsg: null, resetMsg: null, deleteMsg: null, securityMsg: null },
+    myStats: null,
+    unreadCount: 0,
+    drawerOpen: false,
+    _drawerShown: false,
+    drawerStatsTab: 'views',
+    admin: { tab: 'queue', queueFilter: 'pending', memberPanel: null, flash: null },
+    booted: false
+  };
+
+  C2.actions = {};
+  C2.forms = {};
+  C2.views = {};
+
+  /* ------------------------------------------------------------------ utils */
+
+  C2.esc = function (v) {
+    return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  };
+  var esc = C2.esc;
+
+  C2.safeUrl = function (u) {
+    if (!u) return null;
+    try {
+      var x = new URL(String(u), location.href);
+      if (x.protocol === 'https:' || x.protocol === 'http:') return x.href;
+    } catch (e) { /* ignore */ }
+    return null;
+  };
+
+  C2.fmtDate = function (iso, withTime) {
+    if (!iso) return '—';
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '—';
+    try {
+      var f = new Intl.DateTimeFormat('en-US', withTime === false
+        ? { month: 'short', day: 'numeric', year: 'numeric' }
+        : { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+      return f.format(d);
+    } catch (e) { return d.toISOString(); }
+  };
+  C2.timeHtml = function (iso, withTime) {
+    if (!iso) return '<span class="muted">—</span>';
+    return '<time datetime="' + esc(iso) + '">' + esc(C2.fmtDate(iso, withTime)) + '</time>';
+  };
+
+  C2.fmtBytes = function (n) {
+    n = Number(n || 0);
+    if (n >= 1073741824) return (n / 1073741824).toFixed(2) + ' GB';
+    if (n >= 1048576) {
+      var mb = n / 1048576;
+      return (Math.abs(mb - Math.round(mb)) < 0.05 ? Math.round(mb) : mb.toFixed(1)) + ' MB';
+    }
+    if (n >= 1024) return Math.round(n / 1024) + ' KB';
+    return n + ' B';
+  };
+  C2.fmtMb = function (n) {
+    var mb = Number(n || 0) / 1048576;
+    if (mb >= 100) return Math.round(mb) + ' MB';
+    return (Math.abs(mb - Math.round(mb)) < 0.05 ? Math.round(mb) : mb.toFixed(1)) + ' MB';
+  };
+
+  C2.badge = function (text, kind) {
+    return '<span class="badge badge-' + (kind || 'neutral') + '">' + esc(text) + '</span>';
+  };
+
+  C2.statusBadge = function (status) {
+    var map = {
+      pending: ['Pending review', 'warn'], approved: ['Approved', 'ok'], rejected: ['Rejected', 'danger'], withdrawn: ['Withdrawn', 'neutral'],
+      active: ['Active', 'ok'], suspended: ['Suspended', 'danger'], banned: ['Banned', 'danger'], deleted: ['Deleted', 'neutral'],
+      open: ['Open', 'warn'], in_progress: ['In progress', 'info'], resolved: ['Resolved', 'ok'], closed: ['Closed', 'neutral'],
+      draft: ['Draft', 'neutral'], published: ['Published', 'ok'], archived: ['Archived', 'neutral'], hidden: ['Hidden', 'neutral'],
+      admin: ['Admin', 'info'], user: ['Member', 'neutral']
+    };
+    var m = map[status] || [String(status || 'unknown'), 'neutral'];
+    return C2.badge(m[0], m[1]);
+  };
+
+  C2.initials = function (name) {
+    var parts = String(name || '?').trim().split(/\s+/).slice(0, 2);
+    return parts.map(function (s) { return s.charAt(0) || ''; }).join('').toUpperCase() || '?';
+  };
+
+  C2.avatarHtml = function (profile, sizeClass, alt) {
+    var url = profile && profile.avatar_url ? C2.safeUrl(profile.avatar_url) : null;
+    var name = (profile && (profile.display_name || profile.handle)) || '?';
+    if (url) {
+      return '<span class="avatar ' + (sizeClass || '') + '"><img src="' + esc(url) + '" alt="' + esc(alt || '') + '" loading="lazy"></span>';
+    }
+    return '<span class="avatar avatar-initials ' + (sizeClass || '') + '" aria-hidden="true">' + esc(C2.initials(name)) + '</span>';
+  };
+
+  C2.alertHtml = function (kind, text) {
+    if (!text) return '';
+    return '<div class="alert alert-' + kind + '" role="' + (kind === 'danger' ? 'alert' : 'status') + '">' + esc(text) + '</div>';
+  };
+
+  C2.fieldError = function (text) {
+    return text ? '<p class="field-error" role="alert">' + esc(text) + '</p>' : '';
+  };
+
+  /* ------------------------------------------------------------ theme / font */
+
+  C2.applyTheme = function (theme) {
+    var th = theme === 'dark' ? 'dark' : 'light';
+    document.documentElement.dataset.theme = th;
+    try { localStorage.setItem(KEYS.theme, th); } catch (e) { /* ignore */ }
+    C2.updateThemeButton();
+  };
+  C2.currentTheme = function () { return document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'; };
+
+  C2.applyFont = function (size) {
+    var s = ['small', 'default', 'large'].indexOf(size) >= 0 ? size : 'default';
+    document.documentElement.dataset.font = s;
+    try { localStorage.setItem(KEYS.font, s); } catch (e) { /* ignore */ }
+  };
+
+  C2.updateThemeButton = function () {
+    var btn = document.getElementById('theme-toggle');
+    if (!btn) return;
+    var dark = C2.currentTheme() === 'dark';
+    btn.setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode');
+    btn.setAttribute('title', dark ? 'Switch to light mode' : 'Switch to dark mode');
+    btn.setAttribute('aria-pressed', dark ? 'true' : 'false');
+    btn.innerHTML = dark
+      ? '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="currentColor"/><g stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"/></g></svg>'
+      : '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20.2 14.6A8.4 8.4 0 0 1 9.4 3.8a8.4 8.4 0 1 0 10.8 10.8Z" fill="currentColor"/></svg>';
+  };
+
+  /* ------------------------------------------------------------------ prefs */
+
+  C2.readLocalPrefs = function () {
+    try { return JSON.parse(localStorage.getItem(KEYS.prefs) || '{}') || {}; } catch (e) { return {}; }
+  };
+
+  C2.mergePrefs = function (serverPrefs) {
+    var local = C2.readLocalPrefs();
+    var theme = null; var font = null;
+    try { theme = localStorage.getItem(KEYS.theme); font = localStorage.getItem(KEYS.font); } catch (e) { /* ignore */ }
+    var merged = Object.assign({}, C2.DEFAULT_PREFS, serverPrefs && typeof serverPrefs === 'object' ? serverPrefs : {}, local);
+    if (theme === 'dark' || theme === 'light') merged.theme = theme;
+    if (font) merged.font_size = font;
+    if (['small', 'default', 'large'].indexOf(merged.font_size) < 0) merged.font_size = 'default';
+    if (merged.language !== 'ko') merged.language = 'en';
+    C2.state.prefs = merged;
+    C2.applyTheme(merged.theme || C2.currentTheme());
+    C2.applyFont(merged.font_size);
+    if (window.C2_I18N && window.C2_I18N.setLanguage) window.C2_I18N.setLanguage(merged.language);
+  };
+
+  C2.writeLocalPrefs = function () {
+    try { localStorage.setItem(KEYS.prefs, JSON.stringify(C2.state.prefs)); } catch (e) { /* ignore */ }
+  };
+
+  var prefsTimer = null;
+  C2.syncPrefsToServer = function () {
+    clearTimeout(prefsTimer);
+    prefsTimer = setTimeout(async function () {
+      var st = C2.state;
+      if (!st.session || !st.profile || !st.sb) return;
+      if (!st.profilePrefsSupported) { st.prefsSync = 'local'; C2.updatePrefsSyncNote(); return; }
+      try {
+        var res = await st.sb.from('profiles').update({ user_preferences: st.prefs }).eq('id', st.user.id);
+        if (res.error) { st.prefsSync = 'local'; } else { st.prefsSync = 'server'; }
+      } catch (e) { st.prefsSync = 'local'; }
+      C2.updatePrefsSyncNote();
+    }, 200);
+  };
+
+  C2.updatePrefsSyncNote = function () {
+    var el = document.getElementById('prefs-sync-note');
+    if (!el) return;
+    el.textContent = C2.state.prefsSync === 'server' ? t('settings.sync.server') : t('settings.sync.local');
+    el.dataset.sync = C2.state.prefsSync;
+  };
+
+  C2.setPref = function (key, value) {
+    C2.state.prefs[key] = value;
+    if (key === 'theme') C2.applyTheme(value);
+    if (key === 'font_size') C2.applyFont(value);
+    if (key === 'language' && window.C2_I18N && window.C2_I18N.setLanguage) window.C2_I18N.setLanguage(value);
+    C2.writeLocalPrefs();
+    if (C2.state.session) C2.syncPrefsToServer();
+  };
+
+  /* ------------------------------------------------------------------ toast */
+
+  C2.toast = function (msg, kind) {
+    var el = document.getElementById('toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.dataset.kind = kind || 'ok';
+    el.hidden = false;
+    clearTimeout(C2._toastTimer);
+    C2._toastTimer = setTimeout(function () { el.hidden = true; }, 4200);
+  };
+
+  /* ------------------------------------------------------------- error maps */
+
+  C2.authErrMsg = function (msg) {
+    var m = String(msg || '').toLowerCase();
+    if (m.indexOf('invalid login credentials') >= 0) return 'Email or password is incorrect.';
+    if (m.indexOf('email not confirmed') >= 0) return 'Please verify your email first — check your inbox for the verification link.';
+    if (m.indexOf('already registered') >= 0 || m.indexOf('user_already_exists') >= 0) return 'That email is already registered. Try signing in instead.';
+    if (m.indexOf('password should be at least') >= 0 || m.indexOf('weak_password') >= 0) return 'Password must be at least 8 characters.';
+    if (m.indexOf('rate limit') >= 0 || m.indexOf('too many') >= 0) return 'Too many attempts — please wait a minute and try again.';
+    if (m.indexOf('invalid email') >= 0 || m.indexOf('unable to validate email') >= 0) return 'Please enter a valid email address.';
+    if (m.indexOf('provider is not enabled') >= 0 || m.indexOf('unsupported provider') >= 0) return 'This sign-in provider is not enabled on the project yet.';
+    if (m.indexOf('auth session missing') >= 0) return 'Your session has expired. Please sign in again.';
+    return msg || 'Something went wrong. Please try again.';
+  };
+
+  C2.rpcErrMsg = function (msg) {
+    var m = String(msg || '');
+    var l = m.toLowerCase();
+    if (l.indexOf('admin_only') >= 0) return 'Only an admin can do that (server check failed).';
+    if (l.indexOf('ip_account_limit_exceeded_requires_exception') >= 0) return 'This request is over the per-person account limit. Tick the shared/family network exception to approve it.';
+    if (l.indexOf('beta_member_cap_reached') >= 0) return 'The beta member cap is full. Raise “Max beta members” in Beta Settings first.';
+    if (l.indexOf('signup_request_not_pending') >= 0) return 'This request was already reviewed. Refresh the queue.';
+    if (l.indexOf('signup_request_not_found') >= 0) return 'Signup request not found.';
+    if (l.indexOf('cannot_suspend_self') >= 0) return 'You cannot suspend your own admin account.';
+    if (l.indexOf('cannot_suspend_admin') >= 0) return 'Admin accounts cannot be suspended here.';
+    if (l.indexOf('already_suspended') >= 0) return 'That member is already suspended.';
+    if (l.indexOf('not_suspended') >= 0) return 'That member is not suspended.';
+    if (l.indexOf('profile_not_found') >= 0) return 'Member profile not found.';
+    if (l.indexOf('support_rate_limited') >= 0) return 'You have sent many tickets recently — please wait a bit before sending another.';
+    if (l.indexOf('invalid_subject') >= 0) return 'Please enter a subject (1–200 characters).';
+    if (l.indexOf('invalid_message') >= 0) return 'Please enter a message (1–5000 characters).';
+    if (l.indexOf('not_authenticated') >= 0) return 'Your session expired. Please sign in again.';
+    if (l.indexOf('row-level security') >= 0 || l.indexOf('permission denied') >= 0) return 'The server blocked that action (RLS: insufficient permission).';
+    return m || 'Something went wrong.';
+  };
+
+  C2.signupErrMsg = function (code, payload) {
+    var c = String(code || '');
+    if (c === 'handle_taken') return 'That handle is already taken — try another.';
+    if (c === 'invalid_handle') return 'Handles are 3–24 characters: lowercase letters, numbers, and underscores only.';
+    if (c === 'signup_closed') return 'Beta signups are currently closed. Please use Contact Support to ask the admin.';
+    if (c === 'signup_request_already_pending') return 'You already have a pending request.';
+    if (c === 'already_has_blog') return 'This account already has a blog.';
+    if (c === 'account_suspended') return 'This account cannot submit requests right now.';
+    if (c === 'rate_limited') {
+      var mins = payload && payload.retry_after_seconds ? Math.max(1, Math.ceil(payload.retry_after_seconds / 60)) : null;
+      return 'Too many requests from this network — try again' + (mins ? ' in about ' + mins + ' min' : ' later') + '.';
+    }
+    if (c === 'server_not_configured') return 'The signup service is deployed but not configured yet (IP_HASH_SECRET missing). Please contact the admin.';
+    if (c === 'ip_unavailable') return 'Could not read your network address for the abuse check. Please try again.';
+    if (c === 'edge_unreachable' || c === 'network_error') return 'Could not reach the signup service. Check your connection and try again.';
+    if (c === 'server_error') return 'The signup service hit a server error. Please try again or use Contact Support.';
+    return 'Signup request failed: ' + c;
+  };
+
+  /* ----------------------------------------------------------- app URL / nav */
+
+  C2.appBase = function () {
+    if (CFG.APP_BASE_URL) return String(CFG.APP_BASE_URL).replace(/\/?$/, '/');
+    var p = location.pathname.replace(/index\.html$/, '');
+    if (p.charAt(p.length - 1) !== '/') p = p.replace(/[^/]*$/, '');
+    return location.origin + p;
+  };
+  C2.buildRedirect = function (next) {
+    return C2.appBase() + '?next=' + encodeURIComponent(next);
+  };
+
+  C2.parseRoute = function () {
+    var h = location.hash || '#/';
+    if (h.charAt(0) === '#') h = h.slice(1);
+    if (h.charAt(0) !== '/') h = '/' + h;
+    var qi = h.indexOf('?');
+    var pathPart = qi >= 0 ? h.slice(0, qi) : h;
+    var queryPart = qi >= 0 ? h.slice(qi + 1) : '';
+    var parts = pathPart.split('/').filter(Boolean).map(function (p) { try { return decodeURIComponent(p); } catch (e) { return p; } });
+    var query = {};
+    if (queryPart) new URLSearchParams(queryPart).forEach(function (v, k) { query[k] = v; });
+    return { parts: parts, query: query, path: '/' + parts.join('/') };
+  };
+
+  C2.go = function (path) {
+    if (path.charAt(0) !== '/') path = '/' + path;
+    if (location.hash === '#' + path) { C2.requestRender(); return; }
+    location.hash = path;
+  };
+
+  C2.redirectTo = function (path) {
+    if (path.charAt(0) !== '/') path = '/' + path;
+    if (location.hash === '#' + path) { C2.requestRender(); } else { location.hash = path; }
+  };
+
+  C2.setMain = function (html) {
+    document.getElementById('app').innerHTML = html;
+    C2.updatePrefsSyncNote();
+  };
+
+  C2.rerenderKeepScroll = async function () {
+    var y = window.scrollY || 0;
+    await C2.render();
+    window.scrollTo(0, y);
+  };
+
+  /* ---------------------------------------------------- Supabase + auth boot */
+
+  C2.fetchOAuthProviders = async function () {
+    try {
+      var res = await fetch(C2.SUPABASE_URL + '/auth/v1/settings', {
+        headers: { apikey: C2.SUPABASE_ANON_KEY, Authorization: 'Bearer ' + C2.SUPABASE_ANON_KEY }
+      });
+      if (!res.ok) return { google: null, github: null };
+      var j = await res.json();
+      var ext = (j && j.external) || {};
+      return { google: ext.google === true, github: ext.github === true };
+    } catch (e) { return { google: null, github: null }; }
+  };
+
+  C2.resetContext = function () {
+    var st = C2.state;
+    st.session = null; st.user = null; st.profile = null; st.requests = []; st.blog = null;
+    st.isAdmin = false; st.entitlements = null; st.usage = null; st.tickets = [];
+    st.adConfig = null;
+    st.contextUserId = null; st.suspendedNote = null; st.wizardDraft = null; st.wizardError = null;
+    st.requestError = null; st.requestNotice = null;
+    st.admin.memberPanel = null; st.admin.flash = null;
+    st.settings.sheet = null;
+    st.myStats = null; st.unreadCount = 0;
+    st.drawerOpen = false; st._drawerShown = false;
+    if (C2.clearDrawer) C2.clearDrawer();
+  };
+
+  C2.loadProfile = async function (uid) {
+    var st = C2.state;
+    var cols = 'id,email,handle,display_name,avatar_url,bio,role,status,plan_code,created_at';
+    if (st.profilePrefsSupported) {
+      var r = await st.sb.from('profiles').select(cols + ',user_preferences').eq('id', uid).maybeSingle();
+      if (!r.error) return r;
+      var msg = String(r.error.message || '');
+      if (r.error.code === '42703' || msg.indexOf('user_preferences') >= 0) {
+        st.profilePrefsSupported = false;
+      } else {
+        return r;
+      }
+    }
+    return st.sb.from('profiles').select(cols).eq('id', uid).maybeSingle();
+  };
+
+  C2.loadContext = async function () {
+    var st = C2.state;
+    if (!st.session) return;
+    var uid = st.session.user.id;
+    var sb = st.sb;
+    var profRes = await C2.loadProfile(uid);
+    if (profRes.error) throw profRes.error;
+    var rest = await Promise.all([
+      sb.from('signup_requests').select('id,user_id,requested_handle,display_name,reason,status,admin_note,reviewed_at,created_at,ip_duplicate_flag,ip_over_account_limit').eq('user_id', uid).order('created_at', { ascending: false }).limit(5),
+      sb.from('blogs').select('id,owner_id,name,slug,tagline,description,cover_url,theme_key,is_public,is_suspended,created_at').eq('owner_id', uid).maybeSingle(),
+      sb.rpc('is_admin'),
+      sb.from('effective_user_entitlements').select('*').eq('user_id', uid).maybeSingle(),
+      sb.from('media_usage_summary').select('used_bytes,quota_bytes,remaining_bytes,used_ratio,over_quota,near_quota,uploads_locked,global_used_bytes,global_limit_bytes,global_used_ratio,global_blocked').eq('user_id', uid).maybeSingle(),
+      sb.from('support_tickets').select('id,subject,category,message,status,admin_reply,replied_at,created_at').eq('user_id', uid).order('created_at', { ascending: false }).limit(20),
+      sb.from('plans').select('code,display_name,per_account_quota_bytes,max_video_bytes,max_images_per_post,ads_enabled,is_active').order('sort_order', { ascending: true }),
+      sb.from('platform_settings').select('max_beta_members,per_account_quota_bytes,max_accounts_per_person,storage_warn_ratio,storage_block_ratio,uploads_locked,global_free_storage_bytes,billing_enabled,signup_open').eq('id', 1).maybeSingle(),
+      sb.from('public_ad_settings').select('*').maybeSingle(),
+      sb.rpc('get_my_blog_stats', { p_days: 7 }),
+      sb.from('notifications').select('id').eq('recipient_id', uid).eq('is_read', false).limit(50)
+    ]);
+    st.profile = profRes.data || null;
+    st.requests = rest[0].data || [];
+    st.blog = rest[1].data || null;
+    st.isAdmin = rest[2].data === true;
+    st.entitlements = rest[3].data || null;
+    st.usage = rest[4].data || null;
+    st.tickets = rest[5].data || [];
+    st.plans = rest[6].data || [];
+    st.platformSettings = rest[7].data || null;
+    st.adConfig = rest[8].data || null;
+    st.myStats = (!rest[9].error && rest[9].data) ? rest[9].data : null;
+    st.unreadCount = (rest[10].data || []).length;
+    st.contextUserId = uid;
+    if (st.profile) {
+      C2.mergePrefs(st.profile.user_preferences);
+      st.prefsSync = st.profilePrefsSupported ? 'server' : 'local';
+    }
+  };
+
+  C2.gate = function () {
+    var st = C2.state;
+    var p = st.profile;
+    var req = st.requests[0] || null;
+    if (!p) return { kind: 'no-profile', request: null };
+    if (p.status === 'suspended' || p.status === 'banned' || p.status === 'deleted') return { kind: 'suspended', request: req };
+    if (p.status === 'active') {
+      if (st.blog) return { kind: 'active', request: req };
+      return { kind: st.isAdmin ? 'admin-noblog' : 'active-noblog', request: req };
+    }
+    if (req && req.status === 'pending') return { kind: 'pending', request: req };
+    if (req && req.status === 'rejected') return { kind: 'rejected', request: req };
+    if (req && req.status === 'approved') return { kind: 'active-noblog', request: req };
+    return { kind: 'request', request: req };
+  };
+
+  var PUBLIC_TABS = ['/home', '/explore', '/write', '/following', '/alerts', '/search'];
+  var GATE_ALLOWED = {
+    'suspended': ['/suspended', '/settings'].concat(PUBLIC_TABS),
+    'pending': ['/pending', '/settings'].concat(PUBLIC_TABS),
+    'rejected': ['/rejected', '/request', '/settings'].concat(PUBLIC_TABS),
+    'request': ['/request', '/settings'].concat(PUBLIC_TABS),
+    'active-noblog': ['/create-blog', '/settings'].concat(PUBLIC_TABS),
+    'admin-noblog': ['/create-blog', '/settings'].concat(PUBLIC_TABS),
+    'active': ['/settings'].concat(PUBLIC_TABS),
+    'no-profile': ['/settings'].concat(PUBLIC_TABS)
+  };
+  var GATE_DEFAULT = {
+    'suspended': '/suspended', 'pending': '/pending', 'rejected': '/rejected', 'request': '/request',
+    'active-noblog': '/create-blog', 'admin-noblog': '/home', 'active': '/home', 'no-profile': '/settings'
+  };
+
+  /* ------------------------------------------------------------------ render */
+
+  C2.requestRender = function () {
+    var st = C2.state;
+    if (st.renderQueued) return;
+    st.renderQueued = true;
+    setTimeout(function () { st.renderQueued = false; C2.render(); }, 0);
+  };
+
+  C2.render = async function () {
+    var st = C2.state;
+    var seq = ++st.renderSeq;
+    var route = C2.parseRoute();
+    C2.renderTopbar();
+
+    if (!st.sb) {
+      C2.setMain(C2.view_loadError('Crevia 2.0 is not configured: SUPABASE_URL / SUPABASE_ANON_KEY are missing from config.js.'));
+      return;
+    }
+
+    // Public profile page works signed-out (anon) too.
+    if (route.parts[0] === 'u') {
+      if (C2.views.publicBlog) await C2.views.publicBlog(route.parts[1] || '', seq);
+      return;
+    }
+
+    if (st.session && st.contextUserId !== st.session.user.id) {
+      C2.setMain('<div class="loading-card card" role="status"><span class="spinner" aria-hidden="true"></span><span>Loading your Crevia space…</span></div>');
+      try {
+        await C2.loadContext();
+      } catch (e) {
+        if (seq === st.renderSeq) {
+          C2.setMain(C2.view_loadError('We could not load your account: ' + (e && e.message ? e.message : 'unknown error'), true));
+        }
+        return;
+      }
+      if (seq !== st.renderSeq) return;
+      C2.renderTopbar();
+    }
+
+    if (!st.session) {
+      if (route.parts[0] === 'reset-password') return C2.views.resetPassword(false);
+      if (route.parts[0] === 'verify') return C2.views.verify();
+      if (route.parts[0] === 'home' && C2.views.home) return C2.views.home();
+      if (route.parts[0] === 'explore' && C2.views.explore) return C2.views.explore();
+      if (route.parts[0] === 'search' && C2.views.search) return C2.views.search();
+      var mode = (route.parts[0] === 'signup' || route.parts[0] === 'forgot') ? route.parts[0] : st.authMode;
+      if (route.parts[0] === 'signin') mode = 'signin';
+      return C2.views.auth(mode);
+    }
+
+    // Signed in
+    if (st.recovery && route.parts[0] !== 'reset-password') {
+      C2.redirectTo('/reset-password');
+      return;
+    }
+    if (route.parts[0] === 'reset-password') return C2.views.resetPassword(true);
+    if (route.parts[0] === 'verify') { C2.redirectTo('/'); return; }
+
+    if (!st.profile) {
+      if (route.parts[0] === 'settings') return C2.views.settings();
+      return C2.views.noProfile();
+    }
+
+    if (route.parts[0] === 'admin') {
+      if (!st.isAdmin) return C2.views.accessDenied();
+      return C2.views.admin(route.parts[1] || 'queue', seq);
+    }
+    if (route.parts[0] === 'settings') return C2.views.settings();
+
+    // Legacy /my-blog → the public personal blog page (#/u/<handle>)
+    if (route.parts[0] === 'my-blog') {
+      if (st.blog && st.profile.handle) C2.redirectTo('/u/' + encodeURIComponent(st.profile.handle));
+      else if (st.profile.status === 'active') C2.redirectTo('/create-blog');
+      else C2.redirectTo('/home');
+      return;
+    }
+
+    var g = C2.gate();
+    var allowed = GATE_ALLOWED[g.kind] || ['/home'];
+    var path = route.path;
+    if (path === '/' || allowed.indexOf(path) < 0) {
+      C2.redirectTo(GATE_DEFAULT[g.kind] || '/home');
+      return;
+    }
+
+    switch (path) {
+      case '/pending': return C2.views.pending(g);
+      case '/rejected': return C2.views.rejected(g);
+      case '/suspended': return C2.views.suspended(g);
+      case '/request': return C2.views.requestAccess(g);
+      case '/create-blog': return C2.views.blogWizard(g);
+      case '/home': return C2.views.home ? C2.views.home() : C2.views.auth('signin');
+      case '/explore': return C2.views.explore ? C2.views.explore() : C2.views.auth('signin');
+      case '/write': return C2.views.write ? C2.views.write() : C2.views.auth('signin');
+      case '/following': return C2.views.following ? C2.views.following() : C2.views.auth('signin');
+      case '/alerts': return C2.views.alerts ? C2.views.alerts() : C2.views.auth('signin');
+      case '/search': return C2.views.search ? C2.views.search() : C2.views.auth('signin');
+      default: C2.redirectTo(GATE_DEFAULT[g.kind] || '/home');
+    }
+  };
+
+  C2.view_loadError = function (msg, retry) {
+    return '<section class="center-card card" role="alert"><div class="big-icon">⚠️</div><h1>Something interrupted the page</h1><p class="muted">' + esc(msg) + '</p>' +
+      (retry ? '<div class="btn-row"><button class="btn primary" data-action="refresh-context">Try again</button><button class="btn" data-action="signout">Sign out</button></div>' : '') + '</section>';
+  };
+
+  /* ------------------------------------------------------------ topbar / nav */
+
+  var NAV_TABS = [
+    { path: '/home', key: 'nav.home', ico: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>' },
+    { path: '/explore', key: 'nav.explore', ico: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m15.5 8.5-2.1 4.9-4.9 2.1 2.1-4.9Z" fill="currentColor"/></svg>' },
+    { path: '/write', key: 'nav.write', ico: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m14 6.5 3 3" stroke="currentColor" stroke-width="1.9"/></svg>' },
+    { path: '/following', key: 'nav.following', ico: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="9" cy="8.5" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3.5 19.5c.6-3 2.9-4.8 5.5-4.8s4.9 1.8 5.5 4.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M16.5 5.5a3 3 0 0 1 0 5.8M18.5 19.5c-.2-1.6-.7-2.9-1.6-3.9 2.1.2 3.4 1.9 3.8 3.9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>' },
+    { path: '/alerts', key: 'nav.alerts', ico: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 16.5V11a6 6 0 1 1 12 0v5.5l1.5 1.5h-15Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M10 20a2.2 2.2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>' }
+  ];
+  C2.NAV_TABS = NAV_TABS;
+  var SEARCH_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>';
+  var MENU_SVG = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+  var GEAR_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+
+  C2.renderTopbar = function () {
+    var st = C2.state;
+    var route = C2.parseRoute();
+    var searchLink = document.getElementById('search-btn');
+    var settingsLink = document.getElementById('settings-btn');
+    var menuBtn = document.getElementById('menu-btn');
+    if (searchLink) { searchLink.innerHTML = SEARCH_SVG; searchLink.setAttribute('aria-label', t('nav.search')); searchLink.setAttribute('title', t('nav.search')); }
+    if (settingsLink) { settingsLink.innerHTML = GEAR_SVG; settingsLink.setAttribute('aria-label', t('nav.settings')); settingsLink.setAttribute('title', t('nav.settings')); settingsLink.hidden = !st.session; }
+    if (menuBtn) {
+      menuBtn.innerHTML = MENU_SVG;
+      menuBtn.setAttribute('aria-label', st.drawerOpen ? t('nav.menuClose') : t('nav.menuOpen'));
+      menuBtn.setAttribute('title', t('nav.menu'));
+      menuBtn.setAttribute('aria-expanded', st.drawerOpen ? 'true' : 'false');
+    }
+    var bottom = document.getElementById('bottomnav');
+    if (bottom) {
+      bottom.innerHTML = NAV_TABS.map(function (tb) {
+        var on = route.path === tb.path;
+        var badge = (tb.path === '/alerts' && st.unreadCount > 0) ? '<span class="bnav-badge" aria-label="' + esc(st.unreadCount) + ' unread">' + (st.unreadCount > 9 ? '9+' : st.unreadCount) + '</span>' : '';
+        return '<a class="bnav-link' + (on ? ' active' : '') + '" href="#' + tb.path + '"' + (on ? ' aria-current="page"' : '') + ' data-nav-tab="' + tb.path + '"><span class="bnav-ico">' + tb.ico + badge + '</span><span class="bnav-label">' + esc(t(tb.key)) + '</span></a>';
+      }).join('');
+      bottom.hidden = !st.session;
+    }
+    document.body.classList.toggle('has-bottomnav', !!st.session);
+    C2.updateThemeButton();
+    if (C2.renderDrawer) C2.renderDrawer();
+  };
+
+  /* ------------------------------------------------------------ support C2 */
+
+  C2.ticketHtml = function (tk) {
+    var reply = tk.admin_reply
+      ? '<div class="ticket-reply"><p class="ticket-reply-label">Admin reply · ' + C2.timeHtml(tk.replied_at) + '</p><p class="pre-wrap">' + esc(tk.admin_reply) + '</p></div>'
+      : '';
+    return '<article class="ticket" data-ticket-id="' + esc(tk.id) + '">' +
+      '<header class="ticket-head"><h4>' + esc(tk.subject) + '</h4><span class="ticket-badges">' + C2.statusBadge(tk.status) + ' ' + C2.badge(tk.category, 'neutral') + '</span></header>' +
+      '<p class="ticket-meta">Sent ' + C2.timeHtml(tk.created_at) + '</p>' +
+      '<p class="pre-wrap ticket-msg">' + esc(tk.message) + '</p>' + reply + '</article>';
+  };
+
+  C2.supportSectionHtml = function (opts) {
+    opts = opts || {};
+    var st = C2.state;
+    var preset = st.settings.supportPreset || {};
+    var category = opts.category || preset.category || 'general';
+    var subject = opts.subject != null ? opts.subject : (preset.subject || '');
+    var cats = [['general', 'General'], ['account', 'Account'], ['bug', 'Bug'], ['feature', 'Feature request'], ['billing', 'Billing'], ['abuse', 'Abuse'], ['other', 'Other']];
+    var options = cats.map(function (c) {
+      return '<option value="' + c[0] + '"' + (c[0] === category ? ' selected' : '') + '>' + esc(c[1]) + '</option>';
+    }).join('');
+    var tickets = st.tickets || [];
+    return '<section class="card support-card" id="support-section" aria-labelledby="support-title">' +
+      '<div class="card-head"><div><p class="eyebrow">Contact Support</p><h2 id="support-title">Send a message to the admin</h2></div>' + C2.badge('Admin inbox', 'info') + '</div>' +
+      '<p class="muted small">Works in every account state — pending, rejected and suspended members can reach the admin here.</p>' +
+      C2.alertHtml('ok', opts.flashOk) + C2.alertHtml('danger', opts.flashErr) +
+      '<form data-form="support-ticket" class="form" novalidate>' +
+        '<div class="field-row">' +
+          '<label class="field field-cat"><span class="label">Category</span><select class="input" name="category" id="support-category">' + options + '</select></label>' +
+          '<label class="field grow"><span class="label">Subject</span><input class="input" name="subject" id="support-subject" type="text" maxlength="200" required value="' + esc(subject) + '" placeholder="Short summary"></label>' +
+        '</div>' +
+        '<label class="field"><span class="label">Message</span><textarea class="input" name="message" id="support-message" rows="4" maxlength="5000" required placeholder="How can we help?"></textarea></label>' +
+        '<div class="btn-row"><button class="btn primary" type="submit">Send to admin</button><span class="help">The admin notification inbox is notified immediately. Replies appear below.</span></div>' +
+      '</form>' +
+      '<div class="ticket-history"><h3>Your tickets <span class="count-pill">' + tickets.length + '</span></h3>' +
+        (tickets.length ? tickets.map(C2.ticketHtml).join('') : '<p class="empty">No tickets yet.</p>') +
+      '</div>' +
+    '</section>';
+  };
+
+  C2.isMissingFunctionError = function (err) {
+    if (!err) return false;
+    var code = String(err.code || '');
+    var msg = String(err.message || '');
+    return code === 'PGRST202' || code === '404' || err.status === 404 || /could not find the function/i.test(msg) || /does not exist/i.test(msg);
+  };
+
+  C2.submitSupportTicket = async function (subject, category, message) {
+    var st = C2.state;
+    var res = await st.sb.rpc('submit_support_ticket', { p_subject: subject, p_message: message, p_category: category });
+    var error = res.error;
+    var usedFallback = false;
+    if (error && C2.isMissingFunctionError(error)) {
+      usedFallback = true;
+      var ins = await st.sb.from('support_tickets').insert({
+        user_id: st.user.id,
+        email: (st.profile && st.profile.email) || '',
+        subject: subject, category: category, message: message, status: 'open'
+      }).select('id').single();
+      error = ins.error || null;
+    }
+    return { error: error, usedFallback: usedFallback };
+  };
+
+  C2.reloadMyTickets = async function () {
+    var st = C2.state;
+    if (!st.session) return;
+    var r = await st.sb.from('support_tickets').select('id,subject,category,message,status,admin_reply,replied_at,created_at').eq('user_id', st.user.id).order('created_at', { ascending: false }).limit(20);
+    if (!r.error) st.tickets = r.data || [];
+  };
+
+  /* ---------------------------------------------------- visitor tracking C2 */
+
+  C2.excludeOwnVisits = function () {
+    try { return localStorage.getItem('crevia2_exclude_own_visits') !== '0'; } catch (e) { return true; }
+  };
+  C2.setExcludeOwnVisits = function (on) {
+    try { localStorage.setItem('crevia2_exclude_own_visits', on ? '1' : '0'); } catch (e) { /* ignore */ }
+  };
+
+  /** Records a real, privacy-light blog view (no raw IP; anonymous random visitor key only). */
+  C2.trackBlogView = function (blog, handle) {
+    try {
+      var st = C2.state;
+      if (!blog || !blog.id || !st.sb) return;
+      if (!st.adConfig && false) return;
+      var owner = !!(st.profile && st.profile.id && String(st.profile.id) === String(blog.owner_id));
+      if (owner && C2.excludeOwnVisits()) return; // "Exclude my own visits" is ON → owner's own visit not counted
+      var vk = 'anon';
+      try {
+        vk = localStorage.getItem('crevia2_visitor_key');
+        if (!vk) { vk = 'v-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36); localStorage.setItem('crevia2_visitor_key', vk); }
+      } catch (e) { vk = 'anon'; }
+      st.sb.rpc('track_analytics_event', {
+        p_event_type: 'blog_view',
+        p_path: '#/u/' + (handle || ''),
+        p_post_id: null,
+        p_blog_id: blog.id,
+        p_language: (st.prefs && st.prefs.language) || 'en',
+        p_metadata: { visitor_key: vk }
+      }).then(function () { return null; }).catch(function () { return null; });
+    } catch (e) { /* analytics must never break a page */ }
+  };
+
+  C2.loadMyStats = async function () {
+    var st = C2.state;
+    if (!st.sb || !st.session) return null;
+    try {
+      var r = await st.sb.rpc('get_my_blog_stats', { p_days: 7 });
+      st.myStats = (!r.error && r.data) ? r.data : null;
+    } catch (e) { st.myStats = null; }
+    return st.myStats;
+  };
+
+  C2.refreshUnread = async function () {
+    var st = C2.state;
+    if (!st.sb || !st.session) return;
+    try {
+      var r = await st.sb.from('notifications').select('id').eq('recipient_id', st.session.user.id).eq('is_read', false).limit(50);
+      if (!r.error) st.unreadCount = (r.data || []).length;
+    } catch (e) { /* ignore */ }
+  };
+
+  /* ----------------------------------------------------- shared action/forms */
+
+  C2.actions['theme-toggle'] = function () {
+    var next = C2.currentTheme() === 'dark' ? 'light' : 'dark';
+    C2.setPref('theme', next);
+    if (C2.parseRoute().parts[0] === 'settings') { C2.rerenderKeepScroll(); return; }
+    if (C2.state.drawerOpen && C2.renderDrawer) C2.renderDrawer();
+  };
+
+  C2.actions['go'] = function (el) {
+    var path = el.dataset.path;
+    if (path) C2.go(path);
+  };
+
+  C2.actions['goto-support'] = function () {
+    var sec = document.getElementById('support-section');
+    if (!sec) { C2.go('/settings'); return; }
+    sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    var input = document.getElementById('support-subject');
+    if (input) setTimeout(function () { try { input.focus({ preventScroll: true }); } catch (e) { input.focus(); } }, 250);
+  };
+
+  C2.actions['open-support'] = async function () {
+    if (C2.parseRoute().path !== '/settings') {
+      C2.go('/settings');
+      await new Promise(function (r) { setTimeout(r, 250); });
+    }
+    C2.actions['goto-support']();
+  };
+
+  C2.actions['refresh-context'] = async function () {
+    try {
+      await C2.loadContext();
+      C2.toast('Status refreshed');
+      await C2.render();
+    } catch (e) { C2.toast('Could not refresh: ' + (e.message || e), 'danger'); }
+  };
+
+  C2.actions['signout'] = async function () {
+    var st = C2.state;
+    try { await st.sb.auth.signOut(); } catch (e) { /* ignore network errors */ }
+    C2.resetContext();
+    C2.toast('Signed out');
+    C2.redirectTo('/');
+    await C2.render();
+  };
+
+  C2.forms['support-ticket'] = async function (form) {
+    var st = C2.state;
+    var subject = (form.elements.subject.value || '').trim();
+    var category = form.elements.category.value || 'general';
+    var message = (form.elements.message.value || '').trim();
+    var flash = document.getElementById('support-flash');
+    if (subject.length < 1) { C2.toast('Please add a subject', 'danger'); form.elements.subject.focus(); return; }
+    if (message.length < 1) { C2.toast('Please write a message', 'danger'); form.elements.message.focus(); return; }
+    var btn = form.querySelector('button[type=submit]');
+    if (btn) { btn.disabled = true; btn.textContent = 'Sending…'; }
+    var res = await C2.submitSupportTicket(subject, category, message);
+    if (btn) { btn.disabled = false; btn.textContent = 'Send to admin'; }
+    if (res.error) {
+      var msg = C2.rpcErrMsg(res.error.message || '');
+      if (/row-level security|permission denied/i.test(String(res.error.message || ''))) {
+        msg = 'Support tickets from this account state need the Phase 1 database patch (001_phase1_patch.sql). Please try again after the admin applies it.';
+      }
+      C2.toast(msg, 'danger');
+      if (flash) flash.innerHTML = C2.alertHtml('danger', msg);
+      return;
+    }
+    await C2.reloadMyTickets();
+    st.settings.supportPreset = null;
+    st.supportFlash = 'Ticket sent — the admin inbox has been notified.';
+    C2.toast('Ticket sent to the admin inbox');
+    await C2.rerenderKeepScroll();
+  };
+
+  /* --------------------------------------------------------- global listeners */
+
+  function bindEvents() {
+    document.addEventListener('click', function (e) {
+      var el = e.target.closest('[data-action]');
+      if (!el) return;
+      var fn = C2.actions[el.dataset.action];
+      if (!fn) return;
+      if (el.tagName !== 'A' && el.tagName !== 'INPUT') e.preventDefault();
+      Promise.resolve(fn(el, e)).catch(function (err) {
+        console.error(err);
+        C2.toast((err && err.message) || 'Something went wrong', 'danger');
+      });
+    });
+    document.addEventListener('submit', function (e) {
+      var form = e.target.closest('form[data-form]');
+      if (!form) return;
+      e.preventDefault();
+      var fn = C2.forms[form.dataset.form];
+      if (!fn) return;
+      Promise.resolve(fn(form, e)).catch(function (err) {
+        console.error(err);
+        C2.toast((err && err.message) || 'Something went wrong', 'danger');
+      });
+    });
+    document.addEventListener('change', function (e) {
+      var el = e.target.closest('[data-change]');
+      if (!el) return;
+      var fn = C2.actions[el.dataset.change];
+      if (fn) Promise.resolve(fn(el, e)).catch(function (err) { console.error(err); C2.toast((err && err.message) || 'Something went wrong', 'danger'); });
+    });
+    document.addEventListener('input', function (e) {
+      var el = e.target.closest('[data-input]');
+      if (!el) return;
+      var fn = C2.actions[el.dataset.input];
+      if (fn) fn(el, e);
+    });
+    window.addEventListener('hashchange', function () {
+      if (C2.closeDrawer) C2.closeDrawer(true);
+      window.scrollTo(0, 0);
+      C2.requestRender();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape') return;
+      if (C2.state.drawerOpen && C2.closeDrawer) { C2.closeDrawer(); return; }
+      if (C2.state.settings && C2.state.settings.sheet) {
+        C2.state.settings.sheet = null;
+        if (C2.parseRoute().parts[0] === 'settings') C2.rerenderKeepScroll();
+      }
+    });
+  }
+
+  /* -------------------------------------------------------------------- boot */
+
+  C2.consumeRedirectParams = async function () {
+    var st = C2.state;
+    var params = new URLSearchParams(location.search);
+    var next = params.get('next');
+    if (!params.has('code') && !next) return;
+    if (next === 'reset-password') { st.recovery = true; }
+    if (next === 'verified') { st.verifyNotice = 'Your email is verified. Welcome to Crevia 2.0!'; }
+    try { history.replaceState(null, '', location.pathname + (location.hash || '#/')); } catch (e) { /* ignore */ }
+    if (next === 'reset-password') {
+      if (location.hash !== '#/reset-password') location.hash = '/reset-password';
+    }
+  };
+
+  C2.boot = async function () {
+    var st = C2.state;
+    if (st.booted) return;
+    st.booted = true;
+
+    // Apply persisted theme/font as early as possible.
+    try {
+      var th = localStorage.getItem(KEYS.theme);
+      var fnt = localStorage.getItem(KEYS.font);
+      document.documentElement.dataset.theme = th === 'dark' ? 'dark' : 'light';
+      document.documentElement.dataset.font = ['small', 'default', 'large'].indexOf(fnt) >= 0 ? fnt : 'default';
+    } catch (e) { /* ignore */ }
+    var prefsLocal = C2.readLocalPrefs();
+    st.prefs = Object.assign({}, C2.DEFAULT_PREFS, prefsLocal);
+    if (window.C2_I18N && window.C2_I18N.setLanguage) window.C2_I18N.setLanguage(st.prefs.language === 'ko' ? 'ko' : 'en');
+    C2.updateThemeButton();
+    bindEvents();
+
+    st.oauth = await C2.fetchOAuthProviders();
+
+    if (!window.supabase || !window.supabase.createClient || !C2.SUPABASE_URL || !C2.SUPABASE_ANON_KEY) {
+      C2.setMain(C2.view_loadError('Missing Supabase configuration (config.js) or the SDK failed to load.'));
+      return;
+    }
+    st.sb = window.supabase.createClient(C2.SUPABASE_URL, C2.SUPABASE_ANON_KEY, {
+      auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+    });
+
+    st.sb.auth.onAuthStateChange(function (event, session) {
+      if (event === 'PASSWORD_RECOVERY') {
+        st.recovery = true;
+        st.session = session || st.session;
+        st.requestRender();
+        return;
+      }
+      if (event === 'SIGNED_OUT') {
+        C2.resetContext();
+        C2.requestRender();
+        return;
+      }
+      if (session && (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'INITIAL_SESSION')) {
+        var prev = st.session && st.session.user && st.session.user.id;
+        st.session = session;
+        st.user = session.user;
+        if (prev !== session.user.id) st.contextUserId = null;
+        C2.requestRender();
+      }
+    });
+
+    try {
+      var res = await st.sb.auth.getSession();
+      st.session = (res.data && res.data.session) || null;
+      st.user = st.session ? st.session.user : null;
+      await C2.consumeRedirectParams();
+      if (st.recovery && st.session) {
+        // after PKCE code exchange for a recovery link
+        if (location.hash !== '#/reset-password') location.hash = '/reset-password';
+      }
+      if (st.verifyNotice) setTimeout(function () { C2.toast(st.verifyNotice); }, 300);
+      await C2.render();
+    } catch (e) {
+      console.error(e);
+      C2.setMain(C2.view_loadError('Startup failed: ' + (e && e.message ? e.message : e)));
+    }
+  };
+})();

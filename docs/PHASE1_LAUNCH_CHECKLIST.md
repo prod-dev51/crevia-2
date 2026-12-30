@@ -1,0 +1,95 @@
+# Crevia 2.0 — Phase 1 Launch Checklist (owner actions)
+
+Phase 1 is **built, tested and committed locally** in `work/crevia-2` (static web app, zero build step, GitHub Pages / Cloudflare Pages free compatible).
+Nothing in this list has been applied to the live `crevia-2` Supabase project (`aroxciycxjiqyzdgbndr`) or pushed to GitHub — each item needs the owner's own login/approval.
+**Crevia v1.0 (`prod-dev51/crevia`, Supabase `dumddjhezpnkusrbvrzy`) is never touched by anything below.**
+
+---
+
+## 1. Database patch (live `crevia-2` project)
+
+Live currently has **only** `supabase/000_phase0_schema.sql`. Phase 1 adds one idempotent, non-destructive patch:
+
+1. Open Supabase Dashboard → project `crevia-2` → SQL Editor.
+2. Run `supabase/001_phase1_patch.sql` (safe to re-run; validated locally on PostgreSQL 16.2 twice in a row).
+   What it adds (never drops/truncates anything):
+   - `profiles.user_preferences jsonb NOT NULL DEFAULT '{}'` (settings sync: theme, font, language, notification prefs…)
+   - `support_tickets.category` check extended with `'feature'` + `submit_support_ticket(p_subject, p_message, p_category)` RPC
+     (so **pending / rejected / suspended** users can also send Contact Support tickets; 10 tickets/hour rate limit)
+   - `admin_suspend_user(p_user_id, p_reason)` / `admin_unsuspend_user(p_user_id, p_reason)` RPCs (audited, notifies member, respects beta cap)
+   - Storage bucket **`crevia2-avatars`** (public, 5 MB limit, png/jpeg/webp/gif) + owner-folder RLS (`<uid>/…`)
+   - Ads/monetization skeleton: `platform_settings.ads_enabled` / `ads_approved` (both default **false**) / `ad_provider` / `ad_affiliate_categories`,
+     table `ad_slots` (4 slots only: `home_feed`, `blog_list`, `post_bottom`, `desktop_sidebar`), public view `public_ad_settings`
+   - `get_my_blog_stats(p_days)` RPC (drawer visitor stats + 7-day series + content counts; honest zeros when no events)
+3. Expected result: “Success. No rows returned”.
+
+## 2. Edge Function `signup-ip-check` (hashed-IP fairness + rate limit)
+
+The Request Access form calls the Edge Function `signup-ip-check` (never the raw IP; HMAC-SHA256 only).
+
+1. Generate a long random secret (e.g. 32+ bytes) and keep it out of git.
+2. Supabase Dashboard → Edge Functions → deploy `supabase/functions/signup-ip-check/index.ts`
+   (or `supabase functions deploy signup-ip-check --no-verify-jwt=false` if the CLI is used later).
+3. Set Edge Function secrets:
+   - `IP_HASH_SECRET` = the random secret from step 1
+   - `SUPABASE_URL`, `SUPABASE_ANON_KEY` (provided automatically by Supabase)
+   - `SUPABASE_SERVICE_ROLE_KEY` (provided automatically; used **only** for the hashed-IP rate limiter)
+4. Until this is deployed, the Request Access form shows an honest message:
+   “Signup request service isn’t available yet. Nothing was submitted…” — nothing is faked.
+
+## 3. OAuth providers (Google + GitHub)
+
+The auth screen shows a “Setup needed” badge on a provider until Supabase reports it enabled (`GET /auth/v1/settings`).
+
+- **Google**: Google Cloud Console → create OAuth 2.0 Client ID (Web) →
+  Authorized redirect URI: `https://aroxciycxjiqyzdgbndr.supabase.co/auth/v1/callback`
+  → paste Client ID/Secret into Supabase → Authentication → Providers → Google.
+- **GitHub**: GitHub → Settings → Developer settings → OAuth Apps → New →
+  Authorization callback URL: `https://aroxciycxjiqyzdgbndr.supabase.co/auth/v1/callback`
+  → paste Client ID/Secret into Supabase → Authentication → Providers → GitHub.
+- No OAuth secrets belong in this repository.
+
+## 4. Auth URL configuration (Supabase → Authentication → URL Configuration)
+
+- **Site URL**: `https://prod-dev51.github.io/crevia-2/`
+- **Redirect URLs** (add all that apply):
+  - `https://prod-dev51.github.io/crevia-2/**`
+  - `http://localhost:8787/app/**` (local preview; or your own local port)
+- Email templates keep `{{ .ConfirmationURL }}`; the app appends its own `?next=verified|reset-password|oauth` marker to `emailRedirectTo` / `redirectTo`.
+- If “Confirm email” is OFF in Supabase, sign-up lands straight on Request Access; if ON, the “Check your inbox” screen + Resend button appear (both verified).
+
+## 5. First admin bootstrap (one-time)
+
+Phase 0 seed notes describe the safe flow. In short:
+
+1. Sign up normally in the app with the owner's email and verify it.
+2. In SQL Editor, promote **that auth user only** (never commit a real UUID):
+   ```sql
+   update public.profiles
+      set role = 'admin', status = 'active', handle = 'admin', display_name = 'Crevia Admin'
+    where id = (select id from auth.users where email = 'OWNER_EMAIL_HERE');
+   ```
+3. Sign out and back in → the `☰` drawer shows **Admin Dashboard**, and `#/admin/queue` opens the console.
+   Privileges are enforced by `is_admin()` + RLS on every request, not by hiding buttons.
+
+## 6. Deploy the static site (free)
+
+This repo is a zero-build static app: `index.html`, `styles.css`, `config.js`, `js/*.js`, `vendor/supabase.js`.
+
+- **GitHub Pages (free)**: repo `prod-dev51/crevia-2` → Settings → Pages → Branch `main` / root.
+  The app uses hash routing (`#/u/<handle>`, `#/settings`, …) so no SPA rewrites are needed.
+- **Cloudflare Pages (free)** alternative: build command none, output directory `/`.
+- `config.js` contains only the **public** Supabase URL and the **publishable/anon** key — no private keys.
+  (Set `APP_BASE_URL` there only if the site is served from a sub-path other than the repo root.)
+- The current GitHub connection token cannot push to `crevia-2` (403) — the owner needs to add `crevia-2` to the GitHub App/connection or push manually:
+  `git -C work/crevia-2 push origin main` (1 local commit on top of Phase 0 `9e558a6`).
+
+## 7. After launch — optional, explicitly gated
+
+- **Ads / monetization**: stays OFF until the admin opens `Admin Console → Ads & Monetization`, sets a provider, enables the master switch **and** ticks “Ad review approved”.
+  Even when live, Phase 1 only renders labelled, non-intrusive **placeholder** units (no external ad-network requests, no script, $0).
+  Real Google AdSense / affiliate IDs are a Phase 2 decision and need the owner's own account.
+- **Global Trends / Crevia AI Support / post composer / following feed / followers / photos & videos / bookmarks / likes / On This Day**:
+  visibly marked **Coming soon** (Phase 2). No paid external APIs were added.
+- **Billing**: `platform_settings.billing_enabled` remains `false` and is read-only in the Phase 1 admin UI.
+  `plans` / `subscriptions` / `billing_events` tables are preserved untouched (never dropped). Crevia 2.0 is 100 % free for all members.

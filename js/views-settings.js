@@ -1,0 +1,569 @@
+/* =============================================================================
+ * Crevia 2.0 — Settings (Naver Cafe–inspired grouped list, mint palette)
+ * 5 groups: Account · Notifications · Preferences · Support · Account actions
+ * Free for everyone — NO subscription/paid-tier UI anywhere.
+ * ========================================================================== */
+(function () {
+  'use strict';
+
+  var C2 = window.C2;
+  var t = window.C2_I18N.t;
+  var esc = C2.esc;
+  var st = C2.state;
+
+  var CHEV = '<span class="chev" aria-hidden="true">›</span>';
+
+  var ANNOUNCEMENTS = [
+    { date: 'Dec 30, 2026', title: 'Crevia 2.0 Phase 1 beta is live', body: 'Email, Google and GitHub sign-in, approval-gated access requests, personal blog setup, the admin console and Contact Support are open.' },
+    { date: 'Dec 30, 2026', title: 'Free for everyone', body: 'Crevia 2.0 is 100% free for all members — no paid tiers. Ads stay disabled until review approval, and never as forced video or full-screen ads.' },
+    { date: 'Coming next', title: 'Phase 2: posts & the unified home feed', body: 'Writing, photos, videos, comments, likes and the shared home feed are the next milestone.' }
+  ];
+
+  /* --------------------------------------------------------------- helpers */
+
+  function rowLink(panel, label, sub, value) {
+    return '<button type="button" class="srow" data-action="settings-open" data-panel="' + panel + '">' +
+      '<span class="srow-main"><span class="srow-label">' + esc(label) + '</span>' +
+      (sub ? '<span class="srow-sub">' + esc(sub) + '</span>' : '') + '</span>' +
+      '<span class="srow-side">' + (value ? '<span class="srow-value">' + value + '</span>' : '') + CHEV + '</span></button>';
+  }
+
+  function switchBtn(attrs, checked, label) {
+    return '<button type="button" role="switch" class="switch" aria-checked="' + (checked ? 'true' : 'false') + '" aria-label="' + esc(label) + '" ' + attrs + '>' +
+      '<span class="switch-knob" aria-hidden="true"></span></button>';
+  }
+
+  function rowToggle(pref, label, sub, checked) {
+    return '<div class="srow srow-toggle">' +
+      '<span class="srow-main"><span class="srow-label">' + esc(label) + '</span>' + (sub ? '<span class="srow-sub">' + esc(sub) + '</span>' : '') + '</span>' +
+      '<span class="srow-side">' + switchBtn('data-action="pref-toggle" data-pref="' + pref + '"', checked, label) + '</span></div>';
+  }
+
+  function rowSubToggle(pref, label, sub, checked) {
+    return '<div class="srow srow-sub srow-toggle">' +
+      '<span class="sub-branch" aria-hidden="true">└</span>' +
+      '<span class="srow-main"><span class="srow-label">' + esc(label) + '</span>' + (sub ? '<span class="srow-sub">' + esc(sub) + '</span>' : '') + '</span>' +
+      '<span class="srow-side">' + switchBtn('data-action="pref-toggle" data-pref="' + pref + '"', checked, label) + '</span></div>';
+  }
+
+  function pushStatus() {
+    var supported = (typeof window !== 'undefined') && ('Notification' in window);
+    var permission = supported ? window.Notification.permission : 'unsupported';
+    var pref = !!st.prefs.push_enabled;
+    var effective = supported && permission === 'granted' && pref;
+    var label = !supported ? 'Not supported' : permission === 'granted' ? 'Granted' : permission === 'denied' ? 'Denied' : 'Not asked yet';
+    return { supported: supported, permission: permission, pref: pref, effective: effective, label: label };
+  }
+
+  function providerLabel() {
+    var u = st.user || {};
+    var p = (u.app_metadata && u.app_metadata.provider) || 'email';
+    if (p === 'google') return 'Google';
+    if (p === 'github') return 'GitHub';
+    return 'Email & password';
+  }
+
+  function fontLabel(s) {
+    return s === 'small' ? t('settings.font.small') : s === 'large' ? t('settings.font.large') : t('settings.font.default');
+  }
+
+  function quietLabel() {
+    if (!st.prefs.quiet_hours_enabled) return t('common.off');
+    return esc(st.prefs.quiet_hours_start || '22:00') + ' – ' + esc(st.prefs.quiet_hours_end || '07:00');
+  }
+
+  /* ----------------------------------------------------------------- render */
+
+  C2.views.settings = function () {
+    var p = st.profile || {};
+    var q = C2.parseRoute().query;
+    if (q && q.panel) {
+      if (st.settings._qPanel !== q.panel) { st.settings.sheet = q.panel; st.settings.securityMsg = null; st.settings.deleteMsg = null; }
+      st.settings._qPanel = q.panel;
+      try { history.replaceState(null, '', '#/settings'); } catch (e) { /* ignore */ }
+    } else {
+      st.settings._qPanel = null;
+    }
+    var usage = st.usage || {};
+    var prefs = st.prefs;
+    var theme = C2.currentTheme();
+    var push = pushStatus();
+    var flashOk = st.supportFlash || null; st.supportFlash = null;
+    var quota = usage.quota_bytes || (st.entitlements && st.entitlements.per_account_quota_bytes) || 52428800;
+    var used = usage.used_bytes || 0;
+
+    var pushMsg = st.settings.pushMsg ? C2.alertHtml(push.permission === 'denied' || !push.supported ? 'warn' : 'ok', st.settings.pushMsg) : '';
+
+    var quietRow = '<div class="srow srow-sub srow-toggle">' +
+      '<span class="sub-branch" aria-hidden="true">└</span>' +
+      '<span class="srow-main"><span class="srow-label">' + esc(t('settings.row.quietHours.label')) + '</span><span class="srow-sub">' + esc(t('settings.row.quietHours.sub')) + '</span></span>' +
+      '<span class="srow-side"><span class="srow-value srow-value-mint" id="quiet-hours-value">' + quietLabel() + '</span>' +
+      switchBtn('data-action="pref-toggle" data-pref="quiet_hours_enabled"', !!prefs.quiet_hours_enabled, 'Quiet hours') + '</span></div>';
+    if (prefs.quiet_hours_enabled) {
+      quietRow += '<div class="srow srow-sub2 quiet-times">' +
+        '<label class="quiet-field"><span>From</span><input class="input input-time" type="time" id="quiet-start" value="' + esc(prefs.quiet_hours_start || '22:00') + '" data-change="quiet-time" data-field="quiet_hours_start" aria-label="Quiet hours start"></label>' +
+        '<label class="quiet-field"><span>To</span><input class="input input-time" type="time" id="quiet-end" value="' + esc(prefs.quiet_hours_end || '07:00') + '" data-change="quiet-time" data-field="quiet_hours_end" aria-label="Quiet hours end"></label>' +
+        '<span class="help">Quiet hours are saved with your preferences (delivery pauses once push is live).</span></div>';
+    }
+
+    var permAction = '';
+    if (push.supported && push.permission === 'default') permAction = '<button type="button" class="link-btn srow-link" data-action="push-request">Enable ›</button>';
+    else if (push.supported && push.permission === 'denied') permAction = '<button type="button" class="link-btn srow-link" data-action="push-request">Retry ›</button>';
+
+    var html = '<section class="settings-page">' +
+      '<header class="page-head">' +
+        '<a class="icon-btn back-btn" href="#/" aria-label="Back">←</a>' +
+        '<div><h1>' + esc(t('settings.title')) + '</h1><p class="muted">' + esc(t('settings.subtitle')) + '</p></div>' +
+      '</header>' +
+
+      // 1 · Account
+      '<div class="settings-group card" role="group" aria-labelledby="grp-account">' +
+        '<h2 class="group-title" id="grp-account">' + esc(t('settings.group.account')) + '</h2>' +
+        rowLink('account-info', t('settings.row.accountInfo.label'), t('settings.row.accountInfo.sub'), esc(p.email || '')) +
+        rowLink('edit-profile', t('settings.row.editProfile.label'), t('settings.row.editProfile.sub'), esc(p.display_name || '—')) +
+        rowLink('security', t('settings.row.security.label'), t('settings.row.security.sub'), esc(providerLabel())) +
+        rowLink('blog', t('settings.row.blog.label'), t('settings.row.blog.sub'), p.handle ? '@' + esc(p.handle) : '—') +
+        rowLink('storage', t('settings.row.storage.label'), t('settings.row.storage.sub'), esc(C2.fmtMb(used)) + ' / ' + esc(C2.fmtMb(quota))) +
+      '</div>' +
+
+      // 2 · Notifications
+      '<div class="settings-group card" role="group" aria-labelledby="grp-notifications">' +
+        '<h2 class="group-title" id="grp-notifications">' + esc(t('settings.group.notifications')) + '</h2>' +
+        rowToggle('notify_comments', t('settings.row.notifyComments.label'), t('settings.row.notifyComments.sub'), !!prefs.notify_comments) +
+        rowToggle('notify_likes', t('settings.row.notifyLikes.label'), t('settings.row.notifyLikes.sub'), !!prefs.notify_likes) +
+        rowToggle('notify_followers', t('settings.row.notifyFollowers.label'), t('settings.row.notifyFollowers.sub'), !!prefs.notify_followers) +
+        '<div class="srow srow-toggle">' +
+          '<span class="srow-main"><span class="srow-label">' + esc(t('settings.row.push.label')) + '</span><span class="srow-sub">' + esc(t('settings.row.push.sub')) + '</span></span>' +
+          '<span class="srow-side"><span class="srow-value srow-value-mint" id="push-effective">' + (push.effective ? t('common.on') : t('common.off')) + '</span>' +
+          switchBtn('data-action="push-toggle" id="push-toggle"', push.effective, 'Push notifications') + '</span>' +
+        '</div>' +
+        '<div class="srow srow-sub">' +
+          '<span class="sub-branch" aria-hidden="true">└</span>' +
+          '<span class="srow-main"><span class="srow-label">' + esc(t('settings.row.pushPermission.label')) + '</span><span class="srow-sub">' + esc(t('settings.row.pushPermission.sub')) + '</span></span>' +
+          '<span class="srow-side"><span class="srow-value" id="push-permission">' + esc(push.label) + '</span>' + permAction + '</span>' +
+        '</div>' +
+        rowSubToggle('push_preview', t('settings.row.pushPreview.label'), t('settings.row.pushPreview.sub'), !!prefs.push_preview) +
+        quietRow +
+        (pushMsg ? '<div class="srow-msg" id="push-msg">' + pushMsg + '</div>' : '<div class="srow-msg" id="push-msg"></div>') +
+      '</div>' +
+
+      // 3 · Preferences
+      '<div class="settings-group card" role="group" aria-labelledby="grp-preferences">' +
+        '<h2 class="group-title" id="grp-preferences">' + esc(t('settings.group.preferences')) + '</h2>' +
+        '<div class="srow srow-toggle">' +
+          '<span class="srow-main"><span class="srow-label">' + esc(t('settings.row.darkMode.label')) + '</span><span class="srow-sub">' + esc(t('settings.row.darkMode.sub')) + '</span></span>' +
+          '<span class="srow-side">' + switchBtn('data-action="theme-toggle" id="settings-dark-toggle"', theme === 'dark', 'Dark mode') + '</span>' +
+        '</div>' +
+        rowLink('language', t('settings.row.language.label'), t('settings.row.language.sub'), prefs.language === 'ko' ? '한국어' : 'English') +
+        rowLink('font-size', t('settings.row.fontSize.label'), t('settings.row.fontSize.sub'), esc(fontLabel(prefs.font_size))) +
+        rowLink('writing', t('settings.row.writing.label'), t('settings.row.writing.sub'), prefs.default_post_view === 'compact' ? 'Compact' : 'Card') +
+        rowToggle('video_autoplay', t('settings.row.autoplay.label'), t('settings.row.autoplay.sub'), !!prefs.video_autoplay) +
+        rowLink('privacy-ads', t('settings.row.privacy.label'), t('settings.row.privacy.sub'), 'Ads off') +
+        rowLink('blocked', t('settings.row.blocked.label'), t('settings.row.blocked.sub'), '0') +
+      '</div>' +
+
+      // 4 · Support
+      '<div class="settings-group card" role="group" aria-labelledby="grp-support">' +
+        '<h2 class="group-title" id="grp-support">' + esc(t('settings.group.support')) + '</h2>' +
+        rowLink('announcements', t('settings.row.announcements.label'), t('settings.row.announcements.sub'), '') +
+        '<button type="button" class="srow" data-action="settings-contact"><span class="srow-main"><span class="srow-label">' + esc(t('settings.row.contact.label')) + '</span><span class="srow-sub">' + esc(t('settings.row.contact.sub')) + '</span></span><span class="srow-side">' + CHEV + '</span></button>' +
+        '<button type="button" class="srow" data-action="support-preset" data-cat="bug" data-prefix="Bug: "><span class="srow-main"><span class="srow-label">' + esc(t('settings.row.bug.label')) + '</span><span class="srow-sub">' + esc(t('settings.row.bug.sub')) + '</span></span><span class="srow-side">' + CHEV + '</span></button>' +
+        '<button type="button" class="srow" data-action="support-preset" data-cat="feature" data-prefix="Feature request: "><span class="srow-main"><span class="srow-label">' + esc(t('settings.row.feature.label')) + '</span><span class="srow-sub">' + esc(t('settings.row.feature.sub')) + '</span></span><span class="srow-side">' + CHEV + '</span></button>' +
+        rowLink('terms', t('settings.row.terms.label'), t('settings.row.terms.sub'), '') +
+        rowLink('privacy-policy', t('settings.row.privacyPolicy.label'), t('settings.row.privacyPolicy.sub'), '') +
+        rowLink('guidelines', t('settings.row.guidelines.label'), t('settings.row.guidelines.sub'), '') +
+        rowLink('app-info', t('settings.row.appInfo.label'), t('settings.row.appInfo.sub'), 'v' + C2.VERSION) +
+      '</div>' +
+
+      // 5 · Account actions
+      '<div class="settings-group card" role="group" aria-labelledby="grp-actions">' +
+        '<h2 class="group-title" id="grp-actions">' + esc(t('settings.group.actions')) + '</h2>' +
+        '<button type="button" class="srow" data-action="signout"><span class="srow-main"><span class="srow-label">' + esc(t('settings.row.logout.label')) + '</span><span class="srow-sub">' + esc(t('settings.row.logout.sub')) + '</span></span><span class="srow-side">' + CHEV + '</span></button>' +
+        '<button type="button" class="srow srow-danger" data-action="settings-open" data-panel="delete-account"><span class="srow-main"><span class="srow-label">' + esc(t('settings.row.deleteAccount.label')) + '</span><span class="srow-sub">' + esc(t('settings.row.deleteAccount.sub')) + '</span></span><span class="srow-side">' + CHEV + '</span></button>' +
+      '</div>' +
+
+      '<p class="prefs-sync" id="prefs-sync-note" data-sync="' + esc(st.prefsSync) + '">' + esc(st.prefsSync === 'server' ? t('settings.sync.server') : t('settings.sync.local')) + '</p>' +
+      '<div class="settings-beta-note">' + esc(t('settings.billingNotice')) + '</div>' +
+
+      C2.supportSectionHtml({ flashOk: flashOk }) +
+      sheetHtml() +
+    '</section>';
+
+    C2.setMain(html);
+  };
+
+  /* ------------------------------------------------------------------ sheets */
+
+  function sheetBody(panel) {
+    var p = st.profile || {};
+    var usage = st.usage || {};
+    var prefs = st.prefs;
+    var push = pushStatus();
+
+    switch (panel) {
+      case 'account-info':
+        return { title: 'Account info', html:
+          '<dl class="kv stacked">' +
+            '<div><dt>Email</dt><dd>' + esc(p.email || '—') + '</dd></div>' +
+            '<div><dt>Sign-in provider</dt><dd>' + esc(providerLabel()) + '</dd></div>' +
+            '<div><dt>Approval status</dt><dd>' + C2.statusBadge(p.status) + '</dd></div>' +
+            '<div><dt>Role</dt><dd>' + C2.statusBadge(p.role || 'user') + '</dd></div>' +
+            '<div><dt>Handle</dt><dd>' + (p.handle ? '@' + esc(p.handle) : 'Not set yet') + '</dd></div>' +
+            '<div><dt>Member since</dt><dd>' + C2.timeHtml(p.created_at, false) + '</dd></div>' +
+          '</dl>' +
+          '<p class="help">Your email is only visible to you and admins. Public visitors see your display name, handle, bio and avatar.</p>' };
+
+      case 'edit-profile':
+        return { title: 'Edit profile', html:
+          '<form class="form" data-form="edit-profile" novalidate>' +
+            '<div class="avatar-picker"><span class="avatar avatar-lg">' + (p.avatar_url && C2.safeUrl(p.avatar_url) ? '<img src="' + esc(C2.safeUrl(p.avatar_url)) + '" alt="">' : '<span class="avatar-initials">' + esc(C2.initials(p.display_name || p.handle || '?')) + '</span>') + '</span>' +
+            '<p class="help">To upload an image file, use the blog setup wizard. You can paste an https image URL below.</p></div>' +
+            '<label class="field"><span class="label">Nickname / display name</span><input class="input" name="display_name" type="text" maxlength="80" required value="' + esc(p.display_name || '') + '"></label>' +
+            '<label class="field"><span class="label">Bio <span class="muted">(500 max)</span></span><textarea class="input" name="bio" rows="3" maxlength="500">' + esc(p.bio || '') + '</textarea></label>' +
+            '<label class="field"><span class="label">Avatar URL <span class="muted">(https://…)</span></span><input class="input" name="avatar_url" type="url" maxlength="500" value="' + esc(p.avatar_url || '') + '" placeholder="https://…"></label>' +
+            '<p class="field-error" id="edit-profile-error" role="alert" hidden></p>' +
+            '<div class="btn-row"><button class="btn primary" type="submit">Save profile</button><button class="btn" type="button" data-action="sheet-close">Cancel</button></div>' +
+          '</form>' };
+
+      case 'security':
+        return { title: 'Login & security', html:
+          '<dl class="kv stacked">' +
+            '<div><dt>Sign-in provider</dt><dd>' + esc(providerLabel()) + '</dd></div>' +
+            '<div><dt>Email</dt><dd>' + esc(p.email || '—') + '</dd></div>' +
+          '</dl>' +
+          '<div class="sheet-block"><h3>Password reset</h3><p class="help">We email a one-time reset link to ' + esc(p.email || 'your email') + '. The link returns you here to choose a new password.</p>' +
+            '<button type="button" class="btn" data-action="send-reset">Send password reset email</button>' + (st.settings.securityMsg ? '<div id="security-msg" class="sheet-msg">' + st.settings.securityMsg + '</div>' : '<div id="security-msg" class="sheet-msg"></div>') + '</div>' +
+          '<div class="sheet-block"><h3>Connected providers</h3><p class="help">Google and GitHub buttons appear on the sign-in screen when the project has their OAuth credentials configured.</p></div>' +
+          '<div class="sheet-block"><h3>Sessions</h3><p class="help">Signing out ends this browser session. Your preferences stay saved to your account.</p>' +
+            '<button type="button" class="btn danger-outline" data-action="signout">Sign out of this session</button></div>' };
+
+      case 'blog':
+        if (st.blog) {
+          return { title: 'Blog management', html:
+            '<dl class="kv stacked">' +
+              '<div><dt>Blog title</dt><dd>' + esc(st.blog.name) + '</dd></div>' +
+              '<div><dt>Handle</dt><dd>@' + esc(p.handle || '') + '</dd></div>' +
+              '<div><dt>Slug</dt><dd><code>' + esc(st.blog.slug) + '</code></dd></div>' +
+              '<div><dt>Public page</dt><dd><a href="#/u/' + encodeURIComponent(p.handle || '') + '">#/u/' + esc(p.handle || '') + '</a></dd></div>' +
+              '<div><dt>Visibility</dt><dd>' + C2.badge(st.blog.is_public ? 'Public' : 'Private', st.blog.is_public ? 'ok' : 'neutral') + '</dd></div>' +
+            '</dl>' +
+            '<p class="help">One personal blog per account — enforced by the database (unique owner). Editing blog title and tagline arrives with the Phase 2 editor.</p>' +
+            '<div class="btn-row"><a class="btn primary" href="#/u/' + encodeURIComponent(p.handle || '') + '" data-action="sheet-close">Open my public blog</a>' +
+            '<a class="btn" href="#/settings?panel=edit-profile" data-action="sheet-close">Edit profile</a></div>' };
+        }
+        return { title: 'Blog management', html:
+          '<p class="muted">You don’t have a personal blog yet.</p>' +
+          '<p class="help">One personal blog per account — set up your handle, blog title and avatar in a couple of steps.</p>' +
+          '<div class="btn-row"><button type="button" class="btn primary" data-action="go" data-path="/create-blog">Set up my blog</button></div>' };
+
+      case 'storage': {
+        var quota = usage.quota_bytes || (st.entitlements && st.entitlements.per_account_quota_bytes) || 52428800;
+        var used = usage.used_bytes || 0;
+        var ratio = Math.max(0, Math.min(1, quota ? used / quota : 0));
+        var pct = Math.round(ratio * 1000) / 10;
+        return { title: 'Storage management', html:
+          '<div class="meter-block"><div class="meter-labels"><strong>' + esc(C2.fmtBytes(used)) + ' / ' + esc(C2.fmtBytes(quota)) + '</strong><span>' + esc(pct) + '% used</span></div>' +
+            '<div class="meter" role="img" aria-label="Storage used: ' + esc(pct) + '%"><span class="meter-fill" style="width:' + Math.min(100, pct) + '%"></span><span class="meter-mark warn" style="left:80%" title="80% warning"></span><span class="meter-mark block" style="left:90%" title="90% upload lock"></span></div>' +
+            '<p class="help">Free-tier guardrails: admin warning at 80% · new uploads lock at 90%' + (usage.uploads_locked ? ' · uploads are currently locked by an admin' : '') + '.</p></div>' +
+          '<h3 class="h4">Included free for every member</h3>' +
+          '<ul class="check-list"><li>50 MB storage quota per account</li><li>20 MB max video size per file</li><li>Light &amp; dark themes</li><li>Basic visitor &amp; post analytics</li></ul>' +
+          '<p class="help">Attachment uploads arrive with posts in Phase 2. Avatars use the small <code>crevia2-avatars</code> bucket.</p>' };
+      }
+
+      case 'language': {
+        var curLang = window.C2_I18N.current === 'ko' ? 'ko' : 'en';
+        return { title: t('settings.row.language.label'), html:
+          '<div class="sheet-list">' + window.C2_I18N.locales.map(function (l) {
+            var active = window.C2_I18N.active.indexOf(l.code) >= 0;
+            if (active) {
+              var on = curLang === l.code;
+              return '<div class="sheet-row"><span>' + esc(t(l.key)) + '</span><span class="lang-row-actions">' +
+                (on ? C2.badge(t('common.active'), 'ok') : '') +
+                '<button type="button" class="btn small' + (on ? '' : ' primary') + '" data-action="set-language" data-lang="' + l.code + '" aria-pressed="' + on + '">' + (on ? 'Selected' : 'Use ' + esc(t(l.key))) + '</button></span></div>';
+            }
+            return '<div class="sheet-row"><span>' + esc(t(l.key)) + '</span>' + C2.badge(t('common.comingSoon'), 'neutral') + '</div>';
+          }).join('') + '</div>' +
+          '<p class="help">English and 한국어 are active (EN / KO toggle in the drawer). More languages plug into the same <code>i18n</code> dictionary — no layout changes needed.</p>' };
+      }
+
+      case 'font-size':
+        return { title: 'Font size', html:
+          '<div class="seg-control" role="group" aria-label="Font size">' + ['small', 'default', 'large'].map(function (s) {
+            return '<button type="button" class="seg-btn' + (prefs.font_size === s ? ' active' : '') + '" data-action="set-font" data-size="' + s + '" aria-pressed="' + (prefs.font_size === s) + '">' + esc(fontLabel(s)) + '</button>';
+          }).join('') + '</div>' +
+          '<p class="sample-text">Your own little world. — Crevia 2.0 keeps every screen readable at this size.</p>' +
+          '<p class="help">Font size applies immediately across the app and is saved to this device and your account.</p>' };
+
+      case 'writing':
+        return { title: 'Writing preferences', html:
+          '<label class="field"><span class="label">Default post view</span>' +
+            '<select class="input" data-change="pref-select" data-pref="default_post_view">' +
+              '<option value="card"' + (prefs.default_post_view !== 'compact' ? ' selected' : '') + '>Card — big cover previews</option>' +
+              '<option value="compact"' + (prefs.default_post_view === 'compact' ? ' selected' : '') + '>Compact — dense list</option>' +
+            '</select><span class="help">Used by the post editor and lists when writing arrives in Phase 2.</span></label>' +
+          '<div class="sheet-row"><span>Draft autosave</span>' + switchBtn('data-action="pref-toggle" data-pref="draft_autosave"', !!prefs.draft_autosave, 'Draft autosave') + '</div>' +
+          '<p class="help">Saved now so Phase 2 can honor it from day one.</p>' +
+          '<h3 class="h4">Coming soon</h3>' +
+          '<div class="sheet-list"><div class="sheet-row"><span>Rich-text editor</span>' + C2.badge(t('common.comingSoon'), 'neutral') + '</div>' +
+          '<div class="sheet-row"><span>Markdown shortcuts</span>' + C2.badge(t('common.comingSoon'), 'neutral') + '</div>' +
+          '<div class="sheet-row"><span>Scheduled posts</span>' + C2.badge(t('common.comingSoon'), 'neutral') + '</div></div>' };
+
+      case 'privacy-ads':
+        return { title: 'Privacy & ads', html:
+          '<div class="info-box soft"><strong>Free for all members · Ads disabled until review approval.</strong> Crevia 2.0 is 100% free — there are no paid tiers. Future ads only appear after an admin review approves them, and only in pre-defined non-intrusive slots (home feed inline, blog list inline, below post content, desktop sidebar). <strong>No forced video ads. No interstitials or full-screen ads.</strong></div>' +
+          '<dl class="kv stacked">' +
+            '<div><dt>Ads status</dt><dd>' + (C2.ads.isLive() ? C2.badge('Live', 'ok') : C2.badge('Disabled until review approval', 'neutral')) + '</dd></div>' +
+            '<div><dt>Ad provider</dt><dd>' + (C2.ads.config() && C2.ads.config().ad_provider && C2.ads.config().ad_provider !== 'none' ? '<code>' + esc(C2.ads.config().ad_provider) + '</code>' : 'None selected') + '</dd></div>' +
+            '<div><dt>Personalized ad preferences</dt><dd>' + C2.badge(t('common.comingSoon'), 'neutral') + '</dd></div>' +
+          '</dl>' +
+          '<p class="help">When ad preferences ship, they will live here. Nothing is tracked for advertising in Phase 1.</p>' };
+
+      case 'blocked':
+        return { title: 'Blocked accounts', html:
+          '<div class="empty-state"><div class="big-icon" aria-hidden="true">🚫</div><p><strong>No blocked accounts</strong></p><p class="muted">You haven’t blocked anyone.</p>' + C2.badge(t('common.comingSoon'), 'neutral') + '</div>' +
+          '<p class="help">Blocking arrives with Phase 2 comments and follows. Until then this list stays empty.</p>' };
+
+      case 'announcements':
+        return { title: 'Announcements', html:
+          '<div class="announce-list">' + ANNOUNCEMENTS.map(function (a) {
+            return '<article class="announce"><p class="announce-date">' + esc(a.date) + '</p><h3>' + esc(a.title) + '</h3><p class="muted">' + esc(a.body) + '</p></article>';
+          }).join('') + '</div>' };
+
+      case 'terms':
+        return { title: 'Terms of Service', html:
+          '<p class="help">Plain-language summary (placeholder until launch review):</p>' +
+          '<ul class="check-list"><li>Crevia 2.0 is an invite-only beta, free for all members. No paid tiers exist.</li><li>One account per person (up to 3 by shared-network exception) and one personal blog per account.</li><li>You keep ownership of what you write. Don’t post illegal, hateful or spam content.</li><li>Admins may suspend accounts or hide content that breaks the guidelines.</li><li>The service is provided “as is” during beta; features may change.</li></ul>' +
+          '<p class="help">Full Terms will be published before public launch.</p>' };
+
+      case 'privacy-policy':
+        return { title: 'Privacy Policy', html:
+          '<p class="help">Plain-language summary (placeholder until launch review):</p>' +
+          '<ul class="check-list"><li><strong>IP addresses:</strong> never stored. The signup service keeps only an HMAC-SHA256 hash (keyed with a server-side secret) as an anti-abuse warning signal — never proof of identity.</li><li><strong>Data minimization:</strong> we store your email, display name, handle, bio, avatar and the blog content you create.</li><li><strong>Ad tracking:</strong> none in Phase 1. Ads stay disabled until review approval.</li><li><strong>Support tickets:</strong> visible only to you and admins.</li><li><strong>Deletion:</strong> request it in Settings → Delete account; an admin reviews and processes it.</li></ul>' +
+          '<p class="help">Full Privacy Policy will be published before public launch.</p>' };
+
+      case 'guidelines':
+        return { title: 'Community Guidelines', html:
+          '<ul class="check-list"><li>Be kind — disagreement is fine, harassment is not.</li><li>No spam, scraping, bulk DMs or fake engagement.</li><li>Credit sources; don’t repost other people’s work as your own.</li><li>No forced ads, interstitials or deceptive links in your blog.</li><li>Report problems through Contact Support or Bug report — the admin inbox is watched.</li></ul>' +
+          '<p class="help">Breaking these may lead to suspension. Suspended members can still Contact Support to appeal.</p>' };
+
+      case 'app-info':
+        return { title: 'App info', html:
+          '<dl class="kv stacked">' +
+            '<div><dt>App</dt><dd>Crevia 2.0 Beta</dd></div>' +
+            '<div><dt>Version</dt><dd><code>v' + esc(C2.VERSION) + '</code></dd></div>' +
+            '<div><dt>Plan</dt><dd>' + C2.badge('Free for all members', 'ok') + '</dd></div>' +
+            '<div><dt>Billing</dt><dd>' + C2.badge('Disabled', 'neutral') + ' <span class="muted small">Beta · Free Plan Only · Billing Disabled</span></dd></div>' +
+            '<div><dt>Ads</dt><dd>' + (C2.ads.isLive() ? C2.badge('Live', 'ok') : C2.badge('Disabled until review approval', 'neutral')) + '</dd></div>' +
+            '<div><dt>Repository</dt><dd><a href="https://github.com/prod-dev51/crevia-2" target="_blank" rel="noopener noreferrer">prod-dev51/crevia-2</a></dd></div>' +
+          '</dl>' +
+          '<p class="help">Phase 1: auth, approval-gated access, personal blog setup, settings, admin console and Contact Support.</p>' };
+
+      case 'delete-account':
+        return { title: 'Delete account', html:
+          (p.role === 'admin'
+            ? '<div class="alert alert-warn" role="status">Admin accounts cannot be deleted from Settings. Transfer or remove the admin role manually in the SQL editor first — nothing here wipes an admin account.</div>'
+            : '<div class="alert alert-warn" role="status"><strong>Manual review · grace process.</strong> Submitting a deletion request does <strong>not</strong> delete anything immediately. An admin reviews the request, then your profile, blog and content are removed after a short grace period (so a mistaken request can be undone).</div>' +
+              '<p class="help">We strongly recommend viewing your data first: <a href="#/my-blog" data-action="sheet-close">My Blog</a>.</p>') +
+          (st.settings.deleteMsg ? '<div class="sheet-msg" id="delete-msg">' + st.settings.deleteMsg + '</div>' : '<div class="sheet-msg" id="delete-msg"></div>') +
+          '<div class="btn-row">' +
+            (p.role === 'admin' ? '<button type="button" class="btn" data-action="sheet-close">Close</button>' : '<button type="button" class="btn danger" data-action="delete-request" id="delete-request-btn">Request account deletion</button><button type="button" class="btn" data-action="sheet-close">Keep my account</button>') +
+          '</div>' };
+
+      default:
+        return { title: '', html: '' };
+    }
+  }
+
+  function sheetHtml() {
+    var panel = st.settings.sheet;
+    if (!panel) return '';
+    var s = sheetBody(panel);
+    return '<div class="sheet-backdrop" data-action="sheet-close" aria-hidden="true"></div>' +
+      '<section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" data-panel="' + esc(panel) + '">' +
+        '<header class="sheet-head"><button type="button" class="icon-btn" data-action="sheet-close" aria-label="Back">←</button><h2 id="sheet-title">' + esc(s.title) + '</h2>' +
+        '<button type="button" class="icon-btn sheet-x" data-action="sheet-close" aria-label="Close">✕</button></header>' +
+        '<div class="sheet-body">' + s.html + '</div>' +
+      '</section>';
+  }
+
+  /* ----------------------------------------------------------------- actions */
+
+  C2.actions['settings-open'] = async function (el) {
+    st.settings.sheet = el.dataset.panel || null;
+    st.settings.securityMsg = null; st.settings.deleteMsg = null;
+    await C2.rerenderKeepScroll();
+    var sheet = document.querySelector('.sheet');
+    if (sheet) { try { sheet.focus(); } catch (e) { /* ignore */ } }
+  };
+
+  C2.actions['sheet-close'] = async function () {
+    st.settings.sheet = null;
+    await C2.rerenderKeepScroll();
+  };
+
+  C2.actions['pref-toggle'] = async function (el) {
+    var key = el.dataset.pref;
+    var next;
+    if (key === 'theme') next = C2.currentTheme() === 'dark' ? 'light' : 'dark';
+    else next = !st.prefs[key];
+    C2.setPref(key, next);
+    await C2.rerenderKeepScroll();
+  };
+
+  C2.actions['set-language'] = async function (el) {
+    var lang = el.dataset.lang === 'ko' ? 'ko' : 'en';
+    C2.setPref('language', lang);
+    C2.toast(lang === 'ko' ? '언어: 한국어' : 'Language: English');
+    await C2.render();
+  };
+
+  C2.actions['set-font'] = async function (el) {
+    var size = el.dataset.size;
+    if (['small', 'default', 'large'].indexOf(size) < 0) return;
+    C2.setPref('font_size', size);
+    C2.toast('Font size: ' + fontLabel(size));
+    await C2.rerenderKeepScroll();
+  };
+
+  C2.actions['pref-select'] = async function (el) {
+    C2.setPref(el.dataset.pref, el.value);
+    var note = document.getElementById('prefs-sync-note');
+    if (note) C2.updatePrefsSyncNote();
+  };
+
+  C2.actions['quiet-time'] = async function (el) {
+    var field = el.dataset.field;
+    if (field === 'quiet_hours_start' || field === 'quiet_hours_end') {
+      C2.setPref(field, el.value || (field === 'quiet_hours_start' ? '22:00' : '07:00'));
+      var v = document.getElementById('quiet-hours-value');
+      if (v) v.textContent = quietLabel();
+    }
+  };
+
+  C2.actions['push-toggle'] = async function () {
+    var cur = pushStatus();
+    var box = document.getElementById('push-msg');
+    if (st.prefs.push_enabled) {
+      C2.setPref('push_enabled', false);
+      st.settings.pushMsg = 'Push notifications turned off.';
+      await C2.rerenderKeepScroll();
+      return;
+    }
+    if (!cur.supported) {
+      C2.setPref('push_enabled', false);
+      st.settings.pushMsg = t('settings.pushUnsupported');
+      await C2.rerenderKeepScroll();
+      return;
+    }
+    if (cur.permission === 'denied') {
+      C2.setPref('push_enabled', false);
+      st.settings.pushMsg = t('settings.pushDenied');
+      await C2.rerenderKeepScroll();
+      return;
+    }
+    var perm = cur.permission;
+    if (perm === 'default') {
+      try { perm = await window.Notification.requestPermission(); } catch (e) { perm = window.Notification.permission; }
+    }
+    if (perm === 'granted') {
+      C2.setPref('push_enabled', true);
+      st.settings.pushMsg = t('settings.pushEnabled');
+      C2.toast('Push notifications on');
+      try { new window.Notification('Crevia 2.0', { body: 'Push notifications are on. Quiet hours and preview settings apply.' }); } catch (e) { /* creation can fail in some browsers */ }
+    } else {
+      C2.setPref('push_enabled', false);
+      st.settings.pushMsg = perm === 'denied' ? t('settings.pushDenied') : 'Permission was not granted — push stays off.';
+    }
+    await C2.rerenderKeepScroll();
+  };
+
+  C2.actions['push-request'] = async function () {
+    var cur = pushStatus();
+    if (!cur.supported) { st.settings.pushMsg = t('settings.pushUnsupported'); await C2.rerenderKeepScroll(); return; }
+    var perm = cur.permission;
+    if (perm !== 'denied') {
+      try { perm = await window.Notification.requestPermission(); } catch (e) { perm = window.Notification.permission; }
+    }
+    if (perm === 'granted') {
+      C2.setPref('push_enabled', true);
+      st.settings.pushMsg = t('settings.pushEnabled');
+    } else if (perm === 'denied') {
+      C2.setPref('push_enabled', false);
+      st.settings.pushMsg = t('settings.pushDenied');
+    } else {
+      C2.setPref('push_enabled', false);
+      st.settings.pushMsg = 'Permission was not granted — push stays off.';
+    }
+    await C2.rerenderKeepScroll();
+  };
+
+  C2.actions['settings-contact'] = async function () {
+    st.settings.sheet = null;
+    await C2.render();
+    C2.actions['goto-support']();
+  };
+
+  C2.actions['support-preset'] = async function (el) {
+    var cat = el.dataset.cat || 'general';
+    var prefix = el.dataset.prefix || '';
+    st.settings.sheet = null;
+    st.settings.supportPreset = { category: cat, subject: prefix };
+    await C2.render();
+    C2.actions['goto-support']();
+  };
+
+  C2.actions['send-reset'] = async function () {
+    var p = st.profile || {};
+    var box = document.getElementById('security-msg');
+    if (!p.email) { st.settings.securityMsg = C2.alertHtml('warn', 'No email address on this account.'); await C2.rerenderKeepScroll(); return; }
+    var res = await st.sb.auth.resetPasswordForEmail(p.email, { redirectTo: C2.buildRedirect('reset-password') });
+    if (res.error) st.settings.securityMsg = C2.alertHtml('danger', C2.authErrMsg(res.error.message));
+    else st.settings.securityMsg = C2.alertHtml('ok', 'Password reset link sent to ' + p.email + '. Check your inbox.');
+    await C2.rerenderKeepScroll();
+    if (box) box.scrollIntoView({ block: 'nearest' });
+  };
+
+  C2.actions['delete-request'] = async function () {
+    var p = st.profile || {};
+    var btn = document.getElementById('delete-request-btn');
+    if (p.role === 'admin') return;
+    if (btn) { btn.disabled = true; btn.textContent = 'Sending…'; }
+    var subject = 'Account deletion request';
+    var message = 'I request deletion of my Crevia 2.0 account (@' + (p.handle || '') + ' / ' + (p.email || '') + '). I understand an admin reviews this request and that a short grace period applies before removal.';
+    var res = await C2.submitSupportTicket(subject, 'account', message);
+    if (btn) { btn.disabled = false; btn.textContent = 'Request account deletion'; }
+    if (res.error) {
+      st.settings.deleteMsg = C2.alertHtml('danger', C2.rpcErrMsg(res.error.message));
+      await C2.rerenderKeepScroll();
+      return;
+    }
+    await C2.reloadMyTickets();
+    st.settings.deleteMsg = C2.alertHtml('ok', 'Deletion request sent to the admin inbox. Your account stays active until an admin reviews and processes it (grace process).');
+    C2.toast('Deletion request sent');
+    await C2.rerenderKeepScroll();
+  };
+
+  C2.forms['edit-profile'] = async function (form) {
+    var p = st.profile || {};
+    var display = String(form.elements.display_name.value || '').trim();
+    var bio = String(form.elements.bio.value || '').trim();
+    var avatarInput = String(form.elements.avatar_url.value || '').trim();
+    var err = document.getElementById('edit-profile-error');
+    function fail(m) { if (err) { err.textContent = m; err.hidden = false; } }
+    if (display.length < 1 || display.length > 80) return fail('Display name must be 1–80 characters.');
+    if (bio.length > 500) return fail('Bio must be 500 characters or fewer.');
+    var avatarUrl = avatarInput ? C2.safeUrl(avatarInput) : null;
+    if (avatarInput && !avatarUrl) return fail('Avatar URL must start with https://');
+    var btn = form.querySelector('button[type=submit]');
+    btn.disabled = true; btn.textContent = 'Saving…';
+    var res = await st.sb.from('profiles').update({
+      display_name: display, bio: bio || null, avatar_url: avatarUrl || null
+    }).eq('id', st.user.id).select('id,display_name').single();
+    btn.disabled = false; btn.textContent = 'Save profile';
+    if (res.error) return fail(C2.rpcErrMsg(res.error.message));
+    st.settings.sheet = null;
+    C2.toast('Profile updated');
+    await C2.loadContext();
+    await C2.rerenderKeepScroll();
+  };
+})();

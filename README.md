@@ -6,6 +6,57 @@ This repository (`prod-dev51/crevia-2`) is the **isolated Phase 0 scaffold**. It
 
 > **Status:** Phase 0 (isolated setup & schema scaffold). Billing is **strictly disabled** during beta (`platform_settings.billing_enabled = false`). Free tier only.
 
+> **Phase 1 status (built, E2E-verified, committed locally — awaiting owner deploy):** zero-build static web app + `supabase/001_phase1_patch.sql` + `supabase/functions/signup-ip-check/`. See **§0 Phase 1** below and `docs/PHASE1_LAUNCH_CHECKLIST.md`.
+
+---
+
+## 0. Phase 1 — Delivered & Verified
+
+**Monetization model (updated):** 100 % free, ad-supported platform. There are **no paid tiers, checkouts or upgrades** in the UI; every member gets the same baseline (50 MB storage, 20 MB max video per file, light/dark themes, basic visitor analytics). `billing_enabled = false` stays locked; `plans` / `subscriptions` / `billing_events` tables are preserved untouched.
+
+### 0.1 What is in this repository now
+
+| Path | Purpose |
+| --- | --- |
+| `index.html`, `styles.css` | App shell (English-first, mint palette, light/dark, mobile 390×844 + desktop 1280×800) |
+| `config.js` | Public config only — Supabase URL + publishable/anon key (no secrets) |
+| `vendor/supabase.js` | `@supabase/supabase-js` 2.58.0 UMD bundle (vendored, no build step, no CDN dependency) |
+| `js/i18n.js` | Dictionary-driven i18n — **English + 한국어 active** (`EN / KO` toggle in drawer & settings), more locales shown “Coming soon” |
+| `js/core.js` | Router (`#/…`), auth/session, gates, theme/font/language prefs (localStorage + `profiles.user_preferences`), support tickets, visitor tracking, topbar / 5-tab bottom bar |
+| `js/ads.js` | Modular ad engine: 4 slots (`home_feed`, `blog_list`, `post_bottom`, `desktop_sidebar`), providers `google_adsense` / `affiliate` (categories fashion/beauty/goods/digital_services). **Hard safety gate:** `ads_enabled AND ads_approved` (both default false). Normal users see nothing while closed; admin-only dashed preview. Zero external ad requests |
+| `js/views-auth.js` | Sign in / sign up / email verification + resend / forgot + reset password / Google & GitHub OAuth (honest “Setup needed” badge) / Request Access (HMAC IP note) / pending · rejected · suspended screens with Contact Support |
+| `js/views-blog.js` | Personal blog creation wizard (1 blog per account, unique `@handle`, slug, avatar upload via `crevia2-avatars`, quota check), public blog page `#/u/<handle>` + owner bar |
+| `js/views-nav.js` | **Hamburger `☰` dashboard drawer** (profile, real visitor stats, 5 quick actions, 7-day SVG chart, *Exclude my own visits*, content counts, storage meter, services, admin link, EN/KO, theme) + bottom-tab views **Home · Explore · Write · Following · Alerts** + `#/search` |
+| `js/views-settings.js` | Naver-Cafe-style Settings — 5 groups: **Account** (Account info · Edit profile · Login & security · Blog management · Storage management), **Notifications**, **Preferences**, **Support**, **Account actions** |
+| `js/views-admin.js` | Admin Console (`#/admin/<tab>`): Signup Queue (shared-IP signal badge, shared-network exception, approve/reject), Members (suspend/unsuspend), Beta Settings, Inbox & Tickets, Ads & Monetization, Audit Log |
+| `js/boot.js` | Bootstraps theme/font/language and starts the app |
+| `supabase/001_phase1_patch.sql` | Idempotent patch on top of `000_phase0_schema.sql` (prefs column, support RPC + `'feature'` category, suspend/unsuspend RPCs, avatars bucket + RLS, ads settings/slots skeleton, `get_my_blog_stats`) |
+| `supabase/functions/signup-ip-check/index.ts` | Deno Edge Function: JWT check → HMAC-SHA256 IP hash (`IP_HASH_SECRET`) → hashed-IP rate limit → `submit_signup_request` (never stores/returns raw IP) |
+| `docs/PHASE1_LAUNCH_CHECKLIST.md` | Exact owner actions to go live (patch, Edge Function, OAuth apps, admin bootstrap, Pages deploy) |
+
+### 0.2 Routes
+
+`#/signin` `#/signup` `#/forgot` `#/verify` `#/reset-password` `#/request` `#/pending` `#/rejected` `#/suspended` `#/create-blog`
+`#/home` `#/explore` `#/write` `#/following` `#/alerts` `#/search` `#/settings` (`?panel=…` deep links to a settings sheet) `#/u/<handle>` (public blog) `#/admin/{queue|members|settings|inbox|ads|audit}`
+
+Legacy `#/my-blog` redirects to `#/u/<handle>`. There is **no separate My Page** — all personal management lives in the `☰` drawer.
+
+### 0.3 Navigation (final)
+
+- **Top header:** Logo (`Crevia 2.0`) · Search (`🔍` → `#/search`, filters the public blog directory live) · Settings (`⚙️` → `#/settings`) · Hamburger (`☰`).
+- **Bottom bar (5 tabs, both mobile & desktop):** Home · Explore · Write · Following · Alerts (unread badge from real `notifications`).
+  Write / Following are clearly labelled **Coming soon** (Phase 2).
+- **Drawer (`☰`):** mobile `<1024px` full-screen overlay; desktop `≥1024px` side panel; slide transition, X / Escape / backdrop close.
+- **Visitor statistics are real:** `#/u/<handle>` calls `track_analytics_event` (anonymous random `visitor_key`, no raw IP); the drawer reads `get_my_blog_stats()` and shows **honest zeros** until visits exist. *Exclude my own visits* (default ON) lives in `localStorage` (`crevia2_exclude_own_visits`).
+
+### 0.4 Verification (local, not in repo)
+
+- **Playwright E2E + API suite** against a faithful mock Supabase backend that translates Auth/PostgREST/Functions/Storage calls into real SQL against PostgreSQL 16.2 running the actual `000` + `001` schema (RLS, triggers, SECURITY DEFINER RPCs all execute for real):
+  **10 scenario groups · 399 checks · 399 passed** (desktop 1280×800 + mobile 390×844, light + dark, zero console errors, zero horizontal overflow).
+- **SQL patch validation** on PostgreSQL 16.2 (`000` → `001` → `001` re-run → `001` again after edits): **110/110 checks with storage mock, 101/101 without storage schema**, 0 failed, idempotent.
+- **Secret scan** of the repository: zero secrets / private keys / JWTs / DB URLs; `config.js` holds only the public project URL + publishable key.
+- **Crevia v1.0 untouched** (separate repo & Supabase project; not read/written by Phase 1 code or tests).
+
 ---
 
 ## 1. Absolute Safety Rules (non-negotiable)
