@@ -1014,3 +1014,112 @@ html[data-theme="dark"] .country-flag-frame { box-shadow: 0 0 0 1px rgba(243, 24
 .country-neutral-note { display: flex; align-items: center; gap: .3rem; }
 .country-neutral-note .ico { flex: none; }
 .country-privacy-list li strong { color: var(--text); }
+
+/* =============================================================================
+ * Crevia 2.0 — Mutual Friends + Content-based Post Recommendations
+ *  · Home feed tabs / post cards / reason badges / topic chips / interests sheet
+ *  · Friends tabs / request rows / friend action bar (profile) / drawer Friends
+ *  · Zero color emojis · light + dark safe (tokens only) · 390px & 1280px safe
+ * ========================================================================== */
+.avatar-sm { width: 30px; height: 30px; font-size: .72rem; }
+.count-pill-alert { background: var(--warn-soft); color: var(--warn); border: 1px solid var(--warn-line); }
+.qact-sub { font-size: .6rem; font-weight: 700; color: var(--muted); }
+
+/* ---- Home feed header + tabs ---- */
+.feed-head { padding: 1.25rem 1.2rem 1.1rem; }
+.feed-head h1 { font-size: clamp(1.45rem, 4vw, 2rem); font-weight: 850; letter-spacing: -.02em; margin-bottom: .35rem; }
+.feed-head .lede { margin-bottom: .8rem; }
+.feed-tabs, .friends-tabs { display: flex; flex-wrap: wrap; gap: .3rem; border-radius: 16px; margin-bottom: .7rem; }
+.feed-tabs .seg-tab, .friends-tabs .seg-tab { flex: 1 1 108px; min-width: 0; padding: .5rem .55rem; font-size: .85rem; white-space: normal; line-height: 1.2; }
+.friends-tabs .seg-tab { flex: 1 1 132px; }
+.feed-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .7rem; }
+.feed-interests { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; min-width: 0; }
+.feed-interests-label { font-size: .74rem; font-weight: 750; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-right: .15rem; }
+.feed-interests-empty { margin: 0; flex: 1 1 240px; }
+.topic-filter-field { flex: 0 1 260px; }
+.topic-filter-select { max-width: 100%; }
+.search-filter-row { display: flex; flex-wrap: wrap; gap: .6rem; max-width: none; }
+.search-filter-row .country-filter-field { flex: 1 1 190px; }
+
+/* ---- Post cards ---- */
+.post-feed { display: flex; flex-direction: column; gap: .75rem; }
+.post-card { display: flex; flex-direction: column; gap: .45rem; padding: 1rem 1.05rem; }
+.post-head { display: flex; align-items: flex-start; justify-content: space-between; gap: .55rem; flex-wrap: wrap; }
+.post-author { display: inline-flex; align-items: center; gap: .5rem; min-width: 0; text-decoration: none; color: inherit; }
+.post-author:hover strong { text-decoration: underline; }
+.post-author-text { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
+.post-author-name { display: inline-flex; align-items: center; gap: .32rem; flex-wrap: wrap; }
+.post-chips { display: inline-flex; align-items: center; gap: .3rem; flex-wrap: wrap; }
+.post-title { margin: .1rem 0 0; font-size: 1.12rem; line-height: 1.32; }
+.post-title a { color: var(--text); text-decoration: none; }
+.post-title a:hover { text-decoration: underline; }
+.post-excerpt { margin: 0; color: var(--text-2); font-size: .93rem; overflow-wrap: anywhere; }
+.post-tax { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .15rem; }
+.post-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .35rem .7rem; margin-top: .25rem; padding-top: .55rem; border-top: 1px solid var(--line); }
+.post-meta { font-size: .78rem; color: var(--muted); }
+.post-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .85rem; }
+.post-action { display: inline-flex; align-items: center; gap: .28rem; font-size: .78rem; font-weight: 650; color: var(--muted); }
+.post-action:hover { color: var(--text); }
+.post-action-danger:hover { color: var(--danger); }
+.post-action .ico { flex: none; }
+
+/* ---- Reason badge + visibility chip + topic chips ---- */
+.reason-badge { display: inline-flex; align-items: center; gap: .28rem; padding: .18rem .55rem; border-radius: 999px; font-size: .72rem; font-weight: 750; background: var(--accent-soft); color: var(--accent-ink); border: 1px solid transparent; white-space: nowrap; max-width: 100%; }
+.reason-badge span { overflow: hidden; text-overflow: ellipsis; }
+.reason-badge.reason-popular { background: var(--info-soft); color: var(--info); }
+.reason-badge.reason-friends { background: var(--ok-soft); color: var(--ok); }
+.reason-badge.reason-latest { background: var(--chip); color: var(--text-2); border-color: var(--line); }
+.vis-chip { display: inline-flex; align-items: center; gap: .25rem; padding: .18rem .5rem; border-radius: 999px; font-size: .7rem; font-weight: 700; background: var(--chip); color: var(--text-2); border: 1px solid var(--line); white-space: nowrap; }
+.topic-chip { display: inline-flex; align-items: center; gap: .2rem; padding: .14rem .52rem; border-radius: 999px; font-size: .72rem; font-weight: 700; border: 1px solid var(--line); background: var(--surface-2); color: var(--text-2); line-height: 1.35; max-width: 100%; overflow-wrap: anywhere; }
+.topic-category { background: var(--accent-soft); color: var(--accent-ink); border-color: transparent; }
+.topic-tag { background: var(--chip); }
+button.topic-pick { cursor: pointer; font: inherit; font-size: .76rem; padding: .3rem .62rem; }
+button.topic-pick:hover { border-color: var(--line-strong); color: var(--text); }
+button.topic-pick.is-active { background: var(--accent-soft); color: var(--accent-ink); border-color: var(--accent); font-weight: 750; }
+
+/* ---- Interests sheet ---- */
+.interests-sheet .interest-chips { display: flex; flex-wrap: wrap; gap: .35rem; margin: .25rem 0 .4rem; }
+.interest-chip { display: inline-flex; align-items: center; gap: .25rem; padding: .2rem .55rem; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); font-size: .78rem; font-weight: 700; color: var(--text-2); }
+.interest-chip-x { border: 0; background: transparent; color: var(--muted); cursor: pointer; display: inline-flex; align-items: center; padding: .1rem; border-radius: 999px; }
+.interest-chip-x:hover { color: var(--danger); }
+.interest-pick-grid { display: flex; flex-wrap: wrap; gap: .3rem; margin: .25rem 0 .5rem; }
+.interest-tag-form { display: flex; gap: .5rem; align-items: flex-end; margin: .3rem 0 .8rem; flex-wrap: wrap; }
+.interest-tag-form .field { flex: 1 1 180px; }
+.interest-reset-block { margin-top: .6rem; padding-top: .7rem; border-top: 1px solid var(--line); }
+
+/* ---- Explore / Search blog-card friend button ---- */
+.blog-card-wrap { position: relative; display: flex; flex-direction: column; min-width: 0; }
+.blog-card-wrap .blog-card { flex: 1 1 auto; padding-bottom: 3.05rem; }
+.blog-card-action { position: absolute; right: .8rem; bottom: .72rem; z-index: 2; display: flex; gap: .3rem; }
+.blog-card-topics { display: flex; flex-wrap: wrap; gap: .25rem; margin: .1rem 0 0; }
+.blog-card-action .friend-btn { box-shadow: 0 1px 4px rgba(16, 53, 43, .10); }
+
+/* ---- Friends page ---- */
+.friends-page { max-width: 860px; margin: 0 auto; }
+.friends-panel { display: flex; flex-direction: column; gap: .6rem; }
+.friend-row { display: flex; align-items: flex-start; gap: .65rem; flex-wrap: wrap; padding: .8rem .9rem; }
+.friend-who-text { display: flex; flex-direction: column; gap: .15rem; min-width: 0; flex: 1 1 200px; }
+.friend-name { display: inline-flex; align-items: center; gap: .32rem; flex-wrap: wrap; line-height: 1.3; }
+.friend-meta { margin: 0; font-size: .78rem; color: var(--muted); }
+.friend-message { margin: .3rem 0 .2rem; padding: .45rem .65rem; font-size: .86rem; }
+.friend-row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin-left: auto; }
+.friend-blocked-section, .friend-muted-section { display: flex; flex-direction: column; gap: .45rem; }
+.friend-blocked-section { margin-bottom: .5rem; }
+.friend-empty .btn-row { justify-content: center; }
+
+/* ---- Profile friend action bar ---- */
+.friend-action-bar { display: flex; align-items: center; justify-content: space-between; gap: .6rem .9rem; flex-wrap: wrap; margin: .7rem 0 .2rem; padding: .7rem .85rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2); }
+.friend-action-text { display: flex; flex-direction: column; gap: .1rem; min-width: 0; flex: 1 1 220px; }
+.friend-action-btns { display: flex; flex-wrap: wrap; gap: .4rem; }
+
+/* ---- Settings → Blocked accounts ---- */
+.settings-blocked-list { display: flex; flex-direction: column; gap: .45rem; margin: .3rem 0 .6rem; }
+.settings-blocked-panel .friend-row { padding: .6rem .7rem; }
+
+/* ---- Bottom nav friend-request badge uses the same pill ---- */
+@media (max-width: 420px) {
+  .friend-row-actions { margin-left: 0; width: 100%; }
+  .friend-row { padding: .75rem .8rem; }
+  .post-card { padding: .85rem .9rem; }
+  .feed-head { padding: 1rem .95rem; }
+}

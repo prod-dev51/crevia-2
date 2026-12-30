@@ -35,6 +35,20 @@ Live currently has **only** `supabase/000_phase0_schema.sql`. Phase 1 adds one i
    It reads `CF-IPCountry` / `x-vercel-ip-country` from the proxy in front of the site (or set `COUNTRY_HEADER`).
    Until deployed, profiles simply stay **`Unverified`** (globe icon) — nothing breaks; the app calls the function silently.
 
+### 1c. Mutual Friends + content-based recommendations patch (`004_friends_and_recommendations.sql`)
+
+1. In the same SQL Editor, after `003`, run `supabase/004_friends_and_recommendations.sql` (idempotent; locally validated 3× incl. after data exists — 193/193 checks).
+   What 004 adds (never drops member content): `posts.tags text[]` + expanded category taxonomy + visibility `public | friends | private`
+   (legacy `followers` values migrate to `friends`), tables `friend_requests` · `friendships` · `user_blocks` · `muted_authors` ·
+   `user_interests` · `post_feedback`, friend RPCs (`send_friend_request`, `respond_friend_request`, `cancel_friend_request`,
+   `remove_friend`, `block_user`, `unblock_user`, `mute_author`, `unmute_author`), interest/feed RPCs (`add_user_interest`,
+   `remove_user_interest`, `reset_recommendations`, `mark_post_not_interested`, `get_home_feed`), and `notifications` types
+   `friend_request` / `friend_accepted`. The legacy `follows` table is left untouched (deprecated; no one-way Follow UI).
+2. Nothing to deploy for ranking — it is pure SQL ($0, no AI API). Until 004 is applied, the Home feed shows an honest error
+   and the Friends view shows empty lists; nothing crashes.
+3. Note: 004 inserts **no demo posts**. Posts are created by members (composer is still a later phase) — until posts exist the
+   feed shows its empty state.
+
 ## 2. Edge Function `signup-ip-check` (hashed-IP fairness + rate limit)
 
 The Request Access form calls the Edge Function `signup-ip-check` (never the raw IP; HMAC-SHA256 only).

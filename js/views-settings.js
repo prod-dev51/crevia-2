@@ -197,7 +197,7 @@
         rowLink('writing', t('settings.row.writing.label'), t('settings.row.writing.sub'), prefs.default_post_view === 'compact' ? 'Compact' : 'Card', 'sliders-horizontal') +
         rowToggle('video_autoplay', t('settings.row.autoplay.label'), t('settings.row.autoplay.sub'), !!prefs.video_autoplay, 'play') +
         rowLink('privacy-ads', t('settings.row.privacy.label'), t('settings.row.privacy.sub'), 'Ads off', 'megaphone') +
-        rowLink('blocked', t('settings.row.blocked.label'), t('settings.row.blocked.sub'), '0', 'ban') +
+        rowLink('blocked', t('settings.row.blocked.label'), t('settings.row.blocked.sub'), String((st.friends && st.friends.blocked) ? st.friends.blocked.length : 0), 'ban') +
       '</div>' +
 
       // 4 · Support
@@ -366,9 +366,7 @@
           '<p class="help">When ad preferences ship, they will live here. Nothing is tracked for advertising in Phase 1.</p>' };
 
       case 'blocked':
-        return { title: 'Blocked accounts', html:
-          '<div class="empty-state"><div class="big-icon" aria-hidden="true">' + ico('ban', 22) + '</div><p><strong>No blocked accounts</strong></p><p class="muted">You haven’t blocked anyone.</p>' + C2.badge(t('common.comingSoon'), 'neutral') + '</div>' +
-          '<p class="help">Blocking arrives with Phase 2 comments and follows. Until then this list stays empty.</p>' };
+        return { title: t('settings.row.blocked.label'), html: (C2.friends ? C2.friends.blockedPanelHtml() : '<p class="muted">Unavailable.</p>') };
 
       case 'announcements':
         return { title: 'Announcements', html:
@@ -453,6 +451,10 @@
   C2.actions['settings-open'] = async function (el) {
     st.settings.sheet = el.dataset.panel || null;
     st.settings.securityMsg = null; st.settings.deleteMsg = null;
+    // Keep Blocked accounts / Muted authors fresh when the sheet opens.
+    if (st.settings.sheet === 'blocked' && C2.friends && C2.friends.load) {
+      try { await C2.friends.load(); } catch (e) { /* ignore */ }
+    }
     await C2.rerenderKeepScroll();
     var sheet = document.querySelector('.sheet');
     if (sheet) { try { sheet.focus(); } catch (e) { /* ignore */ } }

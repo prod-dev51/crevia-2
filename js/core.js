@@ -82,6 +82,9 @@
     creviBotOpen: false,
     drawerStatsTab: 'views',
     admin: { tab: 'queue', queueFilter: 'pending', memberPanel: null, flash: null },
+    friends: { supported: true, loaded: false, friends: [], received: [], sent: [], blocked: [], muted: [], interests: [], profiles: {} },
+    friendsTab: 'friends',
+    feed: { tab: 'recommended', rows: [], error: null, sheetOpen: false, loading: false },
     booted: false
   };
 
@@ -316,6 +319,12 @@
         return (window.C2_I18N && window.C2_I18N.t) ? window.C2_I18N.t('country.error.' + ck[i], m) : m;
       }
     }
+    var fk = ['not_active_member','cannot_friend_self','invalid_message','friend_request_blocked','already_friends','friend_request_already_pending','friend_request_cooldown','friend_request_pending_limit','friend_request_rate_limited','friend_request_not_found','not_request_recipient','not_request_sender','friend_request_not_pending','not_friends','cannot_block_self','cannot_mute_self','invalid_interest_kind','invalid_interest_value','too_many_interests','post_not_found','invalid_feed_tab'];
+    for (var j = 0; j < fk.length; j++) {
+      if (l.indexOf(fk[j]) >= 0) {
+        return (window.C2_I18N && window.C2_I18N.t) ? window.C2_I18N.t('friend.error.' + fk[j], m) : m;
+      }
+    }
     return m || 'Something went wrong.';
   };
 
@@ -412,6 +421,9 @@
     st.authError = null; st.captcha = null;
     st.drawerOpen = false; st._drawerShown = false;
     st.creviBotOpen = false;
+    if (C2.friends && C2.friends.reset) C2.friends.reset();
+    if (C2.feed && C2.feed.reset) C2.feed.reset();
+    st.friendsTab = 'friends';
     if (C2.clearDrawer) C2.clearDrawer();
     if (C2.renderCreviBot) C2.renderCreviBot();
   };
@@ -480,6 +492,8 @@
       // Updates st.profile.country_code / country_status before the first render.
       if (C2.country && C2.country.check) { try { await C2.country.check(); } catch (e) { /* never break load */ } }
     }
+    // Mutual friends + content interests summary (badges in nav/drawer). Never breaks load.
+    if (C2.friends && C2.friends.load) { try { await C2.friends.load(); } catch (e) { /* ignore */ } }
   };
 
   C2.gate = function () {
@@ -498,7 +512,8 @@
     return { kind: 'request', request: req };
   };
 
-  var PUBLIC_TABS = ['/home', '/explore', '/write', '/following', '/alerts', '/search'];
+  var PUBLIC_TABS = ['/home', '/explore', '/write', '/friends', '/alerts', '/search'];
+  var LEGACY_ROUTES = { 'following': '/friends' };
   var GATE_ALLOWED = {
     'suspended': ['/suspended', '/settings'].concat(PUBLIC_TABS),
     'pending': ['/pending', '/settings'].concat(PUBLIC_TABS),
@@ -527,6 +542,8 @@
     var st = C2.state;
     var seq = ++st.renderSeq;
     var route = C2.parseRoute();
+    // Legacy one-way "Following" route → mutual Friends
+    if (LEGACY_ROUTES[route.parts[0]]) { C2.redirectTo(LEGACY_ROUTES[route.parts[0]]); return; }
     C2.renderTopbar();
 
     if (!st.sb) {
@@ -609,7 +626,7 @@
       case '/home': return C2.views.home ? C2.views.home() : C2.views.auth('signin');
       case '/explore': return C2.views.explore ? C2.views.explore() : C2.views.auth('signin');
       case '/write': return C2.views.write ? C2.views.write() : C2.views.auth('signin');
-      case '/following': return C2.views.following ? C2.views.following() : C2.views.auth('signin');
+      case '/friends': return C2.views.friends ? C2.views.friends() : C2.views.auth('signin');
       case '/alerts': return C2.views.alerts ? C2.views.alerts() : C2.views.auth('signin');
       case '/search': return C2.views.search ? C2.views.search() : C2.views.auth('signin');
       default: C2.redirectTo(GATE_DEFAULT[g.kind] || '/home');
@@ -627,7 +644,7 @@
     { path: '/home', key: 'nav.home', ico: C2.icon('bee-home', 20) },
     { path: '/explore', key: 'nav.explore', ico: C2.icon('compass', 20) },
     { path: '/write', key: 'nav.write', ico: C2.icon('square-pen', 20) },
-    { path: '/following', key: 'nav.following', ico: C2.icon('users', 20) },
+    { path: '/friends', key: 'nav.friends', ico: C2.icon('users', 20) },
     { path: '/alerts', key: 'nav.alerts', ico: C2.icon('bell', 20) }
   ];
   C2.NAV_TABS = NAV_TABS;
@@ -656,7 +673,12 @@
     if (bottom) {
       bottom.innerHTML = NAV_TABS.map(function (tb) {
         var on = route.path === tb.path;
-        var badge = (tb.path === '/alerts' && st.unreadCount > 0) ? '<span class="bnav-badge" aria-label="' + esc(st.unreadCount) + ' unread">' + (st.unreadCount > 9 ? '9+' : st.unreadCount) + '</span>' : '';
+        var badge = '';
+        if (tb.path === '/alerts' && st.unreadCount > 0) badge = '<span class="bnav-badge" aria-label="' + esc(st.unreadCount) + ' unread">' + (st.unreadCount > 9 ? '9+' : st.unreadCount) + '</span>';
+        else if (tb.path === '/friends' && st.friends && st.friends.received && st.friends.received.length > 0) {
+          var frn = st.friends.received.length;
+          badge = '<span class="bnav-badge" data-friend-badge="1" aria-label="' + esc(frn) + ' friend requests">' + (frn > 9 ? '9+' : frn) + '</span>';
+        }
         return '<a class="bnav-link' + (on ? ' active' : '') + '" href="#' + tb.path + '"' + (on ? ' aria-current="page"' : '') + ' data-nav-tab="' + tb.path + '"><span class="bnav-ico">' + tb.ico + badge + '</span><span class="bnav-label">' + esc(t(tb.key)) + '</span></a>';
       }).join('');
       bottom.hidden = !st.session;
@@ -1013,6 +1035,11 @@
       if (C2.state.settings && C2.state.settings.sheet) {
         C2.state.settings.sheet = null;
         if (C2.parseRoute().parts[0] === 'settings') C2.rerenderKeepScroll();
+        return;
+      }
+      if (C2.state.feed && C2.state.feed.sheetOpen) {
+        C2.state.feed.sheetOpen = false;
+        if (C2.parseRoute().parts[0] === 'home') C2.rerenderKeepScroll();
       }
     });
   }

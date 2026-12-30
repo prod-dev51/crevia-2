@@ -7,6 +7,7 @@
   var C2 = window.C2;
   var esc = C2.esc;
   var st = C2.state;
+  function t(key, fallback, vars) { return window.C2_I18N.t(key, fallback, vars); }
 
   var FREE_PERKS = [
     ['50 MB', 'storage quota per account'],
@@ -317,7 +318,26 @@
         if (blog) C2.trackBlogView(blog, h);
       }
       if (!st.adConfig) { await C2.ads.load(); }
+      // Refresh the mutual-friend state so the profile friend button is never stale.
+      if (st.session && C2.friends && C2.friends.load) { try { await C2.friends.load(); } catch (e) { /* ignore */ } }
       var isOwner = !!(st.profile && String(st.profile.id) === String(prof.id));
+
+      // Mutual friend bar — signed-in visitors only (never on your own blog).
+      var friendBar = '';
+      if (st.session && !isOwner && C2.friends && st.profile) {
+        var rel = C2.friends.relation(prof.id);
+        var fh = esc(prof.handle || '');
+        var barText = rel.state === 'friends' ? t('friends.bar.friends', 'You and @{handle} are friends — their public and friends-only posts appear in your Friends feed.', { handle: fh })
+          : rel.state === 'pending_out' ? t('friends.bar.pendingOut', 'Request sent — it becomes a friendship when @{handle} accepts.', { handle: fh })
+          : rel.state === 'pending_in' ? t('friends.bar.pendingIn', '@{handle} sent you a friend request — accept to become mutual friends.', { handle: fh })
+          : rel.state === 'blocked' ? t('friends.bar.blocked', 'You blocked @{handle}. They can’t send friend requests and their posts are hidden from your feed.', { handle: fh })
+          : t('friends.bar.hint', 'Friends are mutual on Crevia — a request becomes a friendship only when @{handle} accepts.', { handle: fh });
+        friendBar = '<div class="friend-action-bar" data-friend-bar="1" data-uid="' + esc(prof.id) + '" data-friend-state="' + esc(rel.state) + '">' +
+          '<div class="friend-action-text"><strong>' + esc(t('friends.bar.title', 'Friends are mutual')) + '</strong>' +
+          '<span class="muted small">' + esc(barText) + '</span></div>' +
+          '<div class="friend-action-btns" data-friend-actions="1">' + C2.friends.friendButtonHtml(prof) + C2.friends.blockButtonHtml(prof) + '</div>' +
+        '</div>';
+      }
 
       var postBottom = C2.ads.renderSlot('post_bottom');
       var sidebar = C2.ads.renderSlot('desktop_sidebar', { desktopOnly: true });
@@ -341,13 +361,14 @@
               '<div class="title-row"><h1>' + esc(prof.display_name || prof.handle) + '</h1>' + (C2.country ? C2.country.badge(prof) : '') + '<span class="handle-pill">@' + esc(prof.handle) + '</span></div>' +
               (prof.bio ? '<p class="bio-line">' + esc(prof.bio) + '</p>' : '') +
               '<p class="muted small">Member since ' + C2.timeHtml(prof.created_at, false) + '</p>' +
+              friendBar +
               (blog
                 ? '<div class="public-blog-block"><p class="eyebrow">Personal blog</p><h2>' + esc(blog.name) + '</h2>' +
                     (blog.tagline ? '<p class="tagline">' + esc(blog.tagline) + '</p>' : '') +
                     (blog.description ? '<p class="pre-wrap">' + esc(blog.description) + '</p>' : '') +
                     '<p class="help">Slug: <code>' + esc(blog.slug) + '</code></p></div>'
                 : '<div class="info-box soft">This member’s blog is not public yet.</div>') +
-              '<div class="info-box soft"><strong>Posts are coming in Phase 2.</strong> This public page already shows the member’s profile and blog details — writing, photos and comments arrive next.</div>' +
+              '<div class="info-box soft"><strong>Writing from this blog appears in the Home feed.</strong> Public posts show up for everyone; friends-only posts open up once you and @' + esc(prof.handle) + ' are mutual friends.</div>' +
               (C2.country ? C2.country.previewHtml(prof) : '') +
               '<div class="btn-row">' + cta + '</div>' +
             '</div>' +

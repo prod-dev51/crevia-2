@@ -1,8 +1,10 @@
 /* =============================================================================
  * Crevia 2.0 — navigation views + Hamburger menu personal dashboard drawer
- * Bottom tabs: Home · Explore · Write · Following · Alerts
+ * Bottom tabs: Home · Explore · Write · Friends · Alerts
  * Drawer: profile + real visitor stats (free for all) · quick actions · blog
  *         stats (7-day chart) · content · service menu · language/theme
+ * Home is the content-based post feed (js/feed.js); Explore & Search filter by
+ * Country AND Interest Category / Tag. No people suggestions anywhere.
  * ========================================================================== */
 (function () {
   'use strict';
@@ -40,8 +42,22 @@
       var blogs = blogsRes.data || [];
       var byOwner = {};
       blogs.forEach(function (b) { byOwner[b.owner_id] = b; });
+      // Content topics per blog (from published PUBLIC posts) — used only for the
+      // Interest Category / Tag filters, never for people suggestions.
+      var topics = {};
+      try {
+        var postsRes = await sb.from('posts').select('author_id,category,tags').eq('status', 'published').eq('visibility', 'public').limit(500);
+        if (!postsRes.error) {
+          (postsRes.data || []).forEach(function (po) {
+            var tp = topics[po.author_id] || (topics[po.author_id] = { categories: [], tags: [] });
+            if (po.category && tp.categories.indexOf(po.category) < 0) tp.categories.push(po.category);
+            (po.tags || []).forEach(function (tg) { if (tp.tags.indexOf(tg) < 0) tp.tags.push(tg); });
+          });
+        }
+      } catch (e2) { /* topics are optional */ }
       return (profRes.data || []).map(function (p) {
-        return { profile: p, blog: byOwner[p.id] || null };
+        var tp = topics[p.id] || { categories: [], tags: [] };
+        return { profile: p, blog: byOwner[p.id] || null, categories: tp.categories, tags: tp.tags };
       }).filter(function (x) { return !!x.blog; });
     } catch (e) { return []; }
   };
@@ -50,18 +66,37 @@
     var p = item.profile; var b = item.blog;
     var verified = C2.country && C2.country.isVerified(p);
     var badge = C2.country ? C2.country.badge(p) : '';
-    return '<a class="blog-card card" href="#/u/' + encodeURIComponent(p.handle) + '" data-country-card="1" data-country-code="' + esc(verified ? String(p.country_code).toUpperCase() : '') + '" data-country-verified="' + (verified ? 'true' : 'false') + '">' +
+    var topicChips = '';
+    if (item.categories && item.categories.length) {
+      var firstCat = item.categories[0];
+      topicChips = '<span class="topic-chip topic-category" data-category="' + esc(firstCat) + '">' + esc(C2.friends ? C2.friends.categoryLabel(firstCat) : firstCat) + '</span>';
+      (item.tags || []).slice(0, 2).forEach(function (tg) {
+        topicChips += ' <span class="topic-chip topic-tag" data-tag="' + esc(tg) + '">#' + esc(tg) + '</span>';
+      });
+    }
+    var card = '<a class="blog-card card" href="#/u/' + encodeURIComponent(p.handle) + '" data-country-card="1" data-country-code="' + esc(verified ? String(p.country_code).toUpperCase() : '') + '" data-country-verified="' + (verified ? 'true' : 'false') + '">' +
       '<div class="blog-card-top">' + C2.avatarHtml(p, 'avatar-md') +
         '<div class="blog-card-who"><span class="blog-card-name"><strong>' + esc(p.display_name || p.handle) + '</strong>' + badge + '</span><span class="muted small">@' + esc(p.handle) + '</span></div>' +
       '</div>' +
       '<h3>' + esc(b.name) + '</h3>' +
       (b.tagline ? '<p class="tagline">' + esc(b.tagline) + '</p>' : '') +
+      (topicChips ? '<p class="blog-card-topics">' + topicChips + '</p>' : '') +
       (p.bio ? '<p class="muted small clamp-2">' + esc(p.bio) + '</p>' : '') +
     '</a>';
+    // Mutual friend button on blog cards (signed-in members only — never on your own card)
+    var friendBtn = (C2.friends && st.session) ? C2.friends.friendButtonHtml(p, { size: 'sm' }) : '';
+    if (!friendBtn) return card;
+    var rel = C2.friends.relation(p.id);
+    return '<div class="blog-card-wrap" data-author-id="' + esc(p.id) + '" data-friend-state="' + esc(rel.state) + '">' + card +
+      '<div class="blog-card-action" data-card-action="friend">' + friendBtn + '</div></div>';
   }
 
   function countryFilterOf(scope) {
     var f = (st.countryFilter && st.countryFilter[scope]) || 'all';
+    return f;
+  }
+  function topicFilterOf(scope) {
+    var f = (st.topicFilter && st.topicFilter[scope]) || 'all';
     return f;
   }
 
@@ -77,10 +112,75 @@
     return codes;
   }
 
-  function exploreCardsHtml(list, filter) {
-    var filtered = list.filter(function (it) { return C2.country.matches(it.profile, filter); });
-    if (!filtered.length) return '<div class="card empty-card"><p class="empty">' + esc(filter === 'all' ? t('explore.empty') : t('country.filter.empty')) + '</p></div>';
+  function presentTopics(list) {
+    var cats = [], tags = [];
+    (list || []).forEach(function (it) {
+      (it.categories || []).forEach(function (c) { if (cats.indexOf(c) < 0) cats.push(c); });
+      (it.tags || []).forEach(function (tg) { if (tags.indexOf(tg) < 0) tags.push(tg); });
+    });
+    var order = (C2.friends && C2.friends.CATEGORIES) ? C2.friends.CATEGORIES : [];
+    cats.sort(function (a, b) {
+      var ia = order.indexOf(a), ib = order.indexOf(b);
+      if (ia < 0) ia = 999; if (ib < 0) ib = 999;
+      return ia - ib || String(a).localeCompare(String(b));
+    });
+    tags.sort();
+    return { categories: cats, tags: tags };
+  }
+
+  function matchesTopic(it, topic) {
+    if (!topic || topic === 'all') return true;
+    var i = topic.indexOf(':');
+    var kind = i > 0 ? topic.slice(0, i) : 'category';
+    var val = i > 0 ? topic.slice(i + 1) : topic;
+    if (kind === 'tag') return (it.tags || []).indexOf(val) >= 0;
+    return (it.categories || []).indexOf(val) >= 0;
+  }
+
+  function topicSelectHtml(scope, selected, list) {
+    var pt = presentTopics(list);
+    var opts = ['<option value="all"' + (selected === 'all' ? ' selected' : '') + '>' + esc(t('topic.filter.all', 'All topics')) + '</option>'];
+    if (pt.categories.length) {
+      opts.push('<optgroup label="' + esc(t('topic.filter.categories', 'Categories')) + '">');
+      pt.categories.forEach(function (c) {
+        var v = 'category:' + c;
+        opts.push('<option value="' + esc(v) + '"' + (selected === v ? ' selected' : '') + '>' + esc(C2.friends ? C2.friends.categoryLabel(c) : c) + '</option>');
+      });
+      opts.push('</optgroup>');
+    }
+    if (pt.tags.length) {
+      opts.push('<optgroup label="' + esc(t('topic.filter.tags', 'Tags')) + '">');
+      pt.tags.forEach(function (tg) {
+        var v = 'tag:' + tg;
+        opts.push('<option value="' + esc(v) + '"' + (selected === v ? ' selected' : '') + '>#' + esc(tg) + '</option>');
+      });
+      opts.push('</optgroup>');
+    }
+    return '<select class="input topic-filter-select" id="' + esc(scope) + '-topic-filter" data-change="topic-filter" data-scope="' + esc(scope) + '" aria-label="' + esc(t('topic.filter.label', 'Filter by interest category or tag')) + '">' + opts.join('') + '</select>';
+  }
+
+  function filterExplore(list) {
+    var cf = countryFilterOf('explore'); var tf = topicFilterOf('explore');
+    return (list || []).filter(function (it) { return C2.country.matches(it.profile, cf) && matchesTopic(it, tf); });
+  }
+
+  function exploreCardsHtml(list) {
+    var cf = countryFilterOf('explore'); var tf = topicFilterOf('explore');
+    var filtered = filterExplore(list);
+    if (!filtered.length) {
+      var msg = tf !== 'all' ? t('explore.emptyFiltered', 'No public blogs match these interest filters yet.')
+        : (cf === 'all' ? t('explore.empty') : t('country.filter.empty'));
+      return '<div class="card empty-card"><p class="empty">' + esc(msg) + '</p></div>';
+    }
     return filtered.map(blogCardHtml).join('');
+  }
+
+  function renderExploreList() {
+    var list = st._exploreList || [];
+    var box = document.getElementById('explore-list');
+    if (box) box.innerHTML = exploreCardsHtml(list);
+    var cnt = document.getElementById('explore-count');
+    if (cnt) cnt.innerHTML = C2.badge(t('country.filter.count', '{n} of {total} blogs', { n: filterExplore(list).length, total: list.length }), 'info');
   }
 
   function applySearch(qRaw) {
@@ -88,17 +188,21 @@
     if (!box) return;
     var q = String(qRaw || '').trim().toLowerCase();
     var cf = countryFilterOf('search');
-    if (!q && cf === 'all') { box.innerHTML = '<p class="help">' + esc(t('search.hint')) + '</p>'; return; }
+    var tf = topicFilterOf('search');
+    if (!q && cf === 'all' && tf === 'all') { box.innerHTML = '<p class="help">' + esc(t('search.hint')) + '</p>'; return; }
     var list = (st._searchList || []).filter(function (item) {
       var p = item.profile; var b = item.blog;
       if (C2.country && !C2.country.matches(p, cf)) return false;
+      if (!matchesTopic(item, tf)) return false;
       if (!q) return true;
       return String(p.handle || '').toLowerCase().indexOf(q) >= 0 ||
         String(p.display_name || '').toLowerCase().indexOf(q) >= 0 ||
         String(b.name || '').toLowerCase().indexOf(q) >= 0 ||
-        String(b.tagline || '').toLowerCase().indexOf(q) >= 0;
+        String(b.tagline || '').toLowerCase().indexOf(q) >= 0 ||
+        (item.categories || []).join(' ').toLowerCase().indexOf(q) >= 0 ||
+        (item.tags || []).join(' ').toLowerCase().indexOf(q) >= 0;
     });
-    if (!list.length) { box.innerHTML = '<p class="empty">' + esc(q ? t('search.empty', null, { q: String(qRaw || '').trim() }) : t('country.filter.empty')) + '</p>'; return; }
+    if (!list.length) { box.innerHTML = '<p class="empty">' + esc(q ? t('search.empty', null, { q: String(qRaw || '').trim() }) : t('search.emptyFiltered', 'No public blogs match these filters yet.')) + '</p>'; return; }
     box.innerHTML = '<p class="help">' + esc(t('search.count', null, { n: list.length })) + '</p><div class="blog-grid">' + list.map(blogCardHtml).join('') + '</div>';
   }
 
@@ -111,28 +215,13 @@
 
   function ico(name, size) { return C2.icon(name, size || 20); }
 
+  /* Home = content-based Post Recommendation feed (js/feed.js).
+   * 4 tabs: Recommended · Friends · Popular · Latest — zero people suggestions. */
   C2.views.home = async function () {
     var seq = st.renderSeq;
     await ensureAdConfig();
-    var list = await C2.fetchPublicBlogs();
-    if (seq !== st.renderSeq) return;
-    var preview = list.slice(0, 3).map(blogCardHtml).join('');
-    var adSlot = C2.ads ? C2.ads.renderSlot('home_feed') : '';
-    var html = '<section class="home-page stack">' +
-      '<div class="card home-hero">' +
-        '<p class="eyebrow">' + esc(t('home.eyebrow')) + '</p>' +
-        '<h1>' + esc(t('home.title')) + '</h1>' +
-        '<p class="lede">' + esc(t('home.body')) + '</p>' +
-        '<div class="btn-row">' +
-          '<a class="btn primary" href="#/explore">' + esc(t('home.exploreCta')) + '</a>' +
-          (st.session ? '<button type="button" class="btn" data-action="drawer-open">' + esc(t('home.drawerCta')) + '</button>' : '<a class="btn" href="#/signup">' + esc(t('nav.signup')) + '</a>') +
-        '</div>' +
-      '</div>' +
-      adSlot +
-      '<div class="section-head"><h2>' + esc(t('home.latest')) + '</h2><a class="link-btn" href="#/explore">' + esc(t('home.viewAll')) + ico('arrow-right', 16) + '</a></div>' +
-      (preview ? '<div class="blog-grid">' + preview + '</div>' : '<div class="card empty-card"><p class="empty">' + esc(t('explore.empty')) + '</p></div>') +
-    '</section>';
-    C2.setMain(html);
+    if (C2.feed && C2.feed.view) { await C2.feed.view(seq); return; }
+    C2.setMain('<section class="home-page stack"><div class="card empty-card"><p class="empty">Feed unavailable.</p></div></section>');
   };
 
   C2.views.explore = async function () {
@@ -145,16 +234,19 @@
       var qc = String(route.query.country).trim();
       if (st.countryFilter) st.countryFilter.explore = qc.toLowerCase() === 'unverified' ? 'unverified' : qc.toUpperCase();
     }
+    if (!st.topicFilter) st.topicFilter = { explore: 'all', search: 'all' };
     st._exploreList = list;
     var filter = countryFilterOf('explore');
-    var cards = exploreCardsHtml(list, filter);
-    var filteredCount = list.filter(function (it) { return C2.country.matches(it.profile, filter); }).length;
+    var topic = topicFilterOf('explore');
+    var cards = exploreCardsHtml(list);
+    var filteredCount = filterExplore(list).length;
     var adSlot = C2.ads ? C2.ads.renderSlot('blog_list') : '';
     var countLabel = t('country.filter.count', '{n} of {total} blogs', { n: filteredCount, total: list.length });
     var html = '<section class="explore-page stack">' +
       '<header class="page-head"><div><p class="eyebrow">' + esc(t('explore.eyebrow')) + '</p><h1>' + esc(t('explore.title')) + '</h1><p class="muted">' + esc(t('explore.sub')) + '</p></div><span id="explore-count">' + C2.badge(countLabel, 'info') + '</span></header>' +
       '<div class="card country-filter-bar" data-country-filter-bar="explore">' +
         '<label class="field country-filter-field"><span class="label">' + esc(t('country.filter.label')) + '</span>' + C2.country.filterSelectHtml('explore', filter, presentCountryCodes(list)) + '</label>' +
+        '<label class="field country-filter-field topic-filter-field"><span class="label">' + esc(t('topic.filter.label')) + '</span>' + topicSelectHtml('explore', topic, list) + '</label>' +
         '<p class="help">' + esc(t('country.disclosure.scope')) + '</p>' +
       '</div>' +
       '<div id="explore-list" class="blog-grid">' + cards + '</div>' +
@@ -169,12 +261,20 @@
     if (!st.countryFilter) st.countryFilter = { explore: 'all', search: 'all' };
     st.countryFilter[scope] = val;
     if (scope === 'explore') {
-      var list = st._exploreList || [];
-      var box = document.getElementById('explore-list');
-      if (box) box.innerHTML = exploreCardsHtml(list, val);
-      var filtered = list.filter(function (it) { return C2.country.matches(it.profile, val); }).length;
-      var cnt = document.getElementById('explore-count');
-      if (cnt) cnt.innerHTML = C2.badge(t('country.filter.count', '{n} of {total} blogs', { n: filtered, total: list.length }), 'info');
+      renderExploreList();
+    } else {
+      var input = document.getElementById('search-input');
+      applySearch(input ? input.value : '');
+    }
+  };
+
+  C2.actions['topic-filter'] = function (el) {
+    var scope = el.dataset.scope === 'search' ? 'search' : 'explore';
+    var val = el.value || 'all';
+    if (!st.topicFilter) st.topicFilter = { explore: 'all', search: 'all' };
+    st.topicFilter[scope] = val;
+    if (scope === 'explore') {
+      renderExploreList();
     } else {
       var input = document.getElementById('search-input');
       applySearch(input ? input.value : '');
@@ -190,23 +290,8 @@
     '</section>');
   };
 
-  C2.views.following = function () {
-    var me = st.profile || { display_name: t('country.preview.followerName'), handle: 'member', country_status: 'unverified', country_code: null };
-    var badge = C2.country ? C2.country.badge(me) : '';
-    C2.setMain('<section class="stack narrow">' +
-      '<div class="center-card card coming-card"><div class="big-icon" aria-hidden="true">' + ico('users', 22) + '</div>' +
-      '<p class="eyebrow">' + esc(t('following.eyebrow')) + '</p><h1>' + esc(t('following.title')) + ' · ' + C2.badge(t('common.comingSoon'), 'neutral') + '</h1>' +
-      '<p class="muted">' + esc(t('following.empty')) + '</p><p class="help">' + esc(t('following.body')) + '</p>' +
-      '<div class="btn-row center"><a class="btn primary" href="#/explore">' + esc(t('following.cta')) + '</a></div></div>' +
-      '<div class="card country-preview-card" data-country-preview="followers">' +
-        '<div class="card-head"><div><p class="eyebrow">' + esc(t('country.preview.soon')) + '</p><h2>' + esc(t('country.preview.follower')) + '</h2></div>' + C2.badge(t('common.comingSoon'), 'neutral') + '</div>' +
-        '<p class="help">' + esc(t('country.preview.sub')) + '</p>' +
-        '<ul class="country-preview-list">' +
-          '<li class="country-preview-row">' + C2.avatarHtml(me, 'avatar-sm') + '<span class="country-preview-name"><strong>' + esc(me.display_name || me.handle || t('country.preview.followerName')) + '</strong>' + badge + '</span><span class="muted small">@' + esc(me.handle || 'member') + '</span></li>' +
-        '</ul>' +
-      '</div>' +
-    '</section>');
-  };
+  /* The one-way Following feed is gone — /following redirects to the mutual Friends view. */
+  C2.views.following = function () { C2.redirectTo('/friends'); };
 
   C2.views.alerts = async function () {
     var seq = st.renderSeq;
@@ -218,8 +303,12 @@
     var unread = st.unreadCount;
     var list = rows.map(function (n) {
       var href = (n.link && /^\//.test(n.link)) ? ('#' + n.link) : null;
-      return '<article class="card notif-card' + (n.is_read ? ' is-read' : '') + '" data-notif-id="' + esc(n.id) + '">' +
-        '<header class="ticket-head"><h3>' + esc(n.title) + '</h3><span class="ticket-badges">' + C2.badge(n.type, n.type === 'support_ticket' ? 'warn' : n.type === 'signup_request' ? 'info' : 'neutral') +
+      var typeLabel = n.type === 'friend_request' ? t('alerts.type.friendRequest', 'Friend request')
+        : n.type === 'friend_accepted' ? t('alerts.type.friendAccepted', 'New friend') : n.type;
+      var typeKind = n.type === 'support_ticket' ? 'warn' : n.type === 'signup_request' ? 'info'
+        : n.type === 'friend_request' ? 'warn' : n.type === 'friend_accepted' ? 'ok' : 'neutral';
+      return '<article class="card notif-card' + (n.is_read ? ' is-read' : '') + '" data-notif-id="' + esc(n.id) + '" data-notif-type="' + esc(n.type) + '">' +
+        '<header class="ticket-head"><h3>' + esc(n.title) + '</h3><span class="ticket-badges">' + C2.badge(typeLabel, typeKind) +
         (n.is_read ? ' ' + C2.badge(t('alerts.read'), 'neutral') : ' ' + C2.badge(t('alerts.unread'), 'ok')) + '</span></header>' +
         (n.body ? '<p class="pre-wrap notif-body">' + esc(n.body) + '</p>' : '') +
         '<p class="ticket-meta">' + C2.timeHtml(n.created_at) + '</p>' +
@@ -254,7 +343,10 @@
       '<div class="card search-card">' +
         '<label class="field"><span class="label sr-only">' + esc(t('nav.search')) + '</span>' +
         '<span class="input-prefix"><span class="prefix" aria-hidden="true">' + ico('search', 18) + '</span><input class="input" id="search-input" type="search" autocomplete="off" placeholder="' + esc(t('search.placeholder')) + '" data-input="search-input" aria-label="' + esc(t('search.placeholder')) + '"></span></label>' +
-        '<div class="search-filter-row" data-country-filter-bar="search"><label class="field country-filter-field"><span class="label">' + esc(t('country.filter.label')) + '</span>' + C2.country.filterSelectHtml('search', countryFilterOf('search'), presentCountryCodes(list)) + '</label></div>' +
+        '<div class="search-filter-row" data-country-filter-bar="search" data-topic-filter-bar="search">' +
+          '<label class="field country-filter-field"><span class="label">' + esc(t('country.filter.label')) + '</span>' + C2.country.filterSelectHtml('search', countryFilterOf('search'), presentCountryCodes(list)) + '</label>' +
+          '<label class="field country-filter-field topic-filter-field"><span class="label">' + esc(t('topic.filter.label')) + '</span>' + topicSelectHtml('search', topicFilterOf('search'), list) + '</label>' +
+        '</div>' +
         '<div id="search-results" class="search-results" aria-live="polite"><p class="help">' + esc(t('search.hint')) + '</p></div>' +
       '</div>' +
     '</section>');
@@ -382,9 +474,11 @@
     var statusBadge = (p.status && p.status !== 'active') ? ' ' + C2.statusBadge(p.status) : '';
 
     // Quick actions (5 items): soft gray circle + centered Lucide line icon + label
+    var friendReq = (st.friends && st.friends.received) ? st.friends.received.length : 0;
+    var friendCount = (st.friends && st.friends.friends) ? st.friends.friends.length : 0;
     var quick = '<nav class="drawer-quick" aria-label="' + esc(t('drawer.quickActions')) + '">' +
       '<a class="qact" href="#/alerts"><span class="qact-ico" aria-hidden="true">' + ico('bell', 20) + (st.unreadCount > 0 ? '<span class="qact-badge">' + st.unreadCount + '</span>' : '') + '</span><span class="qact-label">' + esc(t('drawer.qa.alerts')) + '</span></a>' +
-      '<button type="button" class="qact" data-action="drawer-coming-soon" data-label="' + esc(t('drawer.qa.followers')) + '"><span class="qact-ico" aria-hidden="true">' + ico('users', 20) + '</span><span class="qact-label">' + esc(t('drawer.qa.followers')) + '</span><span class="qact-soon">' + esc(t('common.comingSoon')) + '</span></button>' +
+      '<a class="qact" href="#/friends" data-drawer-friends="1"><span class="qact-ico" aria-hidden="true">' + ico('users', 20) + (friendReq > 0 ? '<span class="qact-badge" data-friend-request-badge="1">' + friendReq + '</span>' : '') + '</span><span class="qact-label">' + esc(t('drawer.qa.friends')) + '</span>' + (friendCount > 0 ? '<span class="qact-sub">' + friendCount + '</span>' : '') + '</a>' +
       '<button type="button" class="qact" data-action="drawer-scroll-stats"><span class="qact-ico" aria-hidden="true">' + ico('chart-line', 20) + '</span><span class="qact-label">' + esc(t('drawer.qa.stats')) + '</span></button>' +
       '<a class="qact" href="' + blogHref + '"><span class="qact-ico" aria-hidden="true">' + ico('notebook-pen', 20) + '</span><span class="qact-label">' + esc(t('drawer.qa.myBlog')) + '</span></a>' +
       '<button type="button" class="qact" data-action="drawer-goto" data-path="/write"><span class="qact-ico" aria-hidden="true">' + ico('pen-line', 20) + '</span><span class="qact-label">' + esc(t('drawer.qa.write')) + '</span><span class="qact-soon">' + esc(t('common.comingSoon')) + '</span></button>' +
