@@ -18,6 +18,7 @@
     ['inbox', 'Inbox & Tickets'],
     ['ads', 'Ads & Monetization'],
     ['audit', 'Audit Log'],
+    ['crevibot', 'CreviBot AI'],
     ['guardian', 'Crevia Guardian']
   ];
 
@@ -178,6 +179,7 @@
   C2.views.admin = async function (tab, seq) {
     if (TABS.map(function (t) { return t[0]; }).indexOf(tab) < 0) tab = 'queue';
     st.admin.tab = tab;
+    if (tab === 'crevibot' && C2.crevibotAdmin) return C2.crevibotAdmin.view(seq);
     var sb = st.sb;
     C2.setMain('<div class="loading-card card" role="status"><span class="spinner" aria-hidden="true"></span><span>Loading admin console…</span></div>');
 

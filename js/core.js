@@ -44,6 +44,7 @@
     profilePrefsSupported: true,
     countrySupported: true,
     publicCountrySupported: true,
+    officialSupported: true,
     avatarKeySupported: true,
     publicAvatarKeySupported: true,
     blogPanel: null,
@@ -457,6 +458,7 @@
     st.authError = null; st.captcha = null;
     st.drawerOpen = false; st._drawerShown = false;
     st.creviBotOpen = false;
+    if (C2.crevibotReset) C2.crevibotReset();
     if (C2.friends && C2.friends.reset) C2.friends.reset();
     if (C2.feed && C2.feed.reset) C2.feed.reset();
     st.friendsTab = 'friends';
@@ -475,6 +477,7 @@
       if (st.profilePrefsSupported) extra += ',user_preferences';
       if (st.countrySupported) extra += ',country_code,country_status,country_updated_at';
       if (st.avatarKeySupported) extra += ',default_avatar_key';
+      if (st.officialSupported) extra += ',official_role,is_verified,verified_kind,account_type';
       if (st.onThisDaySupported) extra += ',on_this_day_enabled';
       var r = await st.sb.from('profiles').select(cols + extra).eq('id', uid).maybeSingle();
       if (!r.error) return r;
@@ -483,6 +486,7 @@
       if (missing && st.profilePrefsSupported && msg.indexOf('user_preferences') >= 0) { st.profilePrefsSupported = false; continue; }
       if (missing && st.countrySupported && /country_/.test(msg)) { st.countrySupported = false; continue; }
       if (missing && st.avatarKeySupported && msg.indexOf('default_avatar_key') >= 0) { st.avatarKeySupported = false; continue; }
+      if (missing && st.officialSupported && /official_role|is_verified|verified_kind|account_type/.test(msg)) { st.officialSupported = false; continue; }
       if (missing && st.onThisDaySupported && msg.indexOf('on_this_day_enabled') >= 0) { st.onThisDaySupported = false; continue; }
       return r;
     }
@@ -628,6 +632,12 @@
       }
       if (seq !== st.renderSeq) return;
       C2.renderTopbar();
+    }
+
+    if (route.parts[0] === 'c') {
+      if (C2.views.officialBlog) return C2.views.officialBlog(route.parts[1] || 'crevibot', seq);
+      C2.redirectTo('/');
+      return;
     }
 
     if (!st.session) {

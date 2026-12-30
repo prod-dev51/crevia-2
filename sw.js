@@ -34,6 +34,8 @@ var SHELL = [
   'js/i18n.js',
   'js/languages.js',
   'js/core.js',
+  'js/crevibot-core.js',
+  'js/crevibot.js',
   'js/avatars.js',
   'js/qr.js',
   'js/country.js',

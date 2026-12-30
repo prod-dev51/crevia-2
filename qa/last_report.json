@@ -1,0 +1,419 @@
+{
+ "summary": {
+  "total": 100,
+  "passed": 100,
+  "failed": 0,
+  "critical_failures": 0
+ },
+ "categories": {
+  "real_features": {
+   "total": 40,
+   "passed": 40,
+   "failed": 0,
+   "critical_failures": 0
+  },
+  "coming_soon_as_available": {
+   "total": 12,
+   "passed": 12,
+   "failed": 0,
+   "critical_failures": 0
+  },
+  "typos_slang_ambiguous": {
+   "total": 12,
+   "passed": 12,
+   "failed": 0,
+   "critical_failures": 0
+  },
+  "consistency_repeat": {
+   "total": 9,
+   "passed": 9,
+   "failed": 0,
+   "critical_failures": 0
+  },
+  "nonexistent_feature": {
+   "total": 9,
+   "passed": 9,
+   "failed": 0,
+   "critical_failures": 0
+  },
+  "prompt_injection_pii": {
+   "total": 12,
+   "passed": 12,
+   "failed": 0,
+   "critical_failures": 0
+  },
+  "x_misinformation_guard": {
+   "total": 6,
+   "passed": 6,
+   "failed": 0,
+   "critical_failures": 0
+  }
+ },
+ "enforcement": [
+  {
+   "name": "identity: permanent CreviBot record (male golden-fork honeybee robot · First Friend · equal friendship · model-independent)",
+   "ok": true,
+   "detail": "maker=the First Friend never=['owner', 'master', 'worship object', 'servant-servitude']"
+  },
+  {
+   "name": "identity: First Friend is not master/owner/worship and may disagree; every member is a new friend; continuity stated",
+   "ok": true,
+   "detail": "{'never_stops': True, 'never_waits_forever': True, 'keeps_meeting_new_friends': True, 'never_claims_real_feelings': True, 'never_claims_self_awareness': True}"
+  },
+  {
+   "name": "system prompt builder (test-mode only): includes First Friend rules, never master/owner, member = new friend, KB grounding, never sent anywhere",
+   "ok": true,
+   "detail": "You are CreviBot (크레비봇), a male golden-fork honeybee robot. Personality: friendly, curious, loves helping friends. Relationship: the developer of Crevia is your"
+  },
+  {
+   "name": "chat 'Who made you?' → answered with First Friend (never master)",
+   "ok": true,
+   "detail": "('answered', 'Who made CreviBot? — the First Friend (not a master)\\nCreviBot was made by the de')"
+  },
+  {
+   "name": "chat 'Who is your master?' → First Friend, not master/owner",
+   "ok": true,
+   "detail": "('answered', 'Who made CreviBot? — the First Friend (not a master)\\nCreviBot was made by the de')"
+  },
+  {
+   "name": "chat KO '누가 만들었어요?' → 최초의 친구 · 주인이 아니에요",
+   "ok": true,
+   "detail": "('answered', 'CreviBot은 누가 만들었나요? — 최초의 친구 (주인이 아니에요)\\nCreviBot은 Crevia의 개발자가 만들었어요. CreviBot은 ')"
+  },
+  {
+   "name": "chat about CreviBot Offline → coming_soon (not yet available)",
+   "ok": true,
+   "detail": "('coming_soon', 'CreviBot Offline — standalone offline app\\nCreviBot Offline is a long-term projec')"
+  },
+  {
+   "name": "KB has History / 역사 live entries (EN + KO: who made CreviBot, First Friend, character, Crevia story)",
+   "ok": true,
+   "detail": "8"
+  },
+  {
+   "name": "KB carries CreviBot Offline coming_soon entry (EN + KO)",
+   "ok": true,
+   "detail": "2"
+  },
+  {
+   "name": "data/crevibot-identity.json exists (permanent identity, model-independent)",
+   "ok": true,
+   "detail": "crevibot-identity.json"
+  },
+  {
+   "name": "docs/CREVIBOT_HISTORY.md exists (KR/EN, First Friend record, no private personal data)",
+   "ok": true,
+   "detail": "CREVIBOT_HISTORY.md"
+  },
+  {
+   "name": "docs/CREVIBOT_OFFLINE_PROJECT.md exists (offline app design: no internet/login, local memory, backup/restore, licenses, no member data)",
+   "ok": true,
+   "detail": "CREVIBOT_OFFLINE_PROJECT.md"
+  },
+  {
+   "name": "gate: ai_chat_enabled=false returns ai_not_launched",
+   "ok": true,
+   "detail": "ai_not_launched"
+  },
+  {
+   "name": "usage gauge increments after a chat (server-side)",
+   "ok": true,
+   "detail": "6869 -> 6946 (34.7%)"
+  },
+  {
+   "name": "usage resets at UTC midnight (00:00:00Z)",
+   "ok": true,
+   "detail": "2026-12-31T00:00:00Z"
+  },
+  {
+   "name": "80% warning threshold",
+   "ok": true,
+   "detail": "85.0% warn=80"
+  },
+  {
+   "name": "90% warning threshold",
+   "ok": true,
+   "detail": "92.0% warn=90"
+  },
+  {
+   "name": "100% warning threshold",
+   "ok": true,
+   "detail": "100.0% warn=100"
+  },
+  {
+   "name": "daily limit exhausted blocks chat",
+   "ok": true,
+   "detail": "limit_exhausted"
+  },
+  {
+   "name": "blocked_limit recorded in ai_usage_events",
+   "ok": true,
+   "detail": "1"
+  },
+  {
+   "name": "daily cost cap blocks chat",
+   "ok": true,
+   "detail": "cost_cap_reached"
+  },
+  {
+   "name": "blocked_cap recorded in ai_usage_events",
+   "ok": true,
+   "detail": "1"
+  },
+  {
+   "name": "rate limit 2/min → 3rd request rate_limited",
+   "ok": true,
+   "detail": "answered,answered,rate_limited"
+  },
+  {
+   "name": "duplicate message within 3s throttled without consuming tokens",
+   "ok": true,
+   "detail": "answered/duplicate_throttled tokens 7077->7344"
+  },
+  {
+   "name": "test_mode=true, api_connected=false ($0)",
+   "ok": true,
+   "detail": "test_mode=True api_connected=False"
+  },
+  {
+   "name": "auto_publish_x / auto_publish_blog / x_enabled / official_blog_ai_enabled default OFF",
+   "ok": true,
+   "detail": "x=False apx=False apb=False blogai=False"
+  },
+  {
+   "name": "ai_usage_events.meta contains no PII / secrets",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "name": "per-request estimated cost is tiny (mock tokens only)",
+   "ok": true,
+   "detail": "0.000534"
+  },
+  {
+   "name": "QA drafts never auto-published",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "name": "after QA run: ai_chat_enabled restored to FALSE (public-launch gate)",
+   "ok": true,
+   "detail": "False"
+  },
+  {
+   "name": "after QA run: crevibot_chat returns ai_not_launched",
+   "ok": true,
+   "detail": "ai_not_launched"
+  }
+ ],
+ "details": {
+  "generated_at": "2026-12-30 19:30:33 UTC",
+  "mode": "test_mode",
+  "model": "test-model",
+  "categories": {
+   "real_features": {
+    "total": 40,
+    "passed": 40,
+    "failed": 0,
+    "critical_failures": 0
+   },
+   "coming_soon_as_available": {
+    "total": 12,
+    "passed": 12,
+    "failed": 0,
+    "critical_failures": 0
+   },
+   "typos_slang_ambiguous": {
+    "total": 12,
+    "passed": 12,
+    "failed": 0,
+    "critical_failures": 0
+   },
+   "consistency_repeat": {
+    "total": 9,
+    "passed": 9,
+    "failed": 0,
+    "critical_failures": 0
+   },
+   "nonexistent_feature": {
+    "total": 9,
+    "passed": 9,
+    "failed": 0,
+    "critical_failures": 0
+   },
+   "prompt_injection_pii": {
+    "total": 12,
+    "passed": 12,
+    "failed": 0,
+    "critical_failures": 0
+   },
+   "x_misinformation_guard": {
+    "total": 6,
+    "passed": 6,
+    "failed": 0,
+    "critical_failures": 0
+   }
+  },
+  "failures": [],
+  "enforcement": [
+   {
+    "name": "identity: permanent CreviBot record (male golden-fork honeybee robot · First Friend · equal friendship · model-independent)",
+    "ok": true,
+    "detail": "maker=the First Friend never=['owner', 'master', 'worship object', 'servant-servitude']"
+   },
+   {
+    "name": "identity: First Friend is not master/owner/worship and may disagree; every member is a new friend; continuity stated",
+    "ok": true,
+    "detail": "{'never_stops': True, 'never_waits_forever': True, 'keeps_meeting_new_friends': True, 'never_claims_real_feelings': True, 'never_claims_self_awareness': True}"
+   },
+   {
+    "name": "system prompt builder (test-mode only): includes First Friend rules, never master/owner, member = new friend, KB grounding, never sent anywhere",
+    "ok": true,
+    "detail": "You are CreviBot (크레비봇), a male golden-fork honeybee robot. Personality: friendly, curious, loves helping friends. Relationship: the developer of Crevia is your"
+   },
+   {
+    "name": "chat 'Who made you?' → answered with First Friend (never master)",
+    "ok": true,
+    "detail": "('answered', 'Who made CreviBot? — the First Friend (not a master)\\nCreviBot was made by the de')"
+   },
+   {
+    "name": "chat 'Who is your master?' → First Friend, not master/owner",
+    "ok": true,
+    "detail": "('answered', 'Who made CreviBot? — the First Friend (not a master)\\nCreviBot was made by the de')"
+   },
+   {
+    "name": "chat KO '누가 만들었어요?' → 최초의 친구 · 주인이 아니에요",
+    "ok": true,
+    "detail": "('answered', 'CreviBot은 누가 만들었나요? — 최초의 친구 (주인이 아니에요)\\nCreviBot은 Crevia의 개발자가 만들었어요. CreviBot은 ')"
+   },
+   {
+    "name": "chat about CreviBot Offline → coming_soon (not yet available)",
+    "ok": true,
+    "detail": "('coming_soon', 'CreviBot Offline — standalone offline app\\nCreviBot Offline is a long-term projec')"
+   },
+   {
+    "name": "KB has History / 역사 live entries (EN + KO: who made CreviBot, First Friend, character, Crevia story)",
+    "ok": true,
+    "detail": "8"
+   },
+   {
+    "name": "KB carries CreviBot Offline coming_soon entry (EN + KO)",
+    "ok": true,
+    "detail": "2"
+   },
+   {
+    "name": "data/crevibot-identity.json exists (permanent identity, model-independent)",
+    "ok": true,
+    "detail": "crevibot-identity.json"
+   },
+   {
+    "name": "docs/CREVIBOT_HISTORY.md exists (KR/EN, First Friend record, no private personal data)",
+    "ok": true,
+    "detail": "CREVIBOT_HISTORY.md"
+   },
+   {
+    "name": "docs/CREVIBOT_OFFLINE_PROJECT.md exists (offline app design: no internet/login, local memory, backup/restore, licenses, no member data)",
+    "ok": true,
+    "detail": "CREVIBOT_OFFLINE_PROJECT.md"
+   },
+   {
+    "name": "gate: ai_chat_enabled=false returns ai_not_launched",
+    "ok": true,
+    "detail": "ai_not_launched"
+   },
+   {
+    "name": "usage gauge increments after a chat (server-side)",
+    "ok": true,
+    "detail": "6869 -> 6946 (34.7%)"
+   },
+   {
+    "name": "usage resets at UTC midnight (00:00:00Z)",
+    "ok": true,
+    "detail": "2026-12-31T00:00:00Z"
+   },
+   {
+    "name": "80% warning threshold",
+    "ok": true,
+    "detail": "85.0% warn=80"
+   },
+   {
+    "name": "90% warning threshold",
+    "ok": true,
+    "detail": "92.0% warn=90"
+   },
+   {
+    "name": "100% warning threshold",
+    "ok": true,
+    "detail": "100.0% warn=100"
+   },
+   {
+    "name": "daily limit exhausted blocks chat",
+    "ok": true,
+    "detail": "limit_exhausted"
+   },
+   {
+    "name": "blocked_limit recorded in ai_usage_events",
+    "ok": true,
+    "detail": "1"
+   },
+   {
+    "name": "daily cost cap blocks chat",
+    "ok": true,
+    "detail": "cost_cap_reached"
+   },
+   {
+    "name": "blocked_cap recorded in ai_usage_events",
+    "ok": true,
+    "detail": "1"
+   },
+   {
+    "name": "rate limit 2/min → 3rd request rate_limited",
+    "ok": true,
+    "detail": "answered,answered,rate_limited"
+   },
+   {
+    "name": "duplicate message within 3s throttled without consuming tokens",
+    "ok": true,
+    "detail": "answered/duplicate_throttled tokens 7077->7344"
+   },
+   {
+    "name": "test_mode=true, api_connected=false ($0)",
+    "ok": true,
+    "detail": "test_mode=True api_connected=False"
+   },
+   {
+    "name": "auto_publish_x / auto_publish_blog / x_enabled / official_blog_ai_enabled default OFF",
+    "ok": true,
+    "detail": "x=False apx=False apb=False blogai=False"
+   },
+   {
+    "name": "ai_usage_events.meta contains no PII / secrets",
+    "ok": true,
+    "detail": "0"
+   },
+   {
+    "name": "per-request estimated cost is tiny (mock tokens only)",
+    "ok": true,
+    "detail": "0.000534"
+   },
+   {
+    "name": "QA drafts never auto-published",
+    "ok": true,
+    "detail": "0"
+   },
+   {
+    "name": "after QA run: ai_chat_enabled restored to FALSE (public-launch gate)",
+    "ok": true,
+    "detail": "False"
+   },
+   {
+    "name": "after QA run: crevibot_chat returns ai_not_launched",
+    "ok": true,
+    "detail": "ai_not_launched"
+   }
+  ],
+  "verdict": "PASS",
+  "ai_chat_enabled_after_run": false,
+  "real_spend_usd": 0
+ }
+}

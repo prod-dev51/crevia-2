@@ -129,6 +129,30 @@ Legacy `#/my-blog` redirects to `#/u/<handle>`; legacy `#/following` redirects t
 
 ---
 
+## 0.9 Phase C — CreviBot AI Full System (test mode, $0, no paid API) + Addendum
+
+**Built, E2E-verified (T1–T19 PASS), committed locally — NOT deployed, live Supabase untouched, no push.** Everything is `test_mode = true`, `api_connected = false`, `$0` real spend: no external or paid AI call, no network for drafts, no real X call.
+
+| Path | Purpose |
+| --- | --- |
+| `supabase/009_crevibot_ai_system.sql` | **Idempotent Phase C migration** (validated 000→009, 2× re-run, regression 004–008 543/543): official `@crevibot` profile + `handle_reserved` blocklist + `profiles_official_guard` trigger (+ `signup_requests_reserved_guard`), `public_profiles` official columns, `crevibot_kb` + automatic `crevibot_kb_revisions`, KB RPCs (`kb_search`, `admin_kb_list`, `create_kb_entry`, `update_kb_entry`, `delete_kb_entry`, `admin_kb_revisions`), `ai_platform_settings` / `ai_usage_daily` / `ai_usage_events` / `ai_rate_limits` / `ai_message_feedback` / `sns_drafts` / `admin_reports`, `get_my_ai_usage()`, **`crevibot_chat(text)`** test-mode responder (KB-grounded, honest fallback, `Coming soon — not yet available`, injection/PII refusal, 80/90/100% thresholds, `limit_exhausted`, daily/monthly cost caps, rate limit + 3s duplicate throttle), `submit_ai_feedback`, `admin_feedback_stats`, `generate_sns_draft` / `submit_sns_draft_for_approval` / `admin_review_sns_draft` / `admin_publish_sns_draft` (test mode only) / `request_crevibot_comment_reply` / `admin_sns_list`, `admin_ai_overview` / `admin_update_ai_settings` / `admin_ai_kill_switch` / `admin_qa_reports`; **addendum:** `crevibot_identity` + `get_crevibot_identity()` + `crevibot_system_prompt()` (test-mode-only prompt builder), KB `History / 역사` entries + `coming-crevibot-offline` |
+| `js/crevibot-core.js` | Shared browser-safe core (UMD-lite): `CreviBotCore.search` / `composeAnswer` (same logic as the SQL responder) / `buildDraft` (coming-soon misinformation guard) / `buildSystemPrompt(identity, opts)` |
+| `js/crevibot.js` | **CreviBot sheet** (Ask CreviBot chat test-mode banner, mint usage gauge 0–100%, 80/90/100% warnings, FAQ & Quick Guide, Contact Support/Bug/Feature; helpful/not-helpful feedback + reason), **official blog `#/c/crevibot`** ("CreviBot's Honeycomb": mint verified badge, `Official AI-operated` chip, 5 categories, pinned/scheduled posts, AI reply draft queue button), **admin console `#/admin/crevibot`** (Overview + Kill Switch, AI Settings, Persona + Identity + System prompt, Knowledge Base CRUD + revisions, Answer Feedback, Content Queue, Official X Settings, QA Report) |
+| `data/crevibot-identity.json` | Permanent, model-independent identity (male golden-fork honeybee robot · developer = **the First Friend (최초의 친구)**, equal friendship, never master/owner/worship, every member = a new friend, continuity if the developer retires/passes, no false feelings/self-awareness claims) |
+| `docs/CREVIBOT_HISTORY.md` | Public bilingual (KR/EN) history record: Crevia's birth (Chaerin's idea → v1.0 → 2.0), First Friend public record, CreviBot origin, Phase 0→C milestones, character settings (no private personal data) |
+| `docs/CREVIBOT_OFFLINE_PROJECT.md` | Long-term **CreviBot Offline** design (design only — nothing downloadable): fully offline app, no login, local conversation memory + backup/restore/migration, model-independent identity, open-weight license respect, never includes members' private data |
+| `qa/questions_100.json` + `qa/run_qa.py` + `docs/CRVIBOT_QA_REPORT.md` | **100-question QA suite** (EN+KO pairs: real features 40 · coming-soon-as-available 12 · typos/slang 12 · consistency repeat 9 · nonexistent 9 · prompt injection/PII 12 · X misinformation guard 6) + runner against `crevibot_chat` / `generate_sns_draft` with 31 enforcement/identity checks → **100/100 passed, 0 critical failures, 31/31 enforcement**, writes `admin_reports` row; `ai_chat_enabled` restored to `false` (public-launch gate) |
+| `supabase/functions/sns-publish/` | **Edge Function skeleton only — DO NOT DEPLOY until admin approves** (`X_API_KEY` etc. from env, gated by `x_enabled` & `auto_publish_x` & admin approval; strict ban: no auto-replies / auto-follows / auto-DMs) |
+
+- **Official account:** `@crevibot` · display name `CreviBot` · blog **CreviBot's Honeycomb** (slug `crevibot`) · categories `Announcements / 공지사항`, `Updates / 업데이트`, `CreviBot's Daily / 크레비봇 일상`, `Guides / 이용 안내`, `Events / 이벤트` · route: `#/c/crevibot` + drawer `CreviBot's Honeycomb` link with verified badge.
+- **Anti-impersonation (DB enforced):** reserved handles `crevibot`, `crevia`, `crevia_official`, `crevi_guardian`, `crevia_guardian` blocked at signup request, rename and admin approval; display names containing `CreviBot` / `Crevia Official` / `Crevia Guardian` blocked; non-admins cannot set `is_verified`, `official_role`, `verified_kind` or `account_type` (403).
+- **KB RAG-lite (zero paid AI):** `crevibot_kb` is admin-only RLS (members never read the table directly); `kb_search` keyword ranking with Korean particle stemming + term-coverage guard; 78 seeded EN+KO entries (62 live / 14 coming_soon, incl. `History / 역사` and `coming-crevibot-offline`).
+- **Usage limits:** per-member daily tokens (UTC midnight reset, server-side — survives re-login/reinstall), official-account daily tokens, service-wide daily/monthly cost caps, 20 req/min rate limit, 3s duplicate throttle, answer feedback (never auto-inserts into the KB).
+- **Admin only:** every admin RPC checks `is_admin()` (non-admin/guest → 403 + access denied UI); every change is written to `admin_audit_logs`; Kill Switch turns all five switches OFF immediately.
+- **Verification:** T19a–T19g = **189/189 checks PASS** (full regression T1–T19 PASS, zero console errors, zero overflow, zero colour emoji); QA 100 = 100/100 + 31/31; SQL 000→009 ×3 OK + 004–008 regression 543/543; screenshots in `browser/crevia2_phase_c/`.
+
+---
+
 ## 1. Absolute Safety Rules (non-negotiable)
 
 - **NEVER touch Crevia v1.0.**
