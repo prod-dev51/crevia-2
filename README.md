@@ -1,0 +1,219 @@
+# Crevia 2.0 — Invite-Only Global SNS Blogging Platform (Beta)
+
+Crevia 2.0 is the next generation of **Crevia** (`https://prod-dev51.github.io/crevia/`): a global, SNS-style multi-blog platform where every approved member gets one personal blog (mint theme, dark mode, English-first, mobile + desktop) and a shared home feed.
+
+This repository (`prod-dev51/crevia-2`) is the **isolated Phase 0 scaffold**. It contains the architecture/schema baseline and setup documentation only — no application UI, no credentials, and **no connection to the production Crevia v1.0**.
+
+> **Status:** Phase 0 (isolated setup & schema scaffold). Billing is **strictly disabled** during beta (`platform_settings.billing_enabled = false`). Free tier only.
+
+---
+
+## 1. Absolute Safety Rules (non-negotiable)
+
+- **NEVER touch Crevia v1.0.**
+  - Do not modify, reset, or write to GitHub repo `prod-dev51/crevia`.
+  - Do not modify, reset, or write to Supabase project `dumddjhezpnkusrbvrzy`.
+- **Free tier only.** Never upgrade a Supabase / hosting / email plan to paid automatically or without an explicit decision by the owner.
+- **No secrets in git.** Zero API keys, tokens, passwords, OAuth client secrets, or real user UUIDs live in this repository. (See `supabase/000_phase0_seed_notes.md` for safely bootstrapping the first admin.)
+- **Billing is OFF in beta.** `billing_enabled = false`; no live payment provider keys are integrated in Phase 0.
+- **IP hashes are a warning signal, never proof of identity.** The server stores only an HMAC hash and shows a warning badge to the admin; it never asserts that two accounts belong to the same person.
+
+---
+
+## 2. Locked Requirements (from the owner)
+
+| Item | Decision |
+| --- | --- |
+| New GitHub repository | `prod-dev51/crevia-2` (public, needed for free GitHub Pages later) |
+| Default UI language | English (mobile + desktop; mint theme + dark mode carried over from v1.0) |
+| Signup | Approval-gated: admin must approve before a blog is created |
+| Auth methods | Google, GitHub, Email/Password (email verification required) |
+| Accounts per person | max **3** (server-side IP-hash duplicate warning + admin exception for family/shared networks) |
+| Blogs per account | **1** (`blogs.owner_id` UNIQUE) |
+| Initial beta member cap | **10** active members (`platform_settings.max_beta_members`, editable in admin UI) |
+| Attachment quota per account | **50 MB** total (`52,428,800` bytes) on the Free plan, editable via `plans` |
+| Max video size per file | **20 MB** (`20,971,520` bytes) on the Free plan, editable via `plans` |
+| Max images per post | **5** on Free / **20** on Plus (plan setting) |
+| Global free-tier storage | **1 GiB** (`1,073,741,824` bytes) self-imposed guardrail; warn at **80 %**, hard-block new uploads at **90 %** |
+| Custom domain | **On hold** — do not purchase or require one |
+| Email fallback | When outbound email isn't configured, use the **in-app Admin Notification Inbox** (`notifications` with `recipient_role = 'admin'`). A clean adapter hook (`email_outbox` + `notify_admins` / `notify_user`) is ready for future **Resend / SMTP** integration |
+| Settings feature | **Contact Support** inquiry form (`support_tickets`) |
+| Admin-editable limits | Member cap, storage quotas, video limits, plan benefits, and thresholds are all editable by admins through RLS-protected rows (`platform_settings`, `plans`) — **zero hardcoded limits in app code** |
+| Free-tier guardrails | Admin warning notification at 80 % (`quota_warning`), automatic upload block at 90 % and at per-account quota, plus a manual `uploads_locked` kill switch |
+| Paid plan transition | **Never automatic.** No auto-upgrade to any paid plan |
+| Crevia v1.0 | Completely untouched (separate repo, separate Supabase project) |
+
+---
+
+## 3. Freemium Architecture (`Free` / `Plus`) — billing disabled in beta
+
+### 3.1 Plans (`public.plans`, admin-editable via RLS)
+
+| Field | `free` (seed) | `plus` (seed, placeholder) |
+| --- | --- | --- |
+| `display_name` | Free | Plus |
+| `monthly_price_usd_cents` | `0` | `500` (placeholder — adjust before launch; never charged while `billing_enabled = false`) |
+| `per_account_quota_bytes` | `52,428,800` (50 MB) | `524,288,000` (500 MB) |
+| `max_video_bytes` | `20,971,520` (20 MB) | `52,428,800` (50 MB) |
+| `max_images_per_post` | `5` | `20` |
+| `custom_themes_enabled` | `false` | `true` |
+| `advanced_analytics_enabled` | `false` | `true` |
+| `ads_enabled` | `true` | `false` |
+| `features_json` | `{"beta_default": true}` | `{"placeholder_price": true, "billing_disabled_in_beta": true, ...}` |
+
+Admins can add more plans, change any limit/flag, or deactivate a plan at any time; the app reads entitlements dynamically from `plans`.
+
+### 3.2 Subscriptions & billing event skeleton
+
+- **`subscriptions`** — `user_id`, `plan_code → plans(code)`, `provider` (`none`, `paddle`, `polar`, `creem`, `manual_admin`), `provider_customer_id`, `provider_subscription_id`, `status` (`active`, `trialing`, `past_due`, `canceled`, `paused`, `expired`, `refunded`), `current_period_start`, `current_period_end`, `grace_period_ends_at`, `cancel_at_period_end`, `downgraded_at`.
+  - A partial unique index guarantees **at most one live subscription per user** (`active` / `trialing` / `past_due`).
+  - `admin_set_user_plan(user_id, plan_code, note)` lets an admin comp/grant a plan manually (`provider = 'manual_admin'`) during beta.
+- **`billing_events`** — idempotent webhook log: `provider`, `provider_event_id`, `event_type`, `payload_json`, `processed_at`, `status` (`received`, `processing`, `processed`, `failed`, `ignored`). **UNIQUE (`provider`, `provider_event_id`)** makes future Paddle / Polar / Creem webhook handlers safe to retry.
+- **`profiles.plan_code`** — cached fallback plan (default `free`). It is refreshed automatically by a trigger whenever a subscription changes.
+- **`effective_user_entitlements` view** — resolves the effective plan as:
+  1. a live subscription (`active`/`trialing` inside its period, `past_due` inside its grace period, or `canceled` still inside its paid period) → its `plan_code`;
+  2. otherwise `profiles.plan_code` (defaults to `free`).
+  It exposes the plan's quota, video size, image limit, theme/analytics/ads flags, and `plan_source`.
+
+### 3.3 Data retention policy on cancel / payment failure / refund / downgrade
+
+| Event | Behavior |
+| --- | --- |
+| `cancel_at_period_end` | Plus stays active until `current_period_end`; then the effective plan transitions to `free` (trigger refreshes `profiles.plan_code`). |
+| `past_due` (payment failure) | 7-day `grace_period_ends_at` — read + write kept during grace while the user updates their payment method. After grace expires → `free`. |
+| `refunded` / `expired` → downgrade to Free | **Nothing is ever auto-deleted.** Existing posts and media stay readable. |
+| Over quota after downgrade (`used > Free quota`) | **New uploads are blocked** (`account_quota_exceeded`) until usage drops below the Free quota or the user re-upgrades. Existing content remains readable by the owner and visitors. |
+| Plus-only themes | Saved theme preference (`blogs.theme_key`) is **preserved**; the UI falls back visually to the default mint theme; re-upgrading restores the chosen theme. |
+| Ads | Re-enabled automatically on Free (`ads_enabled = true`). |
+| Advanced analytics | Locks while on Free (`advanced_analytics_enabled = false`); basic counts (views, likes, comments) stay visible. |
+| Re-upgrade | Restores the Plus entitlements immediately; existing over-quota content was never removed. |
+
+---
+
+## 4. Database Schema Overview (`supabase/000_phase0_schema.sql`)
+
+Idempotent, single-file PostgreSQL migration (safe to re-run; seed rows use `ON CONFLICT DO NOTHING`, so re-running never overwrites admin edits).
+
+### 4.1 Tables (20)
+
+| Table | Purpose |
+| --- | --- |
+| `platform_settings` | Single-row config (`id = 1`): `max_beta_members`, `per_account_quota_bytes` / `max_video_bytes` (fallback defaults), `max_images_per_post`, `max_accounts_per_person`, `storage_warn_ratio` (0.80), `storage_block_ratio` (0.90), `uploads_locked`, `global_free_storage_bytes` (1 GiB), `email_notifications_enabled`, `billing_enabled` (false), `signup_open` |
+| `plans` | Admin-editable Free / Plus (or future) tiers and all entitlements |
+| `profiles` | 1:1 with `auth.users` (auto-created `pending` on signup). `role` (`user`/`admin`), `status` (`pending`/`active`/`suspended`/`banned`/`deleted`), `plan_code` |
+| `subscriptions` | Subscription lifecycle rows (see §3.2) |
+| `billing_events` | Idempotent MoR webhook event log |
+| `signup_requests` | Approval queue. Stores **only `ip_hash`** (HMAC), plus `ip_duplicate_flag`, `ip_related_request_count`, `ip_over_account_limit`, `ip_exception_approved`, `ip_exception_note` |
+| `blogs` | One blog per account (`owner_id` UNIQUE), `slug`, `theme_key` (saved preference), `is_public`, `is_suspended` |
+| `posts` | Blog posts: title, content, category, language, `external_links_json`, status (`draft`/`published`/`archived`/`hidden`), visibility (`public`/`followers`/`private`), counters (`view_count`, `like_count`, `comment_count`) |
+| `media_uploads` | Attachment usage ledger (`kind` image/video/other, `size_bytes`, `storage_path`, `post_id`, `is_deleted`) — the source of truth for quota |
+| `comments` | Threaded comments (`parent_id`), `is_hidden` (admin moderation) |
+| `likes`, `bookmarks`, `follows` | Social graph (follow = subscribe to a blog owner) |
+| `notifications` | User inbox + **Admin Notification Inbox** (`recipient_role = 'admin'`, `recipient_id = null`). Types include `signup_request`, `report`, `support_ticket`, `quota_warning`, `plan_changed`, ... |
+| `support_tickets` | "Contact Support" inquiry form + admin reply fields |
+| `reports` | Abuse reports on post / comment / user / blog |
+| `analytics_events` | Visitor & view events (no raw IPs) |
+| `admin_audit_logs` | Append-only admin activity log (signup approvals, plan/setting edits, manual plan grants) |
+| `ip_rate_limits` | Server-side rate limit windows keyed by `ip_hash` |
+| `email_outbox` | Adapter hook for future Resend / SMTP sending (rows are queued only when `email_notifications_enabled = true`) |
+
+### 4.2 Views (4)
+
+| View | Access |
+| --- | --- |
+| `effective_user_entitlements` | Own row for members; all rows for admins |
+| `media_usage_summary` | Per-account usage (`used_bytes`, `quota_bytes`, `remaining_bytes`, `used_ratio`, `over_quota`, `near_quota`, global status) — own row, or all rows for admins |
+| `platform_usage_summary` | Admin-only platform dashboard: active beta members vs cap, global storage usage/ratio/thresholds, `uploads_locked`, pending counts |
+| `public_profiles` | Public-safe profile directory for visitors (no email/private fields; includes `plan_code` badge and `blog_slug`) |
+
+### 4.3 Server-side helper functions & RPCs
+
+| Function | Role |
+| --- | --- |
+| `is_admin()`, `has_active_blog()`, `get_account_storage_bytes()`, `get_beta_member_count()` | Policy/UI helpers |
+| `get_effective_plan_code(user_id)`, `get_effective_entitlements(user_id)` | Resolve the effective plan and all plan limits/flags |
+| **`check_upload_allowed(user_id, bytes, is_video)`** | Returns JSON: `allowed`, `reason`, `warning`, plan code, quota bytes, used bytes, global ratio/thresholds. Reads the user's **effective plan** (`plans.per_account_quota_bytes`, `plans.max_video_bytes`) and still enforces the **global free-tier 80 % warning / 90 % hard block** and `uploads_locked`. Block reasons: `invalid_size`, `not_authorized`, `profile_not_found`, `account_not_active`, `video_too_large`, `uploads_locked`, `account_quota_exceeded`, `global_free_tier_blocked`. |
+| `submit_signup_request(handle, display_name, reason, ip_hash)` | Creates a pending request; computes same-IP-hash warning flags; notifies admin inbox |
+| `approve_signup_request(request_id, allow_shared_ip, admin_note)` | Admin-only: enforces beta cap + IP exception rule; activates profile; creates the one blog; audits + notifies; returns `blog_id` |
+| `reject_signup_request(request_id, admin_note)` | Admin-only: rejects + notifies + audits |
+| `admin_set_user_plan(user_id, plan_code, note)` | Admin-only manual plan grant (`manual_admin` subscription) |
+| `record_ip_rate_limit(ip_hash, action, limit, window_seconds)` | Hashed-IP rate limiting window; returns `blocked`, `hit_count`, `retry_after_seconds` |
+| `increment_post_view(post_id)`, `track_analytics_event(...)` | View counter + analytics events |
+| `notify_admins(...)`, `notify_user(...)`, `write_admin_audit(...)` | Internal (EXECUTE revoked from clients) hooks for in-app notifications + optional email queue + audit log |
+
+### 4.4 Enforcement triggers
+
+- `media_uploads` BEFORE INSERT → `enforce_upload_limits()` (calls `check_upload_allowed`, enforces `max_images_per_post`, checks post ownership).
+- `media_uploads` AFTER INSERT → `on_media_uploaded_quota_warning()` (in-app admin `quota_warning` at 80 % — global and per-account, throttled once per 24 h).
+- `profiles` BEFORE INSERT/UPDATE → `enforce_beta_member_cap()` (blocks activating a member beyond `max_beta_members`).
+- `profiles` BEFORE UPDATE → `protect_profile_privileged_columns()` (non-admins cannot change `role`, `status`, `plan_code`, `email`).
+- `subscriptions` AFTER INSERT/UPDATE → `refresh_user_plan()` (updates `profiles.plan_code` to the effective plan).
+- `auth.users` AFTER INSERT → `handle_new_user()` (auto-creates a `pending` profile).
+- `posts` → `posts_before_write()` (auto `published_at`; protects counters/author/blog from tampering), `likes`/`comments` → counter triggers.
+- `signup_requests` / `support_tickets` / `reports` AFTER INSERT → admin inbox notification (+ email queue when enabled).
+- `platform_settings` / `plans` AFTER UPDATE → `admin_audit_logs` entry.
+
+### 4.5 Row Level Security (RLS)
+
+RLS is **enabled on every table**. Highlights:
+
+- **Members** can read/modify only their own profile, blog, posts, media, bookmarks, notifications, tickets, reports, subscriptions; writes require an **active** profile (and an approved, non-suspended blog for posting/uploading).
+- **Published public posts, blogs, comments, likes, follows, and `public_profiles`** are readable by anonymous visitors through narrow policies backed by `SECURITY DEFINER` helper predicates; drafts, private content, and followers-only posts (unless following) are hidden.
+- **Admins** (`profiles.role = 'admin'` **and** `status = 'active'`) can read everything, edit `platform_settings` and `plans`, manage `subscriptions` / `billing_events` / `signup_requests`, suspend users/blogs, moderate comments/reports/support tickets, and read `admin_audit_logs` / `analytics_events`.
+- **`admin_audit_logs`** is append-only (no update/delete policy).
+- **Service role / SQL editor** (trusted server contexts) bypass RLS as usual in Supabase.
+
+---
+
+## 5. Repository Layout
+
+```
+crevia-2/
+├── README.md                       ← this file
+├── .gitignore
+├── docs/
+│   └── PHASE0_SETUP_GUIDE.md       ← step-by-step free-tier setup + commercial hosting / Korean seller MoR notes
+└── supabase/
+    ├── 000_phase0_schema.sql       ← complete, idempotent Phase 0 migration
+    └── 000_phase0_seed_notes.md    ← how to bootstrap the first admin UUID safely (no UUIDs committed)
+```
+
+---
+
+## 6. Local Validation Summary (Phase 0)
+
+`supabase/000_phase0_schema.sql` was validated on a fresh local PostgreSQL 16.2 database with a minimal `auth` schema mock (`auth.users`, `auth.uid()`) and the standard roles `anon`, `authenticated`, `service_role`:
+
+- **Migration runs:** `3 × create/re-run` — **0 errors** (fresh install, immediate idempotent re-run, and re-run after data + admin edits; admin-edited plan price and settings survived every re-run).
+- **Automated assertions:** **139 / 139 passed, 0 failed** across:
+  - seed defaults for `platform_settings`, `free`, and `plus`
+  - RLS: non-admin cannot update `platform_settings` (0 rows) or edit `plans` (0 rows); admin can edit both; audit rows are written
+  - `effective_user_entitlements`: Free vs Plus quota / video / ads / themes / analytics; `admin_set_user_plan` switches to Plus and updates the profile cache
+  - approval flow: `submit_signup_request` → admin inbox notification → `approve_signup_request` creates blog + activates profile; reject works; double-approve fails
+  - beta cap: 11th approval blocked at `max_beta_members = 10` (RPC and direct trigger); raising the cap in admin allows it
+  - IP logic: 2nd/3rd same-IP-hash accounts flagged as warnings only; 4th flagged `ip_over_account_limit`, blocked without exception, approved with `p_allow_shared_ip = true`
+  - posts/comments/likes/follows RLS isolation, followers-only visibility, counter triggers, view counter RPC, analytics admin-only
+  - upload guard: Plus 50 MB video allowed, Free 20 MB+1 byte blocked; free 50 MB exact allowed with warning, +1 byte blocked; real 11 MB insert blocked by trigger; 6th image on a post blocked; storage path isolation; ledger columns protected
+  - downgrade policy: `cancel_at_period_end` stays Plus; canceled past period → Free; `past_due` grace keeps Plus then Free; `refunded` → Free; **no posts/media deleted**, over-quota member posts/media still readable, new uploads blocked; theme preference preserved; re-upgrade restores Plus
+  - global free-tier: at ~85 % small upload allowed with `global_storage_near_limit` warning + admin `quota_warning`; crossing 90 % blocks (`global_free_tier_blocked`) in both `check_upload_allowed` and the insert trigger; `uploads_locked` kill switch works
+  - billing: `billing_events` duplicate `(provider, provider_event_id)` rejected, same event id on another provider allowed; second live subscription rejected; admin-only writes enforced by RLS
+  - support tickets, reports, notifications isolation + column protection, email adapter hook (off ⇒ empty outbox, on ⇒ queued Resend row), rate limiter
+  - views access (own vs admin), anonymous public read via `public_profiles` / posts, anonymous write denied
+
+> The validation harness lives only in the local workspace and is intentionally **not** committed here.
+
+---
+
+## 7. Phase Roadmap
+
+| Phase | Scope | Status |
+| --- | --- | --- |
+| **Phase 0** | Isolated setup: new repo `crevia-2`, Phase 0 schema + RLS + plans/billing skeleton, setup guide, seed notes | ✅ This scaffold |
+| **Phase 1** | Create the 2nd Supabase Free project; run `000_phase0_schema.sql`; bootstrap first admin; configure Google / GitHub / Email auth (email verification on); create Storage bucket; verify free-tier project limit | ⏭ Next |
+| **Phase 2** | Frontend shell reusing v1.0 mint/dark design (mobile + desktop): auth screens, pending-approval screen, personal blog (List / Feed / Album, photos, videos, links, comments, likes, save, profile/cover, stats, follow, notifications) | Planned |
+| **Phase 3** | Unified home (my blog, following, recommended, popular, latest, category/language filters, search, future ad slots) + admin console (approval queue with IP warning/exception, members/blogs, suspend, reports, support tickets, storage usage, settings & plans editor, admin inbox, audit logs) | Planned |
+| **Phase 4** | Settings: Contact Support form, plan/entitlements display, storage usage meter, theme picker (Plus-gated), notifications inbox; storage upload integration with `media_uploads` ledger | Planned |
+| **Phase 5** | Invite-only beta with up to 10 members; monitor free-tier storage (80 % warn / 90 % block) and admin alerts; gather feedback | Planned |
+| **Phase 6** | Monetization review (Paddle / Polar / Creem + Cloudflare Pages), enable `billing_enabled` only after explicit owner decision; webhook handler writing `billing_events` + `subscriptions`; public launch | Planned (billing OFF until then) |
+
+See `docs/PHASE0_SETUP_GUIDE.md` for the exact Phase 0 → Phase 1 click-by-click steps.
