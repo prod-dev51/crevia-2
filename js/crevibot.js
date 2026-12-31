@@ -3533,7 +3533,7 @@
       '전체 아카이브 백업·복원 v2 — 검증 → 미리보기 → 원자적 복원 · 실패 시 롤백 · 암호화 · 묘비 · 모델 교체 일관성 검증 ($0).')) + '</strong> ' +
       esc(L('Real measured badges mark hashes, row counts, diffs and timings that were actually measured. Mock simulated badges mark placeholder model benchmarks, token counts and cost estimates — the two are never mixed.',
         '실측 배지는 실제로 측정한 해시·행 수·diff·소요 시간을, 모의 배지는 자리표시용 모델 벤치마크·토큰·비용 추정을 표시해요. 둘은 절대 섞지 않아요.')) + '</span></div>';
-    var legend = '<div class="cv-av2-legend" data-av2-legend="1"><span>' + av2RealBadge() + ' <span class="cv-sp-mini">SHA-256 · counts · diff · elapsed_ms · consistency hash compare</span></span> <span>' + av2MockBadge() + ' <span class="cv-sp-mini">model benchmark scores · token counts · estimated cost</span></span></div>';
+    var legend = '<div class="cv-av2-legend" data-av2-legend="1"><span>' + av2RealBadge() + ' <span class="cv-sp-mini">' + esc(L('SHA-256 · counts · diff · elapsed_ms · consistency hash compare', 'SHA-256 · 행 수 · diff · elapsed_ms · 일관성 해시 비교')) + '</span></span> <span>' + av2MockBadge() + ' <span class="cv-sp-mini">' + esc(L('model benchmark scores · token counts · estimated cost', '모델 벤치마크 점수 · 토큰 수 · 비용 추정')) + '</span></span></div>';
     return '<div class="cv-av2-wrap" data-cv-archivev2="1">' + intro + legend +
       (order.length ? order.map(function (k) { return archiveV2Card(k, ais[k], ov); }).join('') : '<p class="empty">' + esc(L('No archive overview found. Apply migration 023 first.', '아카이브 개요가 없어요. 먼저 023 마이그레이션을 적용해 주세요.')) + '</p>') +
       '</div>';
@@ -3597,7 +3597,7 @@
       '<ul class="cv-av2-res-list">' +
       '<li>' + esc(L('Restored sections', '복원한 섹션')) + ': ' + esc(restored || '—') + '</li>' +
       '<li>' + esc(L('Changed sections', '실제로 바뀐 섹션')) + ': ' + esc(String((r.changed_sections || []).length)) + ' · ' + esc(L('tombstone-skipped memories', '묘비로 건너뛴 기억')) + ': ' + esc(String(r.tombstone_skipped_memories || 0)) + '</li>' +
-      '<li>rollback_snapshot_id: <code>' + esc(String(r.rollback_snapshot_id || '—').slice(0, 8)) + '…</code> · elapsed ' + esc(String(r.elapsed_ms || 0) + 'ms') + '</li></ul>';
+      '<li>rollback_snapshot_id: <code>' + esc(String(r.rollback_snapshot_id || '—').slice(0, 8)) + '…</code> · ' + esc(L('elapsed ', '경과 ')) + esc(String(r.elapsed_ms || 0) + 'ms') + '</li></ul>';
   }
 
   function av2ConsistencyHtml(c) {
@@ -3681,7 +3681,7 @@
     if (reg.error) { var em2 = av2Err(reg); C2.toast(em2, 'danger'); await av2ReloadWithResult(key, 'danger', '<p>' + esc(em2) + '</p>', { kind: 'danger', text: em2 }); return; }
     var regd = reg.data || {};
     var html = '<p><strong>' + esc(L('Encrypted backup downloaded & metadata registered', '암호화 백업 다운로드 및 메타데이터 등록 완료')) + '</strong> ' + C2.badge('AES-GCM-256 · PBKDF2-SHA256 210,000', 'ok') + ' ' + av2RealBadge() + '</p>' +
-      '<ul class="cv-av2-res-list"><li>' + esc(fname) + ' · ' + esc(String(blob.ciphertext_bytes || 0)) + ' bytes</li>' +
+      '<ul class="cv-av2-res-list"><li>' + esc(fname) + ' · ' + esc(String(blob.ciphertext_bytes || 0)) + ' ' + esc(L('bytes', '바이트')) + '</li>' +
       '<li>' + esc(L('Passphrase / key sent to server', '패스프레이즈·키 서버 전송')) + ': <strong>false</strong> · ' + esc(L('stored in DB', 'DB 저장')) + ': <strong>false</strong> · encryption_meta: <code>' + esc(JSON.stringify((regd.encryption_meta || {})).slice(0, 180)) + '</code></li></ul>';
     var txt = L('Encrypted archive saved: ', '암호화 아카이브를 저장했어요: ') + fname;
     C2.toast(txt);
