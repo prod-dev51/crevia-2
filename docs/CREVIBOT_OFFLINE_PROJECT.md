@@ -210,3 +210,30 @@ The CreviBot Knowledge Base carries one `coming_soon` entry — **"CreviBot Offl
 
 - `get_crevibot_room_public()` — callable by `anon` + `authenticated`. Returns the room layout, public bucket list, public projects and public life entries **only while `crevibot_virtual_room.is_public = true`**. While the room is private it returns only `{ "is_public": false }` — no layout, no records. The response always carries an `activity_notice` (virtual character activity).
 - The four tables (`crevibot_bucket_list`, `crevibot_projects`, `crevibot_virtual_room`, `crevibot_life_entries`) have **no grant** for `anon` (HTTP 401) or `authenticated` (HTTP 403); admins write only through `admin_crevibot_*` RPCs (`is_admin()`, audited). Members can never modify the room.
+
+
+---
+
+## 12. Independent AI model adapter & offline runtime (022) · 독립형 AI 모델 어댑터와 오프라인 실행 (022)
+
+### 12.1 Common model adapter · 공통 모델 어댑터
+- `js/ai-model-adapter.js` (`window.C2AIAdapter`) — one interface used by CreviBot and Guardian, independent from any vendor API.
+- Providers: `mock` (test only) · `openai_compatible` · `ollama` · `llama_cpp` · `vllm`. Runtimes: `mock` · `ollama` · `llama_cpp` · `vllm`.
+- Methods: `generate(config, messages, opts)` · `healthCheck(config, opts)` · `capabilities(config)` · `estimateResources(modelId, quant)` (+ `buildRequest`, `statusOf`, `honestLabel`).
+- Connection status is honest: `not_configured` · `mock_test` · `connected`. `connected` is returned only when a real endpoint answers a real health probe (`opts.network === true` on the host). In test mode nothing calls the network → `mock` → `mock_test`, any real provider → `not_configured`. "Not connected" is never shown as working.
+- No API key is ever stored in Crevia or the DB: the host that runs Ollama / llama.cpp / vLLM passes its key as `opts.apiKey` at call time (`endpoint_url` with credentials is rejected by `admin_ai_model_assign`).
+- Default local endpoints: ollama `http://localhost:11434` (`/api/chat`, `/api/tags`), llama.cpp `http://localhost:8080` (`/v1/chat/completions`), vLLM / OpenAI-compatible `http://localhost:8000` (`/v1/chat/completions`, `/v1/models`).
+- Per-AI assignment row `ai_model_assignments` (provider · runtime · model_id · endpoint_url · connection_status · offline_mode · previous_config) — swapping the model keeps CreviBot's identity and memories because they are stored separately (`crevibot_identity`, `official_ai_identities`, `crevibot_kb`, `crevibot_bucket_list`, `crevibot_projects`, `crevibot_life_entries`, `crevibot_virtual_room`, `ai_profile_memory_log`, `ai_expression_policy`…). A failed swap keeps the previous configuration (`previous_config`, `admin_ai_model_rollback`).
+
+### 12.2 Offline mode · 오프라인 모드
+- `offline_mode = true` on the assignment: every external service is disabled. `ai_offline_disabled_features()` returns the list:
+  `external_ai_api` · `online_knowledge_search` · `external_translation_api` · `x_posting` · `email_notifications` · `push_notifications` · `paid_image_generation` · `ad_serving` · `cloud_media_storage`.
+- Available offline (no internet): `basic_conversation` · `local_memory_lookup` · `identity_and_memory_archive` · `read_local_knowledge_base` — a local model (Ollama / llama.cpp / vLLM) + local knowledge & memory is enough for basic chat.
+- Self-hosting guidance: pick a model from `data/ai-model-catalog.json` (license, params, quantization VRAM/RAM, runtime), run it with the matching runtime, set the endpoint `http://localhost:<port>`, then on the host run `C2AIAdapter.healthCheck(config, {network:true})` to obtain a real `connected` state. Until that real probe succeeds the app must keep showing "Not connected".
+
+### 12.3 Identity & memory archive — `ai_identity_archive_v1` · 정체성·기억 아카이브
+- Model-independent JSON produced by `admin_ai_model_export_identity(ai_key)` (stored in `ai_identity_archives` with SHA-256 checksum, summary and `excluded[]`), also downloaded in the admin UI as `crevia-identity-<ai>-<id>.json`.
+- Top-level keys: `schema_version` (`ai_identity_archive_v1`), `exported_at`, `ai_key`, `handle`, `display_name`, `model_independent: true`, `identity` (profile bits, short bios, `identity_row` = full identity row: `identity_json`, values, traits, tone, boundaries, preferences…), `knowledge_base` (`count`, `checksum`, `rows[]` — 150 public KB rows), `memory` (`profile_change_memory[]` from `ai_profile_memory_log`, `kb_revisions_count`), `bucket_list[]`, `projects[]`, `life_entries[]`, `virtual_room`, `creative_archive[]`, `activity_records` (`autonomy_config`, `recent_runs[]` last 30, `model_usage_summary`), `relationships` (`friends_count` only), `expression_policy`, `sections_note`, `excluded[]`.
+- Excluded always: member emails, member account ids, private messages, private memories (`crevibot_member_memories`), private posts, auth credentials, API keys/secrets, member feedback & usage.
+- Restore (`admin_ai_model_restore_identity(ai_key, archive_id | archive, apply)`): dry-run by default → `matches` per section / `all_match`; `apply=true` restores the identity row, the profile memory log and the 018 sections (bucket list · projects · life entries · virtual room). **The knowledge base is never overwritten by restore** (keeps `crevibot_kb` 150 / `crevibot_kb_revisions` 347). Creative archive restore is not implemented (kept read-only).
+- Relationship with the older `life_and_room_export_v1` (§11): that one is a local life/room export for the offline app; `ai_identity_archive_v1` is the full identity+memory+life DB snapshot for model swaps and backup. Both are model-independent and exclude private member data.

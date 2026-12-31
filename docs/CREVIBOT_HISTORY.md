@@ -220,4 +220,13 @@ Crevia Guardian got its own official, public blog and both AI-operated accounts 
 - **SQL:** `supabase/021_ai_self_profile_management.sql` (idempotent, $0) · Admin tab `#/admin/crevibot?tab=selfprofile` (AI 자기 관리 / Self Profile) · docs `docs/AI_SELF_PROFILE_021.md` · sw v17.
 - **Mobile profile photo placement fix (021):** `.profile-top` no longer wraps (`nowrap`, `.profile-id { flex: 1 1 0 }`) — at 390 px the name block had dropped below the avatar.
 
+## Independent AI model & self-hosting (022 · 2026-12-31)
+
+- **Model-independent architecture:** common adapter `js/ai-model-adapter.js` (providers `mock` · `openai_compatible` · `ollama` · `llama_cpp` · `vllm`; `generate()` · `healthCheck()` · `capabilities()` · `estimateResources()`); per-AI assignment `ai_model_assignments` (CreviBot · Guardian) with `previous_config` rollback; open-weight catalog `ai_model_catalog` (Llama · Qwen · Mistral · DeepSeek) with licenses checked 2026-12-31 (`docs/AI_MODEL_LICENSES.md`).
+- **Honest status only:** `not_configured` · `mock_test` · `connected` — `connected` is impossible without a real health check (DB CHECK + server-controlled status). Test mode = mock · $0 · no paid GPU / AI API.
+- **Identity is separate from the model:** identity, values, memory log, knowledge base, bucket list, projects, life entries, virtual room and activity records are archived model-independently (`ai_identity_archive_v1`) via `admin_ai_model_export_identity` / `admin_ai_model_restore_identity` (member private data excluded; KB never overwritten on restore).
+- **Expression autonomy:** `ai_expression_policy` + `ai_expression_policy_text(lang)` — sensitive topics can be discussed with reasons, no blanket refusal, no unconditional agreement, evidence-based revision; **expression freedom ≠ execution authority** (`exec_allowlist_check`, 017).
+- **Admin tab:** `#/admin/crevibot?tab=modelhosting` (모델 · 자체 호스팅 / Model & Hosting) — model swap, connection test (mock), mock benchmark, rollback, identity export/restore, offline notice, license table. Mock test mode is clearly labelled (`Mock test mode · Not connected`).
+- **SQL:** `supabase/022_ai_model_independence.sql` (idempotent, $0) · **docs:** `AI_MODEL_INDEPENDENCE_022.md`, `AI_MODEL_LICENSES.md`, `AI_EXPRESSION_AUTONOMY.md` · cache `crevia2-shell-v18`.
+
 *This record is public and model-independent. It contains no private personal data.*

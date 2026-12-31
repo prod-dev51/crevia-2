@@ -2510,3 +2510,35 @@ html[data-theme="dark"] .cv-sp-immutable-box { background: color-mix(in srgb, #f
   .cv-sp-value { max-width: 100%; }
   .cv-sp-grid { grid-template-columns: 1fr; }
 }
+
+/* 022 · independent AI model & self-hosting (모델 · 자체 호스팅) */
+.cv-mh-honest { margin: .5rem 0 .7rem; }
+.cv-mh-card .stat-grid { margin: .5rem 0 .9rem; }
+.cv-mh-model-field { min-width: 0; }
+.cv-mh-form .field-row { align-items: flex-end; }
+.cv-mh-form select, .cv-mh-form input[type=text] { max-width: 100%; }
+.cv-mh-current, .cv-mh-archives, .cv-mh-offline, .cv-mh-policy, .cv-mh-license { margin-top: 1rem; }
+.cv-mh-card h2 { display: flex; align-items: center; gap: .35rem; flex-wrap: wrap; }
+.cv-mh-chips { margin-top: .4rem; font-size: .8rem; line-height: 2; }
+.cv-mh-chips code, .cv-mh-policy code { background: var(--surface-2); border: 1px solid var(--line); padding: .05rem .35rem; border-radius: 6px; font-size: .74rem; }
+.cv-mh-cs { font-size: .76rem; }
+.cv-mh-policy-pre { white-space: pre-wrap; word-break: break-word; margin: .5rem 0 .3rem; font-family: inherit; font-size: .82rem; line-height: 1.55; }
+.cv-mh-policy details summary { cursor: pointer; }
+.cv-mh-license .table-wrap { margin-top: .5rem; }
+.cv-mh-offline, .cv-mh-archives { border-top: 1px solid var(--line); padding-top: .8rem; }
+.cv-mh-card .cv-sp-mini { word-break: break-word; }
+@media (max-width: 700px) {
+  .cv-mh-form .field-row { flex-direction: column; align-items: stretch; }
+  .cv-mh-form .field-row > .field { flex: 1 1 auto; }
+  .cv-mh-form select, .cv-mh-form input[type=text] { width: 100%; }
+  .cv-panel-modelhosting .cv-sp-table { min-width: 0; border: 0; }
+  .cv-panel-modelhosting .cv-sp-table thead { display: none; }
+  .cv-panel-modelhosting .cv-sp-table,
+  .cv-panel-modelhosting .cv-sp-table tbody,
+  .cv-panel-modelhosting .cv-sp-table tr,
+  .cv-panel-modelhosting .cv-sp-table td { display: block; width: 100%; }
+  .cv-panel-modelhosting .cv-sp-table tr { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: .5rem .6rem; margin: .5rem 0; background: var(--surface); }
+  .cv-panel-modelhosting .cv-sp-table td { border: 0; padding: .16rem 0; white-space: normal; }
+  .cv-panel-modelhosting .cv-sp-table td::before { content: attr(data-label); display: inline-block; min-width: 5rem; vertical-align: top; font-weight: 700; color: var(--muted); margin-right: .35rem; }
+  .cv-mh-card .btn-row { flex-wrap: wrap; }
+}

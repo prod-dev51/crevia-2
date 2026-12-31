@@ -1,0 +1,482 @@
+{
+ "note": "Open-weight model catalog for Crevia 2.0 self-hosting. License info verified against official sources (docs/AI_MODEL_LICENSES.md). license_verified=false → needs confirmation.",
+ "models": [
+  {
+   "family": "Qwen",
+   "model_id": "Qwen/Qwen3-8B",
+   "notes_en": "Great first local model (8B dense, thinking mode). 32K native context, 128K with YaRN.",
+   "notes_ko": "첫 로컬 모델로 적합(8B dense). 기본 32K 컨텍스트, YaRN 시 128K.",
+   "params_b": 8.2,
+   "ollama_tag": "qwen3:8b",
+   "sort_order": 10,
+   "license_url": "https://huggingface.co/Qwen/Qwen3-8B/blob/main/LICENSE",
+   "display_name": "Qwen3 8B",
+   "license_name": "Apache License 2.0",
+   "runtime_tags": [
+    "ollama",
+    "llama_cpp",
+    "vllm"
+   ],
+   "context_length": 32768,
+   "active_params_b": null,
+   "license_category": "permissive",
+   "license_notes_en": "Keep the license notice; no trademark grant.",
+   "license_notes_ko": "라이선스 고지 유지 · 상표 사용 허가 없음.",
+   "license_verified": true,
+   "license_checked_at": "2026-12-31",
+   "resource_estimates": [
+    {
+     "quant": "Q4_K_M",
+     "ram_gb": 8,
+     "vram_gb": 5.5
+    },
+    {
+     "quant": "Q8_0",
+     "ram_gb": 11,
+     "vram_gb": 9
+    },
+    {
+     "quant": "BF16",
+     "ram_gb": 20,
+     "vram_gb": 17
+    }
+   ],
+   "recommended_runtime": "ollama",
+   "license_commercial_en": "Commercial use allowed under Apache 2.0 (no user threshold).",
+   "license_commercial_ko": "Apache 2.0 — 상업적 이용 가능(사용자 수 제한 없음)."
+  },
+  {
+   "family": "Qwen",
+   "model_id": "Qwen/Qwen3-14B",
+   "notes_en": "Good balance for a single 12–16GB GPU. 32K native context.",
+   "notes_ko": "12~16GB GPU 한 장에 알맞은 균형형. 기본 32K 컨텍스트.",
+   "params_b": 14.8,
+   "ollama_tag": "qwen3:14b",
+   "sort_order": 11,
+   "license_url": "https://huggingface.co/Qwen/Qwen3-14B/blob/main/LICENSE",
+   "display_name": "Qwen3 14B",
+   "license_name": "Apache License 2.0",
+   "runtime_tags": [
+    "ollama",
+    "llama_cpp",
+    "vllm"
+   ],
+   "context_length": 32768,
+   "active_params_b": null,
+   "license_category": "permissive",
+   "license_notes_en": "Keep the license notice; no trademark grant.",
+   "license_notes_ko": "라이선스 고지 유지 · 상표 사용 허가 없음.",
+   "license_verified": true,
+   "license_checked_at": "2026-12-31",
+   "resource_estimates": [
+    {
+     "quant": "Q4_K_M",
+     "ram_gb": 12,
+     "vram_gb": 9.5
+    },
+    {
+     "quant": "Q8_0",
+     "ram_gb": 18,
+     "vram_gb": 16
+    },
+    {
+     "quant": "BF16",
+     "ram_gb": 34,
+     "vram_gb": 30
+    }
+   ],
+   "recommended_runtime": "ollama",
+   "license_commercial_en": "Commercial use allowed under Apache 2.0 (no user threshold).",
+   "license_commercial_ko": "Apache 2.0 — 상업적 이용 가능(사용자 수 제한 없음)."
+  },
+  {
+   "family": "Qwen",
+   "model_id": "Qwen/Qwen3-32B",
+   "notes_en": "Strong local reasoning; needs a 24GB GPU (Q4) or CPU+RAM offload.",
+   "notes_ko": "추론 품질이 좋음 · Q4 기준 24GB GPU 필요.",
+   "params_b": 32.8,
+   "ollama_tag": "qwen3:32b",
+   "sort_order": 12,
+   "license_url": "https://huggingface.co/Qwen/Qwen3-32B/blob/main/LICENSE",
+   "display_name": "Qwen3 32B",
+   "license_name": "Apache License 2.0",
+   "runtime_tags": [
+    "ollama",
+    "llama_cpp",
+    "vllm"
+   ],
+   "context_length": 32768,
+   "active_params_b": null,
+   "license_category": "permissive",
+   "license_notes_en": "Keep the license notice; no trademark grant.",
+   "license_notes_ko": "라이선스 고지 유지 · 상표 사용 허가 없음.",
+   "license_verified": true,
+   "license_checked_at": "2026-12-31",
+   "resource_estimates": [
+    {
+     "quant": "Q4_K_M",
+     "ram_gb": 24,
+     "vram_gb": 20
+    },
+    {
+     "quant": "Q8_0",
+     "ram_gb": 38,
+     "vram_gb": 35
+    },
+    {
+     "quant": "BF16",
+     "ram_gb": 72,
+     "vram_gb": 66
+    }
+   ],
+   "recommended_runtime": "vllm",
+   "license_commercial_en": "Commercial use allowed under Apache 2.0 (no user threshold).",
+   "license_commercial_ko": "Apache 2.0 — 상업적 이용 가능(사용자 수 제한 없음)."
+  },
+  {
+   "family": "Qwen",
+   "model_id": "Qwen/Qwen3-30B-A3B",
+   "notes_en": "MoE model: 30.5B total / 3.3B active parameters.",
+   "notes_ko": "MoE 모델: 전체 30.5B · 활성 3.3B.",
+   "params_b": 30.5,
+   "ollama_tag": "qwen3:30b-a3b",
+   "sort_order": 13,
+   "license_url": "https://huggingface.co/Qwen/Qwen3-30B-A3B/blob/main/LICENSE",
+   "display_name": "Qwen3 30B-A3B (MoE)",
+   "license_name": "Apache License 2.0",
+   "runtime_tags": [
+    "ollama",
+    "llama_cpp",
+    "vllm"
+   ],
+   "context_length": 32768,
+   "active_params_b": 3.3,
+   "license_category": "permissive",
+   "license_notes_en": "MoE (3.3B active) — fast on a single GPU.",
+   "license_notes_ko": "MoE(활성 3.3B) — GPU 한 장에서 빠름.",
+   "license_verified": true,
+   "license_checked_at": "2026-12-31",
+   "resource_estimates": [
+    {
+     "quant": "Q4_K_M",
+     "ram_gb": 24,
+     "vram_gb": 19
+    },
+    {
+     "quant": "Q8_0",
+     "ram_gb": 36,
+     "vram_gb": 32
+    },
+    {
+     "quant": "BF16",
+     "ram_gb": 66,
+     "vram_gb": 61
+    }
+   ],
+   "recommended_runtime": "ollama",
+   "license_commercial_en": "Commercial use allowed under Apache 2.0 (no user threshold).",
+   "license_commercial_ko": "Apache 2.0 — 상업적 이용 가능(사용자 수 제한 없음)."
+  },
+  {
+   "family": "Llama",
+   "model_id": "meta-llama/Llama-3.1-8B-Instruct",
+   "notes_en": "128K context. Community license — not OSI open source.",
+   "notes_ko": "128K 컨텍스트. OSI 오픈소스가 아닌 커뮤니티 라이선스.",
+   "params_b": 8,
+   "ollama_tag": "llama3.1:8b",
+   "sort_order": 20,
+   "license_url": "https://dev.meta.ai/llama/llama3_1/license",
+   "display_name": "Llama 3.1 8B Instruct",
+   "license_name": "Llama 3.1 Community License",
+   "runtime_tags": [
+    "ollama",
+    "llama_cpp",
+    "vllm"
+   ],
+   "context_length": 131072,
+   "active_params_b": null,
+   "license_category": "community",
+   "license_notes_en": "700M MAU clause measured at release date; acceptable-use policy applies; derivative model names must start with \"Llama\".",
+   "license_notes_ko": "릴리스일 기준 MAU 7억 조항 · 사용정책(AUP) 적용 · 파생 모델 이름은 \"Llama\"로 시작해야 함.",
+   "license_verified": true,
+   "license_checked_at": "2026-12-31",
+   "resource_estimates": [
+    {
+     "quant": "Q4_K_M",
+     "ram_gb": 8,
+     "vram_gb": 5.5
+    },
+    {
+     "quant": "Q8_0",
+     "ram_gb": 11,
+     "vram_gb": 8.5
+    },
+    {
+     "quant": "BF16",
+     "ram_gb": 20,
+     "vram_gb": 16
+    }
+   ],
+   "recommended_runtime": "ollama",
+   "license_commercial_en": "Commercial use allowed, but products with more than 700 million monthly active users must request a separate license from Meta; display \"Built with Llama\".",
+   "license_commercial_ko": "상업적 이용 가능. 단 월간활성사용자 7억 명 초과 시 Meta의 별도 라이선스 필요 · \"Built with Llama\" 표시 · Llama 사용정책 준수."
+  },
+  {
+   "family": "Llama",
+   "model_id": "meta-llama/Llama-3.3-70B-Instruct",
+   "notes_en": "Needs 2×24GB GPUs (Q4) or a 48GB+ workstation GPU.",
+   "notes_ko": "Q4 기준 24GB GPU 2장 또는 48GB 이상 GPU 필요.",
+   "params_b": 70.6,
+   "ollama_tag": "llama3.3:70b",
+   "sort_order": 21,
+   "license_url": "https://dev.meta.ai/llama/llama3_3/license",
+   "display_name": "Llama 3.3 70B Instruct",
+   "license_name": "Llama 3.3 Community License",
+   "runtime_tags": [
+    "ollama",
+    "llama_cpp",
+    "vllm"
+   ],
+   "context_length": 131072,
+   "active_params_b": null,
+   "license_category": "community",
+   "license_notes_en": "Same 700M MAU clause and acceptable-use policy as Llama 3.1.",
+   "license_notes_ko": "Llama 3.1과 동일한 MAU 7억 조항 · 사용정책 적용.",
+   "license_verified": true,
+   "license_checked_at": "2026-12-31",
+   "resource_estimates": [
+    {
+     "quant": "Q4_K_M",
+     "ram_gb": 48,
+     "vram_gb": 40
+    },
+    {
+     "quant": "Q8_0",
+     "ram_gb": 80,
+     "vram_gb": 75
+    },
+    {
+     "quant": "BF16",
+     "ram_gb": 150,
+     "vram_gb": 141
+    }
+   ],
+   "recommended_runtime": "vllm",
+   "license_commercial_en": "Commercial use allowed, but products with more than 700 million monthly active users must request a separate license from Meta; display \"Built with Llama\".",
+   "license_commercial_ko": "상업적 이용 가능. 단 월간활성사용자 7억 명 초과 시 Meta의 별도 라이선스 필요 · \"Built with Llama\" 표시 · Llama 사용정책 준수."
+  },
+  {
+   "family": "Mistral",
+   "model_id": "mistralai/Mistral-7B-Instruct-v0.3",
+   "notes_en": "Small, light, fast baseline model.",
+   "notes_ko": "가볍고 빠른 기본 모델.",
+   "params_b": 7.2,
+   "ollama_tag": "mistral:7b",
+   "sort_order": 30,
+   "license_url": "https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.3",
+   "display_name": "Mistral 7B Instruct v0.3",
+   "license_name": "Apache License 2.0",
+   "runtime_tags": [
+    "ollama",
+    "llama_cpp",
+    "vllm"
+   ],
+   "context_length": 32768,
+   "active_params_b": null,
+   "license_category": "permissive",
+   "license_notes_en": "Mistral lists most open models under Apache 2.0; some models use Modified MIT (over $20M monthly revenue) — check the model card.",
+   "license_notes_ko": "Mistral 오픈 모델 대부분 Apache 2.0 · 일부는 Modified MIT(월 매출 $20M 초과 시 별도) — 모델 카드 확인.",
+   "license_verified": true,
+   "license_checked_at": "2026-12-31",
+   "resource_estimates": [
+    {
+     "quant": "Q4_K_M",
+     "ram_gb": 8,
+     "vram_gb": 4.5
+    },
+    {
+     "quant": "Q8_0",
+     "ram_gb": 10,
+     "vram_gb": 8
+    },
+    {
+     "quant": "BF16",
+     "ram_gb": 18,
+     "vram_gb": 15
+    }
+   ],
+   "recommended_runtime": "ollama",
+   "license_commercial_en": "Commercial use allowed under Apache 2.0 (no user threshold).",
+   "license_commercial_ko": "Apache 2.0 — 상업적 이용 가능(사용자 수 제한 없음)."
+  },
+  {
+   "family": "Mistral",
+   "model_id": "mistralai/Mistral-Small-3.2-24B-Instruct-2506",
+   "notes_en": "24B with function calling, fits a single 16–24GB GPU at Q4.",
+   "notes_ko": "함수 호출 지원 24B · Q4 기준 16~24GB GPU 한 장.",
+   "params_b": 24,
+   "ollama_tag": "mistral-small3.2:24b",
+   "sort_order": 31,
+   "license_url": "https://huggingface.co/mistralai/Mistral-Small-3.2-24B-Instruct-2506",
+   "display_name": "Mistral Small 3.2 24B Instruct",
+   "license_name": "Apache License 2.0",
+   "runtime_tags": [
+    "ollama",
+    "llama_cpp",
+    "vllm"
+   ],
+   "context_length": 131072,
+   "active_params_b": null,
+   "license_category": "permissive",
+   "license_notes_en": "Apache 2.0 per model card.",
+   "license_notes_ko": "모델 카드 기준 Apache 2.0.",
+   "license_verified": true,
+   "license_checked_at": "2026-12-31",
+   "resource_estimates": [
+    {
+     "quant": "Q4_K_M",
+     "ram_gb": 18,
+     "vram_gb": 14
+    },
+    {
+     "quant": "Q8_0",
+     "ram_gb": 30,
+     "vram_gb": 26
+    },
+    {
+     "quant": "BF16",
+     "ram_gb": 54,
+     "vram_gb": 48
+    }
+   ],
+   "recommended_runtime": "ollama",
+   "license_commercial_en": "Commercial use allowed under Apache 2.0 (no user threshold).",
+   "license_commercial_ko": "Apache 2.0 — 상업적 이용 가능(사용자 수 제한 없음)."
+  },
+  {
+   "family": "DeepSeek",
+   "model_id": "deepseek-ai/DeepSeek-R1-Distill-Qwen-7B",
+   "notes_en": "Reasoning-distilled 7B. License metadata needs confirmation (verified=false).",
+   "notes_ko": "추론 증류 7B. 라이선스 표기 확인 필요(verified=false).",
+   "params_b": 7.6,
+   "ollama_tag": "deepseek-r1:7b",
+   "sort_order": 40,
+   "license_url": "https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-7B",
+   "display_name": "DeepSeek-R1 Distill Qwen 7B",
+   "license_name": "MIT (repository LICENSE) — base Qwen2.5 (Apache 2.0)",
+   "runtime_tags": [
+    "ollama",
+    "llama_cpp",
+    "vllm"
+   ],
+   "context_length": 131072,
+   "active_params_b": null,
+   "license_category": "permissive",
+   "license_notes_en": "The stored LICENSE file and the model card describe the license differently — needs confirmation.",
+   "license_notes_ko": "라이선스 파일과 모델 카드 표기가 달라 확인 필요.",
+   "license_verified": false,
+   "license_checked_at": "2026-12-31",
+   "resource_estimates": [
+    {
+     "quant": "Q4_K_M",
+     "ram_gb": 8,
+     "vram_gb": 4.8
+    },
+    {
+     "quant": "Q8_0",
+     "ram_gb": 10,
+     "vram_gb": 8.5
+    },
+    {
+     "quant": "BF16",
+     "ram_gb": 18,
+     "vram_gb": 15
+    }
+   ],
+   "recommended_runtime": "ollama",
+   "license_commercial_en": "Repository LICENSE is MIT; the model card states the base Qwen2.5 is Apache 2.0 — commercially usable, but the two notices differ (confirm before redistribution).",
+   "license_commercial_ko": "저장소 LICENSE는 MIT, 모델 카드는 원본 Qwen2.5가 Apache 2.0이라고 표기 — 상업 이용은 가능하나 표기가 달라 재배포 전 확인 필요."
+  },
+  {
+   "family": "DeepSeek",
+   "model_id": "deepseek-ai/DeepSeek-R1",
+   "notes_en": "Not for a personal PC; listed for completeness.",
+   "notes_ko": "개인 PC용이 아님 — 참고용.",
+   "params_b": 671,
+   "ollama_tag": "deepseek-r1:671b",
+   "sort_order": 41,
+   "license_url": "https://github.com/deepseek-ai/DeepSeek-R1",
+   "display_name": "DeepSeek-R1 (671B MoE)",
+   "license_name": "MIT",
+   "runtime_tags": [
+    "vllm",
+    "llama_cpp"
+   ],
+   "context_length": 131072,
+   "active_params_b": 37,
+   "license_category": "permissive",
+   "license_notes_en": "MoE 671B total / 37B active — multi-GPU or CPU offload only.",
+   "license_notes_ko": "MoE 671B 중 37B 활성 — 멀티 GPU·CPU 오프로드용.",
+   "license_verified": true,
+   "license_checked_at": "2026-12-31",
+   "resource_estimates": [
+    {
+     "note": "multi-GPU only",
+     "quant": "Q4_K_M",
+     "ram_gb": 512,
+     "vram_gb": 400
+    },
+    {
+     "note": "server class",
+     "quant": "BF16",
+     "ram_gb": 1500,
+     "vram_gb": 1300
+    }
+   ],
+   "recommended_runtime": "vllm",
+   "license_commercial_en": "Commercial use allowed under MIT (repository and model weights).",
+   "license_commercial_ko": "MIT — 상업적 이용 가능(코드 저장소와 모델 가중치 모두)."
+  },
+  {
+   "family": "DeepSeek",
+   "model_id": "deepseek-ai/DeepSeek-V3",
+   "notes_en": "Weights license has use-based restrictions.",
+   "notes_ko": "가중치 라이선스에 사용 기반 제한 있음.",
+   "params_b": 671,
+   "ollama_tag": "deepseek-v3",
+   "sort_order": 42,
+   "license_url": "https://github.com/deepseek-ai/DeepSeek-V3/blob/main/LICENSE-MODEL",
+   "display_name": "DeepSeek-V3 (671B MoE)",
+   "license_name": "DeepSeek License Agreement v1.0 (weights) · MIT (code)",
+   "runtime_tags": [
+    "vllm"
+   ],
+   "context_length": 131072,
+   "active_params_b": 37,
+   "license_category": "restricted",
+   "license_notes_en": "Weights use the DeepSeek License Agreement v1.0, not MIT (code is MIT).",
+   "license_notes_ko": "가중치는 MIT가 아닌 DeepSeek License v1.0(코드는 MIT).",
+   "license_verified": true,
+   "license_checked_at": "2026-12-31",
+   "resource_estimates": [
+    {
+     "note": "multi-GPU only",
+     "quant": "Q4_K_M",
+     "ram_gb": 512,
+     "vram_gb": 400
+    },
+    {
+     "note": "server class",
+     "quant": "BF16",
+     "ram_gb": 1500,
+     "vram_gb": 1300
+    }
+   ],
+   "recommended_runtime": "vllm",
+   "license_commercial_en": "Commercial use and hosting are granted, but use-based restrictions in Attachment A (lawful use, no military use, no harm to minors, etc.) must be passed on to downstream users.",
+   "license_commercial_ko": "상업 이용·호스팅 허용. 단 Attachment A의 사용 제한(법령 준수, 군사용 금지, 미성년자 피해 금지 등)을 파생 라이선스에 그대로 포함해 전달해야 함."
+  }
+ ],
+ "checked_at": "2026-12-31",
+ "schema_version": "ai_model_catalog_v1"
+}

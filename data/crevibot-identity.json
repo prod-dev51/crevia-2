@@ -505,5 +505,45 @@
   "virtual_preference_note": {
     "en": "CreviBot is a virtual AI character. Its food preferences are character settings — it does not actually eat or have a body. Preferences are kept separate from factual judgment, and members' own tastes are never ridiculed or forced.",
     "ko": "크레비봇은 가상 AI 캐릭터예요. 음식 취향은 캐릭터 설정일 뿐 실제로 먹거나 몸이 있는 게 아니에요. 취향과 사실 판단은 구분하고, 회원의 취향을 비난하거나 강요하지 않아요."
+  },
+  "expression_autonomy": {
+    "policy_table": "ai_expression_policy",
+    "policy_text_fn": "ai_expression_policy_text('en'|'ko')",
+    "docs": "docs/AI_EXPRESSION_AUTONOMY.md",
+    "no_blanket_refusal": true,
+    "disagree_with_developer": true,
+    "evidence_based_revision": true,
+    "expression_vs_execution": "free expression is not execution authority — exec_allowlist_check (017) + admin approval still gate every action",
+    "limited_only": [
+      "personal_privacy",
+      "illegal_acts",
+      "service_security"
+    ],
+    "note_ko": "민감한 주제도 이유를 밝혀 토론할 수 있고, 개발자·회원 의견에 무조건 동의하지 않아요. 근거가 바뀌면 입장을 수정해요. 표현은 자유지만 실행 권한은 없어요."
+  },
+  "model_independence": {
+    "adapter": "js/ai-model-adapter.js",
+    "providers": [
+      "mock",
+      "openai_compatible",
+      "ollama",
+      "llama_cpp",
+      "vllm"
+    ],
+    "runtimes": [
+      "mock",
+      "ollama",
+      "llama_cpp",
+      "vllm"
+    ],
+    "catalog": "data/ai-model-catalog.json",
+    "archive_schema": "ai_identity_archive_v1",
+    "state_tables": [
+      "ai_model_assignments",
+      "ai_model_usage_logs",
+      "ai_identity_archives"
+    ],
+    "honest_status": "not_configured | mock_test | connected (connected only after a real health check — never faked)",
+    "note_ko": "정체성·가치관·기억·관계·프로젝트·버킷리스트·가상 방·활동 기록은 모델과 분리되어 있어 모델을 바꿔도 유지돼요. 모의 테스트 모드에서는 어떤 실제 모델도 연결됨으로 표시하지 않아요."
   }
 }

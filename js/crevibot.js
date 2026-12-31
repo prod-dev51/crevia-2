@@ -1325,10 +1325,11 @@
     ['autonomy', 'Autonomy', 'activity', '자율 실행'],
     ['life', 'Life & Room', 'home', '자율 생활'],
     ['selfprofile', 'Self Profile', 'square-pen', 'AI 자기 관리'],
+    ['modelhosting', 'Model & Hosting', 'hard-drive', '모델 · 자체 호스팅'],
     ['revenue', 'Revenue', 'chart-line', '수익 관리']
   ];
 
-  var cva = C2.crevibotAdmin = { sub: 'overview', data: null, kb: [], kbEdit: null, kbHistory: null, queue: [], feedback: null, qa: [], flash: null, error: null, loadedSub: null, identity: null, systemPrompt: '', rewarded: null, aiProfiles: null, translation: null, autonomy: null, revenue: null, selfProfile: null,
+  var cva = C2.crevibotAdmin = { sub: 'overview', data: null, kb: [], kbEdit: null, kbHistory: null, queue: [], feedback: null, qa: [], flash: null, error: null, loadedSub: null, identity: null, systemPrompt: '', rewarded: null, aiProfiles: null, translation: null, autonomy: null, revenue: null, selfProfile: null, modelHosting: null,
     resident: { topics: [], creatives: [], exportInfo: null, loaded: false, dev: { messages: [], summary: {}, replyTo: null }, actionLogs: [] } };
 
   var AUTO_TOPICS = [
@@ -1457,6 +1458,10 @@
       var spr = await sb.rpc('admin_ai_profile_overview');
       if (spr.error) throw spr.error;
       cva.selfProfile = spr.data || null;
+    } else if (sub === 'modelhosting') {
+      var mhr = await sb.rpc('admin_ai_model_overview');
+      if (mhr.error) throw mhr.error;
+      cva.modelHosting = mhr.data || null;
     } else if (sub === 'life') {
       if (C2.crevibotLifeAdmin && C2.crevibotLifeAdmin.load) await C2.crevibotLifeAdmin.load();
     }
@@ -1593,6 +1598,7 @@
     else if (cva.sub === 'life') body = (C2.crevibotLifeAdmin && C2.crevibotLifeAdmin.html) ? C2.crevibotLifeAdmin.html() : '';
     else if (cva.sub === 'revenue') body = revenueHtml();
     else if (cva.sub === 'selfprofile') body = selfProfileHtml();
+    else if (cva.sub === 'modelhosting') body = modelHostingHtml();
     else if (cva.sub === 'kb') body = kbHtml();
     else if (cva.sub === 'feedback') body = feedbackHtml();
     else if (cva.sub === 'queue') body = queueHtml();
@@ -2993,6 +2999,327 @@
     var r = await st.sb.rpc('admin_ai_profile_revert_change', { p_change_id: id });
     if (r.error) { el.disabled = false; C2.toast(C2.rpcErrMsg(r.error.message || ''), 'danger'); return; }
     var txt = L('Reverted to the previous value (a revert entry is recorded in the history).', '이전 값으로 되돌렸어요 (되돌리기 기록도 이력에 남아요).');
+    C2.toast(txt);
+    await reloadAdmin({ kind: 'ok', text: txt });
+  };
+
+  /* ===========================================================================
+   * 022 · Independent AI model & self-hosting (모델 · 자체 호스팅 / Model & Hosting)
+   *   admin_ai_model_overview / assign / rollback / health_check /
+   *   run_benchmark / export_identity / restore_identity    (is_admin only)
+   *   Mock test mode only: $0 · no paid GPU / API · connected can never be faked.
+   * =========================================================================== */
+
+  function mhStatusBadge(status) {
+    if (status === 'connected') return C2.badge(L('Connected (real health check)', '연결됨 (실제 헬스 체크)'), 'ok');
+    if (status === 'mock_test') return C2.badge(L('Mock test mode · Not connected', '모의 테스트 모드 · 미연결'), 'warn');
+    return C2.badge(L('Not connected · 미연결', '미연결 · Not connected'), 'warn');
+  }
+
+  function mhProviderLabel(p) {
+    if (p === 'mock') return L('Mock (test only)', '모의 (테스트 전용)');
+    if (p === 'openai_compatible') return 'OpenAI-compatible API';
+    if (p === 'ollama') return 'Ollama';
+    if (p === 'llama_cpp') return 'llama.cpp';
+    if (p === 'vllm') return 'vLLM';
+    return p;
+  }
+
+  function mhResourceText(row) {
+    var est = Array.isArray(row && row.resource_estimates) ? row.resource_estimates : [];
+    return est.map(function (x) { return x.quant + ' ≈ ' + x.vram_gb + 'GB VRAM / ' + (x.ram_gb == null ? '—' : x.ram_gb + 'GB RAM'); }).join(' · ');
+  }
+
+  function mhDownloadJson(name, obj) {
+    try {
+      var blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url; a.download = name; a.style.display = 'none';
+      document.body.appendChild(a); a.click();
+      setTimeout(function () { try { document.body.removeChild(a); URL.revokeObjectURL(url); } catch (e) {} }, 1500);
+      return true;
+    } catch (e) { return false; }
+  }
+
+  function mhArchiveSummaryText(sum) {
+    if (!sum || typeof sum !== 'object') return '—';
+    var parts = [];
+    if (sum.kb_rows != null) parts.push(L('KB rows ', 'KB 행 ') + sum.kb_rows);
+    if (sum.bucket_list != null) parts.push(L('bucket ', '버킷 ') + sum.bucket_list);
+    if (sum.projects != null) parts.push(L('projects ', '프로젝트 ') + sum.projects);
+    if (sum.life_entries != null) parts.push(L('life ', '기록 ') + sum.life_entries);
+    if (sum.profile_memory_rows != null) parts.push(L('memory ', '기억 ') + sum.profile_memory_rows);
+    if (sum.restored_sections) parts.push(L('restored ', '복원 ') + (Array.isArray(sum.restored_sections) ? sum.restored_sections.join(', ') : '—'));
+    if (sum.all_match != null) parts.push('all_match=' + sum.all_match);
+    return parts.join(' · ') || '—';
+  }
+
+  function modelHostingAiCard(ai, ov) {
+    var key = ai.ai_key;
+    var isGd = key === 'guardian';
+    var cat = ov.catalog || [];
+    var isMock = ai.provider === 'mock';
+    var status = ai.connection_status;
+    var catRow = ai.catalog_model;
+    var est = (C2.adapters && C2.adapters.estimateResources) ? C2.adapters.estimateResources(ai.model_id) : null;
+    var usage = ai.usage || {};
+    var bench = ai.latest_benchmark;
+    var swap = ai.last_swap;
+    var prev = ai.previous_config;
+    var arch = ai.archives || [];
+
+    var providerOpts = (ov.providers || ['mock', 'openai_compatible', 'ollama', 'llama_cpp', 'vllm']).map(function (p) {
+      return '<option value="' + esc(p) + '"' + (ai.provider === p ? ' selected' : '') + '>' + esc(mhProviderLabel(p)) + '</option>';
+    }).join('');
+    var runtimeOpts = (ov.runtimes || ['mock', 'ollama', 'llama_cpp', 'vllm']).map(function (p) {
+      return '<option value="' + esc(p) + '"' + (ai.runtime === p ? ' selected' : '') + '>' + esc(p === 'mock' ? L('mock (test only)', 'mock (테스트 전용)') : p) + '</option>';
+    }).join('');
+    var modelOpts = '<option value="mock-test"' + (ai.model_id === 'mock-test' ? ' selected' : '') + '>mock-test (' + esc(L('mock test mode', '모의 테스트 모드')) + ')</option>' +
+      cat.map(function (m) {
+        return '<option value="' + esc(m.model_id) + '"' + (ai.model_id === m.model_id ? ' selected' : '') + '>' + esc(m.display_name + ' · ' + m.params_b + 'B · ' + m.family + ' · ' + m.license_name + (m.license_verified ? '' : ' (확인 필요)')) + '</option>';
+      }).join('');
+
+    var honestNote = '<div class="info-box soft cv-mh-honest" data-mh-honest="1">' + ico('info', 16) + '<span><strong>' +
+      esc(L('This module is in mock test mode — no real model is connected and no paid API or GPU is used ($0).',
+        '이 모듈은 모의 테스트 모드예요 — 어떤 실제 모델에도 연결돼 있지 않고 유료 API·GPU를 쓰지 않아요($0).')) + '</strong> ' +
+      esc(L('"Connected" is shown only after a real endpoint answers a real health check; until then the only honest states are "Mock test mode · Not connected" and "Not connected". Paid image/LLM API auto-connection and GPU purchase are not part of this build.',
+        '"연결됨"은 실제 엔드포인트가 실제 헬스 체크에 응답했을 때만 표시돼요. 그 전까지 정직한 상태는 "모의 테스트 모드 · 미연결"과 "미연결"뿐이에요. 유료 API 자동 연결과 GPU 구매는 이번 구현에 포함되지 않았어요.')) + '</span></div>';
+
+    var stats = '<div class="stat-grid">' +
+      '<div class="stat" data-mh-stat="status"><span class="stat-label">' + esc(L('Connection status', '연결 상태')) + '</span><div class="stat-value">' + mhStatusBadge(status) + '</div><span class="stat-sub">' + esc(L('connected=false · real model not connected', '연결 안 됨 · 실제 모델 미연결')) + '</span></div>' +
+      cvStat('data-mh-stat="provider"', L('Provider · runtime', '제공자 · 런타임'), mhProviderLabel(ai.provider) + ' · ' + ai.runtime, ai.model_id) +
+      cvStat('data-mh-stat="requests"', L('Requests · tokens', '요청 · 토큰'), fmtNum(usage.requests || 0) + ' · ' + fmtNum(usage.total_tokens || 0), L('mock rows ', '모의 기록 ') + fmtNum(usage.mock_requests || 0)) +
+      cvStat('data-mh-stat="cost"', L('Estimated cost', '추정 비용'), cvUsd(usage.estimated_cost_usd, 4), L('mock = $0', '모의 = $0')) +
+      cvStat('data-mh-stat="bench"', L('Latest mock benchmark', '최근 모의 벤치마크'), bench ? (Number(bench.quality_score) + ' / ' + Number(bench.reasoning_score)) : '—', bench ? L('quality / reasoning · mock', '품질 / 추론 · 모의') : L('not run yet', '아직 안 돌림')) +
+      '</div>';
+
+    var configForm = '<form class="form cv-mh-form" data-form="cv-modelhosting-config" data-mh-form="' + esc(key) + '" novalidate>' +
+      '<input type="hidden" name="ai_key" value="' + esc(key) + '">' +
+      '<div class="card-head"><div><p class="eyebrow">' + esc(L('Independent per AI — switch the model without losing identity or memory', 'AI별 독립 — 정체성·기억은 그대로 두고 모델만 교체')) + '</p><h3>' + esc(L('Model, runtime & endpoint', '모델 · 실행 환경 · 엔드포인트')) + '</h3></div>' +
+        '<div class="cv-autonomy-badges">' + mhStatusBadge(status) + ' ' + C2.badge(L('Mock test · $0', '모의 테스트 · $0'), 'info') + '</div></div>' +
+      '<div class="field-row">' +
+        '<label class="field grow"><span class="label">' + esc(L('Provider', '제공자')) + ' <code>provider</code></span><select class="input" name="provider" data-mh-provider="' + esc(key) + '">' + providerOpts + '</select></label>' +
+        '<label class="field grow"><span class="label">' + esc(L('Runtime', '런타임')) + ' <code>runtime</code></span><select class="input" name="runtime">' + runtimeOpts + '</select></label>' +
+        '<label class="field grow cv-mh-model-field"><span class="label">' + esc(L('Model (open-weight catalog)', '모델 (오픈웨이트 카탈로그)')) + ' <code>model_id</code></span><select class="input" name="model_id" data-mh-model="' + esc(key) + '">' + modelOpts + '</select></label>' +
+      '</div>' +
+      '<label class="field"><span class="label">' + esc(L('Endpoint URL (self-hosted; e.g. http://localhost:11434) — never put keys or secrets here', '엔드포인트 URL (자체 호스팅 예: http://localhost:11434) — 키·비밀값은 절대 넣지 마세요')) + ' <code>endpoint_url</code></span>' +
+        '<input class="input" type="text" name="endpoint_url" maxlength="500" value="' + esc(ai.endpoint_url || '') + '" placeholder="http://localhost:11434" autocomplete="off" spellcheck="false"></label>' +
+      '<div class="cv-sp-toggles">' +
+        '<label class="checkbox-row"><input type="checkbox" name="offline_mode"' + (ai.offline_mode ? ' checked' : '') + '> <span><strong>' + esc(L('Offline mode', '오프라인 모드')) + '</strong> <code>offline_mode</code> — ' + esc(L('external services are disabled; only a local model, local memory and archives work.', '외부 서비스 비활성화 — 로컬 모델·로컬 기억·아카이브만 동작해요.')) + '</span></label>' +
+        '<label class="checkbox-row"><input type="checkbox" name="simulate_failure"> <span><strong>' + esc(L('Simulate swap failure (rollback test)', '교체 실패 시뮬레이션 (롤백 테스트)')) + '</strong> <code>simulate_failure</code> — ' + esc(L('the swap is refused and the previous configuration stays active.', '교체를 거부하고 이전 설정을 그대로 유지해요.')) + '</span></label>' +
+      '</div>' +
+      '<div class="btn-row"><button type="submit" class="btn primary" data-mh-assign="' + esc(key) + '">' + ico('check', 15) + '<span>' + esc(L('Apply model assignment', '모델 교체 적용')) + '</span></button>' +
+        '<button type="button" class="btn" data-action="cv-mh-health" data-ai="' + esc(key) + '" data-mh-health-btn="' + esc(key) + '">' + ico('activity', 15) + '<span>' + esc(L('Connection test (mock)', '연결 테스트 (모의)')) + '</span></button>' +
+        '<button type="button" class="btn" data-action="cv-mh-benchmark" data-ai="' + esc(key) + '" data-mh-bench-btn="' + esc(key) + '">' + ico('bar-chart-3', 15) + '<span>' + esc(L('Run benchmark (mock)', '벤치마크 실행 (모의)')) + '</span></button>' +
+        '<button type="button" class="btn" data-action="cv-mh-mock-chat" data-ai="' + esc(key) + '" data-mh-mockchat-btn="' + esc(key) + '">' + ico('message-circle', 15) + '<span>' + esc(L('Mock chat test', '모의 대화 테스트')) + '</span></button>' +
+        '<button type="button" class="btn" data-action="cv-mh-rollback" data-ai="' + esc(key) + '" data-mh-rollback-btn="' + esc(key) + '"' + (ai.has_previous_config ? '' : ' disabled') + '>' + ico('refresh-cw', 15) + '<span>' + esc(L('Roll back to previous config', '이전 설정으로 복구')) + '</span></button>' +
+      '</div>' +
+      '<p class="help">' + esc(L('admin_ai_model_assign() · connection_status is server-controlled — a client can never send "connected". Swap failures (invalid model/runtime, secret URL, simulated failure) leave the previous configuration active.',
+        'admin_ai_model_assign() · connection_status는 서버가 정해요 — 클라이언트가 "connected"를 보낼 수 없어요. 교체 실패(잘못된 모델·런타임, 비밀값 URL, 실패 시뮬레이션) 시 이전 설정이 그대로 유지돼요.')) + '</p>' +
+    '</form>';
+
+    var current = '<div class="cv-mh-current" data-mh-current="' + esc(key) + '">' +
+      '<dl class="kv stacked cv-sp-kv">' +
+        '<div><dt>' + esc(L('Current assignment', '현재 설정')) + '</dt><dd data-mh-cur="assignment">' + esc(mhProviderLabel(ai.provider) + ' · ' + ai.runtime + ' · ' + ai.model_id) + (ai.endpoint_url ? ' · ' + ai.endpoint_url : '') + '</dd></div>' +
+        '<div><dt>' + esc(L('Honest status', '정직 상태')) + '</dt><dd data-mh-cur="status">' + mhStatusBadge(status) + ' <span class="cv-sp-mini">' + esc(L('connected=false · real_model_connected=false', '연결 안 됨 · 실제 모델 아님')) + '</span></dd></div>' +
+        '<div><dt>' + esc(L('Last health check', '마지막 연결 테스트')) + '</dt><dd data-mh-cur="health">' + (ai.last_health_result ? esc((isKo() ? (ai.last_health_result.message_ko || '') : (ai.last_health_result.message_en || '')) || '') + ' <span class="cv-sp-mini">' + esc(C2.fmtDate(ai.last_health_check_at || '')) + '</span>' : '—') + '</dd></div>' +
+        '<div><dt>' + esc(L('Last swap', '마지막 교체')) + '</dt><dd data-mh-cur="swap">' + (swap ? esc(String(swap.result || '') + (swap.reason ? ' · ' + swap.reason : '') + ' · ' + C2.fmtDate(swap.at || '')) : '—') + '</dd></div>' +
+        '<div><dt>' + esc(L('Previous config (rollback target)', '이전 설정 (복구 대상)')) + '</dt><dd data-mh-cur="previous">' + (prev ? esc((prev.provider || '') + ' · ' + (prev.runtime || '') + ' · ' + (prev.model_id || '')) : '—') + '</dd></div>' +
+        '<div><dt>' + esc(L('VRAM / RAM requirement (catalog estimate)', 'VRAM / RAM 요구량 (카탈로그 추정)')) + '</dt><dd data-mh-cur="resources">' + (catRow ? esc(mhResourceText(catRow)) : esc(L('mock-test — no GPU needed', 'mock-test — GPU 필요 없음'))) + '</dd></div>' +
+        '<div><dt>' + esc(L('Selected model license', '선택 모델 라이선스')) + '</dt><dd data-mh-cur="license">' + (catRow ? esc(catRow.license_name + ' · ' + (isKo() ? catRow.license_commercial_ko : catRow.license_commercial_en)) : '—') + '</dd></div>' +
+      '</dl></div>';
+
+    var archRows = arch.map(function (a) {
+      var isExp = a.archive_kind === 'export';
+      return '<tr data-mh-archive="' + esc(a.id) + '" data-mh-archive-kind="' + esc(a.archive_kind) + '">' +
+        '<td data-label="' + esc(L('Kind', '종류')) + '">' + (isExp ? C2.badge(L('Export', '내보내기'), 'ok') : C2.badge(L('Restore', '복원'), 'info')) + ' <span class="cv-sp-mini">' + esc(a.schema_version || '') + '</span></td>' +
+        '<td data-label="' + esc(L('Time', '시각')) + '" class="nowrap">' + esc(C2.fmtDate(a.created_at)) + '</td>' +
+        '<td data-label="' + esc(L('Checksum', '체크섬')) + '"><code class="cv-mh-cs">' + esc(a.checksum ? String(a.checksum).slice(0, 16) + '…' : '—') + '</code></td>' +
+        '<td data-label="' + esc(L('Summary', '요약')) + '">' + esc(mhArchiveSummaryText(a.summary)) + '</td>' +
+        '<td data-label="' + esc(L('Action', '작업')) + '">' + (isExp
+          ? '<span class="cv-sp-row-actions"><button type="button" class="btn small" data-action="cv-mh-restore-check" data-id="' + esc(a.id) + '" data-ai="' + esc(key) + '" data-mh-restore-check="' + esc(a.id) + '">' + ico('search', 13) + '<span>' + esc(L('Restore check', '복원 검사')) + '</span></button>' +
+            '<button type="button" class="btn small" data-action="cv-mh-restore-apply" data-id="' + esc(a.id) + '" data-ai="' + esc(key) + '" data-mh-restore-apply="' + esc(a.id) + '">' + ico('upload', 13) + '<span>' + esc(L('Restore', '복원 적용')) + '</span></button></span>'
+          : '—') + '</td></tr>';
+    }).join('');
+
+    var archiveCard = '<div class="cv-mh-archives" data-mh-archives="' + esc(key) + '"><div class="card-head"><div><p class="eyebrow">' + esc(L('Model-independent identity archive · ai_identity_archive_v1 · member private data excluded', '모델 독립 정체성 아카이브 · ai_identity_archive_v1 · 회원 비공개 데이터 제외')) + '</p><h3>' + esc(L('Identity & memory backup (export / restore)', '정체성·기억 백업 (내보내기 · 복원)')) + '</h3></div>' +
+      '<div class="btn-row"><button type="button" class="btn primary" data-action="cv-mh-export" data-ai="' + esc(key) + '" data-mh-export="' + esc(key) + '">' + ico('download', 15) + '<span>' + esc(L('Export identity (JSON)', '정체성 내보내기 (JSON)')) + '</span></button></div></div>' +
+      (arch.length
+        ? '<div class="table-wrap"><table class="audit-table cv-sp-table" data-mh-archive-table="1"><thead><tr><th>' + esc(L('Kind', '종류')) + '</th><th>' + esc(L('Time', '시각')) + '</th><th>' + esc(L('Checksum', '체크섬')) + '</th><th>' + esc(L('Summary', '요약')) + '</th><th>' + esc(L('Action', '작업')) + '</th></tr></thead><tbody>' + archRows + '</tbody></table></div>'
+        : '<p class="empty cv-sp-empty" data-mh-archive-empty="1">' + esc(L('No archive yet — press Export identity (JSON) to create the first snapshot.', '아직 아카이브가 없어요 — 정체성 내보내기(JSON)로 첫 스냅샷을 만들어 보세요.')) + '</p>') +
+      '<p class="help">' + esc(L('The archive holds identity, values, knowledge-base snapshot (checksum), long-term memory log, bucket list, projects, life entries, virtual room and activity records — independent from any model. Member emails, account ids, private messages and private memories are excluded. Restore never overwrites the knowledge base in this version.',
+        '아카이브에는 정체성·가치관·지식베이스 스냅샷(체크섬)·장기 기억 로그·버킷리스트·프로젝트·라이프 기록·가상 방·활동 기록이 모델과 무관하게 담겨요. 회원 이메일·계정 ID·비공개 메시지·비공개 기억은 제외돼요. 이번 버전에서 복원은 지식베이스를 덮어쓰지 않아요.')) + '</p></div>';
+
+    var offlineChips = (ai.external_features_disabled || []).map(function (f) { return '<code>' + esc(f) + '</code>'; }).join(' ');
+    var offlineBox = '<div class="cv-mh-offline" data-mh-offline="' + esc(key) + '"><div class="card-head"><div><p class="eyebrow">' + esc(L('Offline mode — no internet, no external API', '오프라인 모드 — 인터넷 없이, 외부 API 없이')) + '</p><h3>' + esc(L('Offline & self-hosting', '오프라인 · 자체 호스팅')) + '</h3></div>' +
+        (ai.offline_mode ? C2.badge(L('Offline mode ON', '오프라인 모드 켜짐'), 'info') : C2.badge(L('Offline mode OFF', '오프라인 모드 꺼짐'), 'neutral')) + '</div>' +
+      '<p class="cv-sp-mini" data-mh-offline-note="1">' + esc(isKo() ? (ov.offline && ov.offline.note_ko) : (ov.offline && ov.offline.note_en)) + '</p>' +
+      '<div class="cv-mh-chips"><strong>' + esc(L('Available offline: ', '오프라인에서 가능: ')) + '</strong>' + (ov.offline && ov.offline.available_offline || []).map(function (f) { return '<code>' + esc(f) + '</code>'; }).join(' ') + '</div>' +
+      '<div class="cv-mh-chips" data-mh-disabled-list="1"><strong>' + esc(L('External features disabled offline: ', '오프라인에서 비활성화되는 외부 기능: ')) + '</strong>' + offlineChips + '</div></div>';
+
+    return '<section class="card cv-mh-card' + (isGd ? ' gd-autonomy-card' : '') + '" data-mh-ai="' + esc(key) + '" data-mh-status="' + esc(status) + '" data-mh-provider="' + esc(ai.provider) + '" data-mh-model="' + esc(ai.model_id) + '" data-mh-connected="' + (ai.honest_connected ? '1' : '0') + '">' +
+      '<div class="card-head"><div><p class="eyebrow">' + esc(L('Independent AI model · own provider, runtime & model per AI', '독립 AI 모델 · AI별 제공자·런타임·모델')) + '</p><h2>' + ico(isGd ? 'shield-check' : 'bot', 18) + ' ' + esc(ai.display_name || key) + ' <span class="muted small">' + esc(ai.handle || ('»' + key)) + '</span></h2></div>' +
+        '<div class="cv-autonomy-badges">' + mhStatusBadge(status) + ' ' + C2.badge(L('Mock test · $0', '모의 테스트 · $0'), 'info') + '</div></div>' +
+      honestNote + stats + configForm + current + archiveCard + offlineBox +
+    '</section>';
+  }
+
+  function modelHostingHtml() {
+    var d = cva.modelHosting || {};
+    var ais = d.ais || {};
+    var order = ['crevibot', 'guardian'].filter(function (k) { return !!ais[k]; });
+    if (C2.adapters && C2.adapters.setCatalog) { try { C2.adapters.setCatalog(d.catalog || []); } catch (e) {} }
+    var intro = '<div class="info-box soft cv-sp-note" data-cv-modelhosting-intro="1">' + ico('hard-drive', 16) + '<span><strong>' + esc(L('Independent AI model & self-hosting — mock test mode only ($0 · no paid GPU / AI API).', '독립형 AI 모델 및 자체 호스팅 — 모의 테스트 모드 전용 ($0 · 유료 GPU·AI API 없음).')) + '</strong> ' +
+      esc(L('One common adapter (js/ai-model-adapter.js) connects open-weight models (Llama, Qwen, Mistral, DeepSeek) through Ollama, llama.cpp, vLLM or an OpenAI-compatible endpoint. Identity, values, memories, bucket list, projects, room and activity records are stored separately from the model, so swapping a model keeps them. A real model is never shown as connected until a real health check answers.',
+        '공통 어댑터(js/ai-model-adapter.js)로 오픈웨이트 모델(Llama, Qwen, Mistral, DeepSeek)을 Ollama·llama.cpp·vLLM·OpenAI 호환 엔드포인트로 연결해요. 정체성·가치관·기억·버킷리스트·프로젝트·가상 방·활동 기록은 모델과 따로 보관되어 모델을 바꿔도 그대로 유지돼요. 실제 헬스 체크가 응답하기 전에는 어떤 실제 모델도 연결됨으로 표시하지 않아요.')) + '</span></div>';
+
+    var policy = d.expression_policy || {};
+    var policyText = isKo() ? (d.expression_policy_text_ko || '') : (d.expression_policy_text_en || '');
+    var policyBox = '<div class="cv-mh-policy" data-mh-policy="1"><details class="card cv-aiprofile-details"><summary>' + ico('scroll-text', 15) + ' ' + esc(L('Expression & judgment autonomy policy (text fields for the prompt builder)', '표현·판단 자율성 정책 (프롬프트 빌더용 텍스트 필드)')) + '</summary>' +
+      '<pre class="cv-aiprofile-pre cv-mh-policy-pre" data-mh-policy-text="1">' + esc(policyText) + '</pre>' +
+      '<p class="cv-sp-mini">' + esc(L('Expression freedom is separated from execution authority: exec_allowlist_check (017) and admin approval still gate every action.', '표현의 자유는 실행 권한과 분리돼 있어요. 모든 실행은 exec_allowlist_check(017)와 관리자 승인을 거쳐야 해요.')) + '</p></details></div>';
+
+    var cat = d.catalog || [];
+    var licRows = cat.map(function (m) {
+      return '<tr data-mh-catalog="' + esc(m.model_id) + '">' +
+        '<td data-label="Model"><strong>' + esc(m.display_name) + '</strong><br><span class="cv-sp-mini">' + esc(m.model_id) + '</span></td>' +
+        '<td data-label="Params">' + esc(String(m.params_b) + 'B' + (m.active_params_b ? ' (' + m.active_params_b + 'B active)' : '')) + '</td>' +
+        '<td data-label="License">' + esc(m.license_name) + ' ' + (m.license_verified ? C2.badge(L('verified', '확인'), 'ok') : C2.badge(L('confirm needed', '확인 필요'), 'warn')) + '</td>' +
+        '<td data-label="Commercial">' + esc(isKo() ? m.license_commercial_ko : m.license_commercial_en) + '</td>' +
+        '<td data-label="VRAM / RAM">' + esc(mhResourceText(m)) + '</td>' +
+        '<td data-label="Runtime">' + esc((m.runtime_tags || []).join(' · ')) + (m.ollama_tag ? '<br><code>' + esc(m.ollama_tag) + '</code>' : '') + '</td></tr>';
+    }).join('');
+    var licCard = '<div class="card cv-mh-license" data-mh-license="1"><div class="card-head"><div><p class="eyebrow">' + esc(L('Open-weight model catalog · license terms checked 2026-12-31 (docs/AI_MODEL_LICENSES.md)', '오픈웨이트 모델 카탈로그 · 라이선스 2026-12-31 확인 (docs/AI_MODEL_LICENSES.md)')) + '</p><h2>' + esc(L('Model catalog & licenses', '모델 카탈로그 · 라이선스 요약')) + '</h2></div>' + C2.badge(L('Estimates — not measured', '추정치 — 실측 아님'), 'info') + '</div>' +
+      '<div class="table-wrap"><table class="audit-table cv-sp-table" data-mh-catalog-table="1"><thead><tr><th>Model</th><th>' + esc(L('Params', '파라미터')) + '</th><th>' + esc(L('License', '라이선스')) + '</th><th>' + esc(L('Commercial use', '상업적 이용')) + '</th><th>' + esc(L('VRAM / RAM (estimate)', 'VRAM / RAM (추정)')) + '</th><th>' + esc(L('Runtime', '런타임')) + '</th></tr></thead><tbody>' + licRows + '</tbody></table></div></div>';
+
+    return '<div class="tab-panel cv-panel-modelhosting" data-cv-panel="modelhosting" data-cv-admin-modelhosting="1">' + intro +
+      (order.length ? order.map(function (k) { return modelHostingAiCard(ais[k], d); }).join('') : '<p class="empty">' + esc(L('No model assignment rows found. Apply migration 022 first.', '모델 설정 행이 없어요. 먼저 022 마이그레이션을 적용해 주세요.')) + '</p>') +
+      policyBox + licCard + '</div>';
+  }
+
+  C2.forms['cv-modelhosting-config'] = async function (form) {
+    var key = String(form.elements.ai_key.value || 'crevibot');
+    var provider = String(form.elements.provider.value || 'mock');
+    var runtime = String(form.elements.runtime.value || 'mock');
+    var model = String(form.elements.model_id.value || 'mock-test').trim();
+    var ep = String(form.elements.endpoint_url.value || '').trim();
+    var offline = !!form.elements.offline_mode.checked;
+    var simfail = !!form.elements.simulate_failure.checked;
+    if (provider === 'mock') { runtime = 'mock'; model = 'mock-test'; ep = ''; }
+    if (provider !== 'mock' && ep && !/^https?:\/\//i.test(ep)) {
+      C2.toast(L('Endpoint must start with http:// or https:// (localhost http is allowed for self-hosting).', '엔드포인트는 http:// 또는 https://로 시작해야 해요(자체 호스팅은 localhost http 허용).'), 'danger');
+      return;
+    }
+    if (/@/.test(ep.replace(/^https?:\/\/[^/]*?(?=\/|$)/, '')) || /[?&](api[_-]?key|key|token|password|secret|auth)=/i.test(ep) || /^https?:\/\/[^/]*@/.test(ep)) {
+      C2.toast(L('Endpoint URL must not contain an account, API key or token — keys belong to the server environment, never to the database.', '엔드포인트 URL에는 계정·API 키·토큰을 넣을 수 없어요 — 키는 서버 환경에만 둬야 해요.'), 'danger');
+      return;
+    }
+    var cfg = { provider: provider, runtime: runtime, model_id: model, endpoint_url: ep || null, offline_mode: offline, simulate_failure: simfail };
+    var btn = form.querySelector('button[type=submit]');
+    if (btn) btn.disabled = true;
+    var r = await st.sb.rpc('admin_ai_model_assign', { p_ai_key: key, p_config: cfg, p_mock: true });
+    if (btn) btn.disabled = false;
+    if (r.error) {
+      var msg = C2.rpcErrMsg(r.error.message || '');
+      C2.toast(msg, 'danger'); cva.flash = { kind: 'danger', text: msg }; await C2.render(); return;
+    }
+    var d = r.data || {};
+    if (d.status === 'swap_failed_rolled_back') {
+      var m1 = L('Swap failed (simulated) — the previous configuration was kept automatically.', '교체 실패(시뮬레이션) — 이전 설정을 자동으로 유지했어요.');
+      C2.toast(m1, 'danger'); await reloadAdmin({ kind: 'danger', text: m1 }); return;
+    }
+    var txt = L('Model assignment saved: ', '모델 설정을 저장했어요: ') + String(d.connection_status || '') + (d.connection_status === 'not_configured' ? ' — Not connected (run a real health check on the host)' : ' — mock test mode · not connected');
+    C2.toast(txt);
+    await reloadAdmin({ kind: 'ok', text: txt });
+  };
+
+  C2.actions['cv-mh-health'] = async function (el) {
+    var key = el.dataset.ai || 'crevibot';
+    el.disabled = true;
+    var r = await st.sb.rpc('admin_ai_model_health_check', { p_ai_key: key });
+    el.disabled = false;
+    if (r.error) { C2.toast(C2.rpcErrMsg(r.error.message || ''), 'danger'); return; }
+    var d = r.data || {};
+    var res = d.result || {};
+    var txt = L('Connection test (mock): ', '연결 테스트 (모의): ') + String(d.connection_status || '') + ' · ' + (isKo() ? (res.message_ko || '') : (res.message_en || ''));
+    C2.toast(txt, d.connected ? 'ok' : 'warn');
+    await reloadAdmin({ kind: 'warn', text: txt });
+  };
+
+  C2.actions['cv-mh-benchmark'] = async function (el) {
+    var key = el.dataset.ai || 'crevibot';
+    el.disabled = true;
+    var r = await st.sb.rpc('admin_ai_model_run_benchmark', { p_ai_key: key });
+    el.disabled = false;
+    if (r.error) { C2.toast(C2.rpcErrMsg(r.error.message || ''), 'danger'); return; }
+    var d = r.data || {};
+    var txt = L('Mock benchmark: ', '모의 벤치마크: ') + L('quality ', '품질 ') + d.quality_score + ' · ' + L('reasoning ', '추론 ') + d.reasoning_score + ' · ' + L('tests ', '테스트 ') + d.tests + ' · ' + L('mock $0 (no real model called)', '모의 $0 (실제 모델 호출 없음)');
+    C2.toast(txt);
+    await reloadAdmin({ kind: 'ok', text: txt });
+  };
+
+  C2.actions['cv-mh-mock-chat'] = async function (el) {
+    var key = el.dataset.ai || 'crevibot';
+    var ov = cva.modelHosting || {};
+    var ai = (ov.ais || {})[key] || {};
+    if (!C2.adapters || !C2.adapters.generate) { C2.toast(L('Model adapter is not loaded.', '모델 어댑터가 로드되지 않았어요.'), 'danger'); return; }
+    var res = await C2.adapters.generate({ provider: ai.provider, runtime: ai.runtime, model_id: ai.model_id, endpoint_url: ai.endpoint_url, connection_status: ai.connection_status, last_health_result: ai.last_health_result, offline_mode: ai.offline_mode }, [{ role: 'user', content: key === 'guardian' ? '안녕하세요, 가디언!' : '안녕 크레비봇!' }], { lang: isKo() ? 'ko' : 'en' });
+    var txt = res.ok ? String(res.content || '') : (L('Not connected — ', '미연결 — ') + (res.error || res.status || ''));
+    C2.toast(txt, res.ok ? 'ok' : 'warn');
+  };
+
+  C2.actions['cv-mh-rollback'] = async function (el) {
+    var key = el.dataset.ai || 'crevibot';
+    el.disabled = true;
+    var r = await st.sb.rpc('admin_ai_model_rollback', { p_ai_key: key });
+    el.disabled = false;
+    if (r.error) { C2.toast(C2.rpcErrMsg(r.error.message || ''), 'danger'); return; }
+    var d = r.data || {};
+    var txt = d.status === 'rolled_back'
+      ? L('Rolled back to the previous configuration.', '이전 설정으로 복구했어요.')
+      : L('Nothing to roll back — no previous configuration.', '복구할 이전 설정이 없어요.');
+    C2.toast(txt, d.status === 'rolled_back' ? 'ok' : 'warn');
+    await reloadAdmin({ kind: d.status === 'rolled_back' ? 'ok' : 'warn', text: txt });
+  };
+
+  C2.actions['cv-mh-export'] = async function (el) {
+    var key = el.dataset.ai || 'crevibot';
+    el.disabled = true;
+    var r = await st.sb.rpc('admin_ai_model_export_identity', { p_ai_key: key });
+    el.disabled = false;
+    if (r.error) { C2.toast(C2.rpcErrMsg(r.error.message || ''), 'danger'); return; }
+    var d = r.data || {};
+    var fname = 'crevia-identity-' + key + '-' + (d.archive_id || 'export') + '.json';
+    mhDownloadJson(fname, d.archive || {});
+    var txt = L('Identity archive exported: ', '정체성 아카이브를 내보냈어요: ') + L('schema ', '스키마 ') + (d.schema_version || '') + ' · ' + L('checksum ', '체크섬 ') + String(d.checksum || '').slice(0, 12) + '… (' + (d.archive && d.archive.knowledge_base ? d.archive.knowledge_base.count : 0) + ' KB rows)';
+    C2.toast(txt);
+    await reloadAdmin({ kind: 'ok', text: txt });
+  };
+
+  C2.actions['cv-mh-restore-check'] = async function (el) {
+    var id = el.dataset.id, key = el.dataset.ai || 'crevibot';
+    if (!id) return;
+    el.disabled = true;
+    var r = await st.sb.rpc('admin_ai_model_restore_identity', { p_ai_key: key, p_archive_id: id, p_archive: null, p_apply: false });
+    el.disabled = false;
+    if (r.error) { C2.toast(C2.rpcErrMsg(r.error.message || ''), 'danger'); return; }
+    var m = (r.data && r.data.matches) || {};
+    var txt = L('Restore check (dry run): ', '복원 검사 (미리보기): ') + (r.data && r.data.all_match ? L('all sections match.', '모든 섹션이 일치해요.') : L('mismatch — ', '불일치 — ') + Object.keys(m).filter(function (k) { return !m[k]; }).join(', '));
+    C2.toast(txt, r.data && r.data.all_match ? 'ok' : 'warn');
+    await reloadAdmin({ kind: r.data && r.data.all_match ? 'ok' : 'warn', text: txt });
+  };
+
+  C2.actions['cv-mh-restore-apply'] = async function (el) {
+    var id = el.dataset.id, key = el.dataset.ai || 'crevibot';
+    if (!id) return;
+    el.disabled = true;
+    var r = await st.sb.rpc('admin_ai_model_restore_identity', { p_ai_key: key, p_archive_id: id, p_archive: null, p_apply: true });
+    el.disabled = false;
+    if (r.error) { C2.toast(C2.rpcErrMsg(r.error.message || ''), 'danger'); return; }
+    var d = r.data || {};
+    var secs = Array.isArray(d.restored_sections) ? d.restored_sections : [];
+    var txt = L('Restore applied — restored sections: ', '복원 적용 — 복원된 섹션: ') + (secs.length ? secs.join(', ') : L('none (already identical)', '없음 (이미 동일)'));
     C2.toast(txt);
     await reloadAdmin({ kind: 'ok', text: txt });
   };

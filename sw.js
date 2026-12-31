@@ -21,7 +21,7 @@
  * ========================================================================== */
 'use strict';
 
-var CACHE_NAME = 'crevia2-shell-v17';
+var CACHE_NAME = 'crevia2-shell-v18';
 
 /* Static shell assets — relative to this worker's scope (e.g. /crevia-2/). */
 var SHELL = [
@@ -29,6 +29,7 @@ var SHELL = [
   'index.html',
   'styles.css',
   'manifest.webmanifest',
+  'data/ai-model-catalog.json',
   'vendor/supabase.js',
   'js/icons.js',
   'js/i18n.js',
@@ -37,6 +38,7 @@ var SHELL = [
   'js/translate.js',
   'js/crevibot-core.js',
   'js/crevibot-reasoning.js',
+  'js/ai-model-adapter.js',
   'js/crevibot.js',
   'js/crevibot-room.js',
   'js/avatars.js',
