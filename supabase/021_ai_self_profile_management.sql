@@ -370,7 +370,7 @@ begin
     return jsonb_build_object('name', v_blog.name);
   elsif v_field = 'avatar' then
     return jsonb_build_object('url', v_prof.avatar_url,
-                              'default_avatar_key', case when v_prof.avatar_url is null then v_prof.default_avatar_key else null end);
+                              'default_avatar_key', coalesce(v_prof.default_avatar_key, 'bee-mint'));
   elsif v_field = 'cover' then
     return jsonb_build_object('cover_url', v_blog.cover_url);
   elsif v_field = 'theme' then
@@ -703,10 +703,18 @@ begin
   elsif v_field = 'blog_name' then
     update public.blogs set name = p_value ->> 'name', updated_at = now() where id = v_blog_id;
   elsif v_field = 'avatar' then
-    if nullif(p_value ->> 'default_avatar_key', '') is not null then
-      update public.profiles set avatar_url = null, default_avatar_key = p_value ->> 'default_avatar_key', updated_at = now() where id = v_prof_id;
+    if nullif(p_value ->> 'url', '') is not null then
+      update public.profiles
+         set avatar_url = p_value ->> 'url',
+             default_avatar_key = coalesce(nullif(p_value ->> 'default_avatar_key', ''), default_avatar_key),
+             updated_at = now()
+       where id = v_prof_id;
     else
-      update public.profiles set avatar_url = p_value ->> 'url', updated_at = now() where id = v_prof_id;
+      update public.profiles
+         set avatar_url = null,
+             default_avatar_key = coalesce(nullif(p_value ->> 'default_avatar_key', ''), 'bee-mint'),
+             updated_at = now()
+       where id = v_prof_id;
     end if;
   elsif v_field = 'cover' then
     update public.blogs set cover_url = p_value ->> 'cover_url', updated_at = now() where id = v_blog_id;
@@ -1139,6 +1147,10 @@ begin
 
   -- 12) same as current value → skipped_no_need (nothing written, no count used)
   v_old := public.ai_profile_current_value(v_key, v_field);
+  -- URL avatars keep the profile's current default avatar key (so revert restores it exactly)
+  if v_field = 'avatar' and nullif(v_val ->> 'default_avatar_key', '') is null and (v_old ? 'default_avatar_key') then
+    v_val := jsonb_set(v_val, '{default_avatar_key}', v_old -> 'default_avatar_key', true);
+  end if;
   if v_old is not distinct from v_val then
     v_id := public.ai_profile_log(p_existing_change_id, v_key, v_field, v_old, v_val, v_source,
       'skipped_no_need', v_appr, 'no_change_current_value', null, v_dedupe, v_mock, p_autonomy_run_id, null, false, v_dec);
@@ -1304,6 +1316,9 @@ begin
   end if;
 
   v_old := public.ai_profile_current_value(v_key, v_field);
+  if v_field = 'avatar' and jsonb_typeof(v_val) = 'object' and nullif(v_val ->> 'default_avatar_key', '') is null and (v_old ? 'default_avatar_key') then
+    v_val := jsonb_set(v_val, '{default_avatar_key}', v_old -> 'default_avatar_key', true);
+  end if;
   if v_old is not distinct from v_val then
     v_id := public.ai_profile_log(null, v_key, v_field, v_old, v_val, 'self_ai', 'skipped_no_need', 'not_needed',
       'no_change_current_value', null, v_dedupe, true, p_autonomy_run_id, null, false, false);
