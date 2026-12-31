@@ -2258,3 +2258,27 @@ html[data-theme="dark"] .gd-crosslink-a .ico { color: #e6c453; }
   .cv-aiprofile-kv .kv-row { flex-direction: column; gap: 2px; }
   .cv-aiprofile-kv dt { flex: none; }
 }
+
+/* ---- 017 · Autonomous execution engine + developer revenue (admin only) ---- */
+.cv-autonomy-intro { align-items: flex-start; }
+.cv-autonomy-intro svg { flex: none; margin-top: .15rem; }
+.cv-autonomy-badges { display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; }
+.cv-autonomy-toggles { display: grid; gap: .35rem; margin: .4rem 0; }
+.cv-autonomy-actions { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: .35rem .7rem; margin: .5rem 0; }
+.cv-autonomy-check { display: flex; align-items: flex-start; gap: .45rem; font-size: .82rem; line-height: 1.35; }
+.cv-autonomy-check input { margin-top: .25rem; flex: none; }
+.cv-autonomy-recent { margin-top: .8rem; }
+.cv-autonomy-mock { margin-top: .8rem; border-top: 1px solid var(--line); padding-top: .7rem; }
+.cv-autonomy-table td { vertical-align: top; }
+.cv-autonomy-table .btn.small { margin-left: .35rem; vertical-align: middle; }
+.cv-autonomy-card .card-head h3, .cv-autonomy-card .card-head h2 { margin: 0; }
+.cv-autonomy-queue, .cv-autonomy-costs { margin-top: .8rem; }
+.cv-revenue-report { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: .6rem .75rem; margin: .55rem 0; background: var(--surface-2); }
+.cv-revenue-report-head { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.cv-revenue-report-summary { margin: .3rem 0 .45rem; font-size: .84rem; line-height: 1.45; }
+.cv-revenue-summary .stat-grid { margin-top: .4rem; }
+.cv-revenue-owners h3.h4 { margin-top: .8rem; }
+@media (max-width: 640px) {
+  .cv-autonomy-actions { grid-template-columns: 1fr; }
+  .cv-autonomy-queue .btn-row, .cv-revenue-reports .btn-row { flex-wrap: wrap; }
+}

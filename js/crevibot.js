@@ -1299,10 +1299,12 @@
     ['feedback', 'Answer Feedback', 'message-circle'],
     ['queue', 'Content Queue', 'inbox'],
     ['x', 'Official X Settings', 'send'],
-    ['qa', 'QA Report', 'shield-check']
+    ['qa', 'QA Report', 'shield-check'],
+    ['autonomy', 'Autonomy', 'activity', '자율 실행'],
+    ['revenue', 'Revenue', 'chart-line', '수익 관리']
   ];
 
-  var cva = C2.crevibotAdmin = { sub: 'overview', data: null, kb: [], kbEdit: null, kbHistory: null, queue: [], feedback: null, qa: [], flash: null, error: null, loadedSub: null, identity: null, systemPrompt: '', rewarded: null, aiProfiles: null, translation: null,
+  var cva = C2.crevibotAdmin = { sub: 'overview', data: null, kb: [], kbEdit: null, kbHistory: null, queue: [], feedback: null, qa: [], flash: null, error: null, loadedSub: null, identity: null, systemPrompt: '', rewarded: null, aiProfiles: null, translation: null, autonomy: null, revenue: null,
     resident: { topics: [], creatives: [], exportInfo: null, loaded: false, dev: { messages: [], summary: {}, replyTo: null }, actionLogs: [] } };
 
   var AUTO_TOPICS = [
@@ -1419,6 +1421,14 @@
       var tsr = await sb.rpc('admin_translation_settings_get');
       if (tsr.error) throw tsr.error;
       cva.translation = tsr.data || null;
+    } else if (sub === 'autonomy') {
+      var avr = await sb.rpc('admin_autonomy_overview');
+      if (avr.error) throw avr.error;
+      cva.autonomy = avr.data || null;
+    } else if (sub === 'revenue') {
+      var rvr = await sb.rpc('admin_revenue_dashboard', { p_month: null });
+      if (rvr.error) throw rvr.error;
+      cva.revenue = rvr.data || null;
     }
     cva.loadedSub = sub;
   };
@@ -1427,7 +1437,8 @@
     return '<nav class="cv-admin-tabs" aria-label="CreviBot AI sections">' + SUBS.map(function (x) {
       var count = '';
       if (x[0] === 'queue' && cva.data && cva.data.counts && cva.data.counts.pending_drafts) count = ' <span class="tab-count">' + cva.data.counts.pending_drafts + '</span>';
-      return '<a class="cv-admin-tab' + (cva.sub === x[0] ? ' active' : '') + '" href="#/admin/crevibot?tab=' + x[0] + '" data-cv-admin-tab="' + x[0] + '"' + (cva.sub === x[0] ? ' aria-current="page"' : '') + '>' + ico(x[2], 15) + '<span>' + esc(x[1]) + count + '</span></a>';
+      var subLbl = x[3] ? (isKo() ? x[3] : x[1]) : x[1];
+      return '<a class="cv-admin-tab' + (cva.sub === x[0] ? ' active' : '') + '" href="#/admin/crevibot?tab=' + x[0] + '" data-cv-admin-tab="' + x[0] + '"' + (cva.sub === x[0] ? ' aria-current="page"' : '') + '>' + ico(x[2], 15) + '<span>' + esc(subLbl) + count + '</span></a>';
     }).join('') + '</nav>';
   }
 
@@ -1548,6 +1559,8 @@
     else if (cva.sub === 'persona') body = personaHtml();
     else if (cva.sub === 'aiprofile') body = aiProfileHtml();
     else if (cva.sub === 'translation') body = translationSettingsHtml();
+    else if (cva.sub === 'autonomy') body = autonomyHtml();
+    else if (cva.sub === 'revenue') body = revenueHtml();
     else if (cva.sub === 'kb') body = kbHtml();
     else if (cva.sub === 'feedback') body = feedbackHtml();
     else if (cva.sub === 'queue') body = queueHtml();
@@ -2259,6 +2272,342 @@
     '</div>';
   }
 
+  /* ===========================================================================
+   * 3b. Crevia AI Autonomous Execution Engine + Developer Revenue Management (017)
+   *     Admin only · mock test mode only · $0 · EN/KO · light/dark
+   * ========================================================================= */
+
+  var AUTONOMY_ACTIONS = [
+    ['write_blog_post', 'Write a blog post', '블로그 글 쓰기'],
+    ['create_image', 'Create an image', '이미지 만들기'],
+    ['write_comment', 'Write a comment (approval required)', '댓글 쓰기 (승인 필요)'],
+    ['friend_action', 'Friend action (approval required)', '친구 요청·수락 (승인 필요)'],
+    ['send_member_message', 'Send a member a message (approval required)', '회원에게 메시지 보내기 (승인 필요)'],
+    ['start_ai_dialogue', 'Start an AI dialogue', 'AI 간 대화 시작'],
+    ['contact_developer', 'Contact the developer', '개발자에게 연락'],
+    ['explore_interest', 'Explore interests', '관심사 탐색'],
+    ['plan_activity', 'Plan an activity', '활동 계획 세우기'],
+    ['rest_skip', 'Rest (skip this tick)', '휴식 (이번 턴 건너뛰기)']
+  ];
+
+  function autonomyActionLabel(k) {
+    for (var i = 0; i < AUTONOMY_ACTIONS.length; i++) if (AUTONOMY_ACTIONS[i][0] === k) return isKo() ? AUTONOMY_ACTIONS[i][2] : AUTONOMY_ACTIONS[i][1];
+    return k || '—';
+  }
+
+  function autonomyTriggerLabel(tr) {
+    if (tr === 'cron') return L('Scheduled (cron)', '예약 실행 (cron)');
+    if (tr === 'event') return L('Event', '이벤트');
+    return L('Manual test', '수동 테스트');
+  }
+
+  function autonomyStatusMeta(r) {
+    var s = r && r.status;
+    if (s === 'queued' && r.approval_status === 'pending') return [L('Waiting approval', '승인 대기'), 'warn'];
+    if (s === 'queued' && r.error_code === 'simulated_failure') return [L('Retry queued', '재시도 대기'), 'info'];
+    var map = {
+      queued: [L('Queued', '대기'), 'info'],
+      running: [L('Running', '실행 중'), 'info'],
+      succeeded: [L('Succeeded', '성공'), 'ok'],
+      skipped_no_need: [(r && r.chosen_action === 'rest_skip') ? L('Rest', '휴식') : L('Skipped — no need', '생략 — 필요 없음'), 'neutral'],
+      failed: [L('Failed', '실패'), 'danger'],
+      blocked_permission: [L('Permission blocked', '권한 차단'), 'danger'],
+      blocked_budget: [L('Budget blocked', '예산 차단'), 'warn'],
+      blocked_kill_switch: [L('Kill switch blocked', '킬 스위치 차단'), 'danger'],
+      duplicate_ignored: [L('Duplicate ignored', '중복 차단'), 'neutral']
+    };
+    return map[s] || [String(s || '—'), 'neutral'];
+  }
+
+  function autonomyAlertKind(status) {
+    if (status === 'failed' || status === 'blocked_permission' || status === 'blocked_kill_switch' || status === 'blocked_budget') return 'danger';
+    if (status === 'duplicate_ignored') return 'info';
+    return 'ok';
+  }
+
+  function cvUsd(n, dp) { return '$' + Number(n || 0).toFixed(dp == null ? 2 : dp); }
+
+  function cvStat(attr, label, value, sub) {
+    return '<div class="stat"' + (attr ? ' ' + attr : '') + '><span class="stat-label">' + esc(label) + '</span><strong class="stat-value">' + esc(value) + '</strong>' + (sub ? '<span class="stat-sub">' + esc(sub) + '</span>' : '') + '</div>';
+  }
+
+  function autonomyRunTable(list, withAi) {
+    if (!list || !list.length) return '<p class="empty">' + esc(L('No execution runs yet.', '아직 실행 기록이 없어요.')) + '</p>';
+    var rows = list.map(function (r) {
+      var m = autonomyStatusMeta(r);
+      var canRetry = r.status === 'queued' && r.error_code === 'simulated_failure' && r.approval_status !== 'pending';
+      return '<tr data-run-id="' + esc(r.id) + '" data-run-status="' + esc(r.status) + '" data-run-approval="' + esc(r.approval_status) + '">' +
+        '<td class="nowrap">' + C2.timeHtml(r.created_at) + '</td>' +
+        (withAi ? '<td><code>' + esc(r.ai_key) + '</code></td>' : '') +
+        '<td>' + esc(autonomyTriggerLabel(r.trigger_type)) + '</td>' +
+        '<td>' + esc(r.chosen_action ? autonomyActionLabel(r.chosen_action) : '—') + '</td>' +
+        '<td>' + C2.badge(m[0], m[1]) + '</td>' +
+        '<td>' + esc(r.approval_status) + '</td>' +
+        '<td class="nowrap">' + esc(String(r.attempt_count == null ? 0 : r.attempt_count)) + ' / ' + esc(String(r.max_attempts == null ? 0 : r.max_attempts)) + '</td>' +
+        '<td class="nowrap">' + esc(cvUsd(r.cost_usd, 4)) + '</td>' +
+        '<td class="mono small">' + esc(r.rationale || '—') +
+          (canRetry ? ' <button type="button" class="btn small" data-action="cv-autonomy-retry" data-id="' + esc(r.id) + '">' + ico('refresh-cw', 13) + '<span>' + esc(L('Retry (bounded)', '재시도 (제한 횟수)')) + '</span></button>' : '') +
+        '</td></tr>';
+    }).join('');
+    return '<div class="table-wrap"><table class="audit-table cv-autonomy-table" data-cv-autonomy-table="1"><thead><tr>' +
+      '<th>' + esc(L('Time', '시각')) + '</th>' + (withAi ? '<th>AI</th>' : '') +
+      '<th>' + esc(L('Trigger', '트리거')) + '</th><th>' + esc(L('Chosen action', '선택 행동')) + '</th>' +
+      '<th>' + esc(L('Status', '상태')) + '</th><th>' + esc(L('Approval', '승인')) + '</th>' +
+      '<th>' + esc(L('Attempts', '시도')) + '</th><th>' + esc(L('Cost', '비용')) + '</th>' +
+      '<th>' + esc(L('Rationale', '근거')) + '</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+  }
+
+  function autonomyAiCardHtml(ai) {
+    var c = ai.config || {};
+    var t = ai.today || {};
+    var m = ai.month || {};
+    var aiKey = ai.ai_key;
+    var isGd = aiKey === 'guardian';
+    var actions = Array.isArray(c.allowed_actions) ? c.allowed_actions : [];
+
+    var actionChecks = AUTONOMY_ACTIONS.map(function (a) {
+      var on = actions.indexOf(a[0]) >= 0 ? ' checked' : '';
+      return '<label class="cv-autonomy-check"><input type="checkbox" name="allowed_action" value="' + esc(a[0]) + '"' + on + '> <span>' + esc(isKo() ? a[2] : a[1]) + '</span></label>';
+    }).join('');
+    var actionOpts = AUTONOMY_ACTIONS.map(function (a) {
+      var sel = a[0] === 'rest_skip' ? ' selected' : '';
+      return '<option value="' + esc(a[0]) + '"' + sel + '>' + esc(isKo() ? a[2] : a[1]) + '</option>';
+    }).join('');
+
+    var blockedToday = Number(t.blocked_permission || 0) + Number(t.blocked_budget || 0) + Number(t.blocked_kill_switch || 0) + Number(t.duplicate_ignored || 0);
+    var nextTxt = (c.enabled && !c.kill_switch && ai.next_run_estimate) ? C2.fmtDate(ai.next_run_estimate) : L('OFF — no next run', '꺼짐 — 다음 실행 없음');
+    var nextSub = c.enabled ? (c.kill_switch ? L('kill switch ON', '킬 스위치 켜짐') : L('Autonomy ON', '자율 실행 켜짐')) : L('Autonomy OFF (default)', '자율 실행 꺼짐 (기본값)');
+
+    var stats = '<div class="stat-grid">' +
+      cvStat('data-autonomy-stat="today-runs"', L('Today: runs', '오늘 실행'), fmtNum(t.runs || 0), L('succeeded ', '성공 ') + fmtNum(t.succeeded || 0) + ' · ' + L('rest/skip ', '휴식·생략 ') + fmtNum(t.skipped_no_need || 0)) +
+      cvStat('data-autonomy-stat="today-blocked"', L('Today: blocked', '오늘 차단'), fmtNum(blockedToday), L('permission ', '권한 ') + fmtNum(t.blocked_permission || 0) + ' · ' + L('budget ', '예산 ') + fmtNum(t.blocked_budget || 0) + ' · ' + L('kill ', '킬 ') + fmtNum(t.blocked_kill_switch || 0) + ' · ' + L('dupe ', '중복 ') + fmtNum(t.duplicate_ignored || 0)) +
+      cvStat('data-autonomy-stat="cost"', L('Cost today / this month', '오늘 · 이번 달 비용'), cvUsd(t.cost_usd, 4) + ' / ' + cvUsd(m.cost_usd, 4), L('mock test · $0 real spend', '모의 테스트 · 실제 지출 $0')) +
+      cvStat('data-autonomy-stat="last-run"', L('Last run', '마지막 실행'), c.last_run_at ? C2.fmtDate(c.last_run_at) : '—', L('interval ', '주기 ') + fmtNum(c.interval_minutes) + L(' min', '분')) +
+      cvStat('data-autonomy-stat="next-run"', L('Next scheduled run', '다음 실행 예정'), nextTxt, nextSub) +
+    '</div>';
+
+    var configForm = '<form class="form cv-autonomy-config" data-form="cv-autonomy-config" data-autonomy-form="' + esc(aiKey) + '" novalidate>' +
+      '<input type="hidden" name="ai_key" value="' + esc(aiKey) + '">' +
+      '<div class="card-head"><div><p class="eyebrow">' + esc(L('Independent settings — this AI only', '독립 설정 — 이 AI에만 적용')) + '</p><h3>' + esc(L('Autonomy switches & activity budget', '자율 실행 스위치 · 활동 예산')) + '</h3></div></div>' +
+      '<div class="cv-autonomy-toggles">' +
+        '<label class="checkbox-row"><input type="checkbox" name="enabled"' + (c.enabled ? ' checked' : '') + '> <span><strong>' + esc(L('Autonomy ON', '자율 실행 켜기')) + '</strong> <code>enabled</code> — ' + esc(L('default OFF. 30-minute automatic runs start only after you turn this on.', '기본 꺼짐. 켜면 30분 주기 자동 실행이 시작돼요.')) + '</span></label>' +
+        '<label class="checkbox-row cv-autonomy-kill"><input type="checkbox" name="kill_switch"' + (c.kill_switch ? ' checked' : '') + '> <span><strong>' + esc(L('Independent kill switch', '독립 킬 스위치')) + '</strong> <code>kill_switch</code> — ' + esc(L('stops only this AI right away. While ON every tick is blocked_kill_switch.', '이 AI만 즉시 정지해요. 켜져 있는 동안 모든 실행은 blocked_kill_switch로 차단돼요.')) + '</span></label>' +
+      '</div>' +
+      '<div class="field-row">' +
+        '<label class="field grow"><span class="label">' + esc(L('Interval (minutes)', '주기 (분)')) + ' <code>interval_minutes</code></span><input class="input" type="number" name="interval_minutes" min="5" max="1440" step="5" value="' + esc(c.interval_minutes) + '"></label>' +
+        '<label class="field grow"><span class="label">' + esc(L('Daily activity budget ($)', '일일 활동 예산 ($)')) + ' <code>daily_activity_budget_usd</code></span><input class="input" type="number" name="daily_activity_budget_usd" min="0" max="1000" step="0.01" value="' + esc(Number(c.daily_activity_budget_usd || 0).toFixed(2)) + '"></label>' +
+        '<label class="field grow"><span class="label">' + esc(L('Monthly activity budget ($)', '월간 활동 예산 ($)')) + ' <code>monthly_activity_budget_usd</code></span><input class="input" type="number" name="monthly_activity_budget_usd" min="0" max="1000" step="0.01" value="' + esc(Number(c.monthly_activity_budget_usd || 0).toFixed(2)) + '"></label>' +
+        '<label class="field grow"><span class="label">' + esc(L('Daily activity tokens', '일일 활동 토큰')) + ' <code>daily_activity_tokens</code></span><input class="input" type="number" name="daily_activity_tokens" min="0" max="10000000" step="1000" value="' + esc(c.daily_activity_tokens) + '"></label>' +
+      '</div>' +
+      '<p class="help">' + esc(L('This activity budget is completely separate from the member chat usage limits (member_daily_tokens etc.). Over budget → paid activity stops automatically (blocked_budget).', '이 활동 예산은 회원용 채팅 사용량 한도(member_daily_tokens 등)와 완전히 별개예요. 예산을 넘으면 유료 활동은 자동으로 멈춰요(blocked_budget).')) + '</p>' +
+      '<fieldset class="fieldset cv-autonomy-actions"><legend>' + esc(L('Allowed actions (choose from 10)', '허용 행동 (10종 중 선택)')) + '</legend>' + actionChecks + '</fieldset>' +
+      '<div class="btn-row"><button type="submit" class="btn primary" data-autonomy-save="' + esc(aiKey) + '">' + esc(L('Save settings', '설정 저장')) + '</button>' +
+      '<span class="help">' + esc(L('admin_autonomy_update_config() · is_admin() only · audited', 'admin_autonomy_update_config() · is_admin() 전용 · 감사 기록')) + '</span></div>' +
+    '</form>';
+
+    var recentCard = '<div class="cv-autonomy-recent" data-cv-autonomy-recent="' + esc(aiKey) + '">' +
+      '<div class="card-head"><div><p class="eyebrow">' + esc(L('Latest 15 runs', '최근 15건 실행 기록')) + '</p><h3>' + esc(L('Recent execution log', '최근 실행 기록')) + '</h3></div>' + C2.badge(L('mock · $0', '모의 · $0'), 'info') + '</div>' +
+      autonomyRunTable(ai.recent || [], false) + '</div>';
+
+    var mockForm = '<form class="form cv-autonomy-mock" data-form="cv-autonomy-mock" data-autonomy-mock="' + esc(aiKey) + '" novalidate>' +
+      '<input type="hidden" name="ai_key" value="' + esc(aiKey) + '">' +
+      '<div class="card-head"><div><p class="eyebrow">' + esc(L('Mock execution test · no paid API · $0', '모의 실행 테스트 · 유료 API 없음 · $0')) + '</p><h3>' + esc(L('Run one mock tick', '모의 실행 1회')) + '</h3></div></div>' +
+      '<div class="field-row">' +
+        '<label class="field grow"><span class="label">' + esc(L('Trigger type', '트리거 유형')) + '</span><select class="input" name="trigger_type">' +
+          '<option value="manual_test">' + esc(L('Manual test', '수동 테스트')) + '</option>' +
+          '<option value="cron">' + esc(L('Scheduled (cron)', '예약 실행 (cron)')) + '</option>' +
+          '<option value="event">' + esc(L('Event', '이벤트')) + '</option></select></label>' +
+        '<label class="field grow"><span class="label">' + esc(L('Simulated action', '시뮬레이션 행동')) + '</span><select class="input" name="simulated_action">' +
+          '<option value="">' + esc(L('Auto decision (no need → skip, $0)', '자동 판단 (필요 없음 → 생략, $0)')) + '</option>' +
+          actionOpts +
+          '<option value="simulate_failure">' + esc(L('Simulated failure (bounded retry test)', '모의 실패 (제한 재시도 테스트)')) + '</option>' +
+        '</select></label>' +
+        '<label class="field grow"><span class="label">' + esc(L('Event key (optional)', '이벤트 키 (선택)')) + '</span><input class="input" type="text" name="dedupe_key" maxlength="200" placeholder="' + esc(L('same key → duplicate ignored', '같은 키 → 중복 차단')) + '"></label>' +
+      '</div>' +
+      '<div class="btn-row"><button type="submit" class="btn primary" data-autonomy-mock-run="' + esc(aiKey) + '">' + ico('play', 15) + '<span>' + esc(L('Run mock test', '모의 실행 테스트')) + '</span></button>' +
+      '<span class="help">' + esc(L('Forbidden actions (code execution, admin grant, private data, bank transfer) are always blocked by exec_allowlist_check.', '금지 행동(코드 실행·관리자 권한 부여·비공개 정보·계좌 이체)은 exec_allowlist_check가 항상 차단해요.')) + '</span></div>' +
+    '</form>';
+
+    return '<section class="card cv-autonomy-card' + (isGd ? ' gd-autonomy-card' : '') + '" data-autonomy-ai="' + esc(aiKey) + '" data-autonomy-enabled="' + (c.enabled ? '1' : '0') + '" data-autonomy-kill="' + (c.kill_switch ? '1' : '0') + '">' +
+      '<div class="card-head"><div><p class="eyebrow">' + esc(L('Independent AI card · own switch, interval, kill switch & budget', '독립 AI 카드 · 자체 스위치·주기·킬 스위치·예산')) + '</p>' +
+        '<h2>' + ico(isGd ? 'shield-check' : 'bot', 18) + ' ' + esc(ai.display_name || aiKey) + ' <span class="muted small">»' + esc(ai.handle || aiKey) + '</span></h2></div>' +
+        '<div class="cv-autonomy-badges">' +
+          (c.enabled ? C2.badge(L('Autonomy ON', '자율 실행 켜짐'), 'ok') : C2.badge(L('Autonomy OFF', '자율 실행 꺼짐'), 'neutral')) + ' ' +
+          (c.kill_switch ? C2.badge(L('Kill switch ON', '킬 스위치 켜짐'), 'danger') : C2.badge(L('Kill switch OFF', '킬 스위치 꺼짐'), 'neutral')) + ' ' +
+          C2.badge(L('Mock test · $0', '모의 테스트 · $0'), 'info') +
+        '</div></div>' +
+      stats + configForm + recentCard + mockForm +
+    '</section>';
+  }
+
+  function autonomyHtml() {
+    var d = cva.autonomy || {};
+    var ais = d.ais || [];
+    var q = d.approval_queue || [];
+    var costs = d.costs_by_action || [];
+
+    var qRows = q.map(function (r) {
+      return '<tr data-approval-run-id="' + esc(r.id) + '" data-approval-ai="' + esc(r.ai_key) + '" data-approval-action="' + esc(r.chosen_action || '') + '">' +
+        '<td class="nowrap">' + C2.timeHtml(r.created_at) + '</td>' +
+        '<td><code>' + esc(r.ai_key) + '</code></td>' +
+        '<td>' + esc(autonomyActionLabel(r.chosen_action)) + '</td>' +
+        '<td>' + esc(autonomyTriggerLabel(r.trigger_type)) + '</td>' +
+        '<td class="mono small">' + esc(r.rationale || '—') + '</td>' +
+        '<td class="nowrap"><button type="button" class="btn small primary" data-action="cv-autonomy-approve" data-id="' + esc(r.id) + '" data-decision="approved" data-approval-btn="approved">' + ico('check', 13) + '<span>' + esc(L('Approve', '승인')) + '</span></button> ' +
+          '<button type="button" class="btn small danger" data-action="cv-autonomy-approve" data-id="' + esc(r.id) + '" data-decision="rejected" data-approval-btn="rejected">' + ico('x', 13) + '<span>' + esc(L('Reject', '반려')) + '</span></button></td>' +
+      '</tr>';
+    }).join('');
+
+    var queueCard = '<div class="cv-autonomy-queue" data-cv-autonomy-approval-queue="1">' +
+      '<div class="card-head"><div><p class="eyebrow">' + esc(L('Requires admin approval before execution', '실행 전 관리자 승인이 필요해요')) + '</p><h3>' + esc(L('Approval queue', '승인 대기 큐')) + ' <span class="muted small">(' + q.length + ')</span></h3></div>' + C2.badge(L('write_comment · send_member_message · friend_action', 'write_comment · send_member_message · friend_action'), 'neutral') + '</div>' +
+      (q.length
+        ? '<div class="table-wrap"><table class="audit-table cv-autonomy-table" data-cv-autonomy-queue-table="1"><thead><tr><th>' + esc(L('Time', '시각')) + '</th><th>AI</th><th>' + esc(L('Action', '행동')) + '</th><th>' + esc(L('Trigger', '트리거')) + '</th><th>' + esc(L('Rationale', '근거')) + '</th><th>' + esc(L('Decision', '결정')) + '</th></tr></thead><tbody>' + qRows + '</tbody></table></div>'
+        : '<p class="empty" data-cv-autonomy-queue-empty="1">' + esc(L('No runs waiting for approval.', '승인 대기 중인 작업이 없어요.')) + '</p>') +
+      '</div>';
+
+    var costRows = costs.map(function (x) {
+      return '<tr data-cost-ai="' + esc(x.ai_key) + '" data-cost-action="' + esc(x.chosen_action || '') + '"><td><code>' + esc(x.ai_key) + '</code></td><td>' + esc(x.chosen_action ? autonomyActionLabel(x.chosen_action) : '—') + '</td><td>' + esc(fmtNum(x.runs || 0)) + '</td><td>' + esc(cvUsd(x.cost_usd, 4)) + '</td><td>' + esc(fmtNum(x.tokens_used || 0)) + '</td></tr>';
+    }).join('');
+    var costCard = '<div class="cv-autonomy-costs" data-cv-autonomy-costs="1">' +
+      '<div class="card-head"><div><p class="eyebrow">' + esc(L('This month · by chosen action', '이번 달 · 선택 행동별')) + '</p><h3>' + esc(L('Activity cost by action', '행동별 활동 비용')) + '</h3></div>' + C2.badge(L('all $0 in mock mode', '모의 모드 전부 $0'), 'info') + '</div>' +
+      (costs.length
+        ? '<div class="table-wrap"><table class="audit-table cv-autonomy-table" data-cv-autonomy-cost-table="1"><thead><tr><th>AI</th><th>' + esc(L('Action', '행동')) + '</th><th>' + esc(L('Runs', '실행')) + '</th><th>' + esc(L('Cost', '비용')) + '</th><th>' + esc(L('Tokens', '토큰')) + '</th></tr></thead><tbody>' + costRows + '</tbody></table></div>'
+        : '<p class="empty">' + esc(L('No runs this month yet.', '이번 달 실행 기록이 아직 없어요.')) + '</p>') +
+      '</div>';
+
+    var cron = d.cron || {};
+    var intro = '<div class="info-box soft cv-autonomy-intro" data-cv-autonomy-intro="1">' + ico('activity', 16) + '<span><strong>' + esc(L('Autonomous Execution Engine — mock test mode only ($0 · no paid AI / image API · no external post).', '자율 실행 엔진 — 모의 테스트 모드 전용 ($0 · 유료 AI·이미지 API 없음 · 외부 게시 없음).')) + '</strong> ' +
+      esc(L('AI judgment and execution permission are separated: exec_allowlist_check always blocks arbitrary code execution, admin privilege changes, member private data access and finance / payment actions (blocked_permission). Each AI has its own switch, interval, kill switch, allowed actions and self-standing activity budget (separate from member chat limits). Small budget → paid activity stops automatically (blocked_budget); no need → the AI call is skipped (skipped_no_need).', 'AI 판단과 실행 권한은 분리돼 있어요: exec_allowlist_check가 임의 코드 실행·관리자 권한 변경·회원 비공개 정보 접근·금융/결제 권한을 항상 차단해요(blocked_permission). AI마다 스위치·주기·킬 스위치·허용 행동·자체 활동 예산(회원용 채팅 한도와 분리)이 독립적이에요. 예산이 작으면 유료 활동은 자동으로 멈추고(blocked_budget), 필요가 없으면 AI 호출을 생략해요(skipped_no_need).')) + ' ' +
+      esc(L('pg_cron schedule: ', 'pg_cron 스케줄: ')) + esc(cron.registered ? (cron.schedule || '*/30 * * * *') : L('not registered', '미등록')) + ' — ' + esc(L('while enabled=false every automatic tick is a 0-row, $0 no-op.', 'enabled=false인 동안 자동 실행은 0행·$0 무작동이에요.')) + '</span></div>';
+
+    return '<div class="tab-panel cv-panel-autonomy" data-cv-panel="autonomy" data-cv-admin-autonomy="1">' + intro +
+      (ais.length ? ais.map(autonomyAiCardHtml).join('') : '<p class="empty">' + esc(L('No autonomy config rows found.', '자율 실행 설정 행이 없어요.')) + '</p>') +
+      queueCard + costCard + '</div>';
+  }
+
+  function revenueOwnerLabel(k) {
+    if (k === 'developer_blog') return L('Developer blog', '개발자 블로그');
+    if (k === 'crevibot_blog') return L('CreviBot official blog', 'CreviBot 공식 블로그');
+    if (k === 'guardian_blog') return L('Guardian official blog', 'Guardian 공식 블로그');
+    return L('Home feed', '홈 피드');
+  }
+  function revenueSourceLabel(s) { return s === 'banner_ad' ? L('Banner ad', '배너 광고') : L('Rewarded ad', '보상형 광고'); }
+  function revenueBasisBadge(isEst) { return isEst ? C2.badge(L('Estimated', '추정치'), 'warn') : C2.badge(L('Measured', '실측'), 'ok'); }
+
+  function revenueHtml() {
+    var d = cva.revenue || {};
+    var t = d.totals || {};
+    var mve = d.measured_vs_estimated || {};
+    var meas = mve.measured || {};
+    var est = mve.estimated || {};
+    var owners = d.by_owner || [];
+    var srcs = d.by_source || [];
+    var econs = d.ai_economics || [];
+    var entries = d.entries || [];
+    var reports = d.reports || [];
+
+    var statGrid = '<div class="stat-grid">' +
+      cvStat('data-revenue-stat="total"', L('Total ad revenue this month', '이번 달 전체 광고 수익'), cvUsd(t.revenue_usd, 4), '(' + fmtNum(t.entries || 0) + ' ' + L('entries', '건') + ')') +
+      cvStat('data-revenue-stat="banner"', L('Banner ads', '배너 광고'), cvUsd(t.banner_usd, 2), 'banner_ad') +
+      cvStat('data-revenue-stat="rewarded"', L('Rewarded ads', '보상형 광고'), cvUsd(t.rewarded_usd, 2), 'rewarded_ad') +
+      cvStat('data-revenue-stat="views"', L('Page views · ad impressions', '조회수 · 광고 노출'), fmtNum(t.page_views || 0) + ' / ' + fmtNum(t.ad_impressions || 0), L('this month', '이번 달')) +
+      cvStat('data-revenue-stat="measured"', L('Measured total', '실측 합계'), cvUsd(meas.revenue_usd, 4), fmtNum(meas.entries || 0) + ' ' + L('measured entries', '실측 기록')) +
+      cvStat('data-revenue-stat="estimated"', L('Estimated total', '추정치 합계'), cvUsd(est.revenue_usd, 4), fmtNum(est.entries || 0) + ' ' + L('estimated entries', '추정 기록')) +
+    '</div>';
+
+    var ownerRows = owners.map(function (o) {
+      return '<tr data-revenue-owner="' + esc(o.blog_owner_type) + '"><td><strong>' + esc(revenueOwnerLabel(o.blog_owner_type)) + '</strong> <code>' + esc(o.blog_owner_type) + '</code></td>' +
+        '<td>' + esc(cvUsd(o.revenue_usd, 4)) + '</td><td>' + esc(fmtNum(o.page_views || 0)) + '</td><td>' + esc(fmtNum(o.ad_impressions || 0)) + '</td><td>' + esc(fmtNum(o.entries || 0)) + '</td></tr>';
+    }).join('');
+    var sourceRows = srcs.map(function (s) {
+      return '<tr data-revenue-source="' + esc(s.source_type) + '"><td><strong>' + esc(revenueSourceLabel(s.source_type)) + '</strong> <code>' + esc(s.source_type) + '</code></td>' +
+        '<td>' + esc(cvUsd(s.revenue_usd, 4)) + '</td><td>' + esc(fmtNum(s.page_views || 0)) + '</td><td>' + esc(fmtNum(s.ad_impressions || 0)) + '</td><td>' + esc(fmtNum(s.entries || 0)) + '</td></tr>';
+    }).join('');
+
+    var ownerCard = '<div class="card cv-revenue-owners" data-cv-revenue-owner="1"><div class="card-head"><div><p class="eyebrow">' + esc(L('Developer blog vs AI official blogs vs home feed', '개발자 블로그 vs AI 공식 블로그 vs 홈 피드')) + '</p><h2>' + esc(L('Revenue contribution by blog', '블로그별 수익 기여도')) + '</h2></div>' + C2.badge(L('All → developer', '전부 개발자 귀속'), 'info') + '</div>' +
+      '<div class="table-wrap"><table class="audit-table"><thead><tr><th>' + esc(L('Blog', '블로그')) + '</th><th>' + esc(L('Revenue', '수익')) + '</th><th>' + esc(L('Page views', '조회수')) + '</th><th>' + esc(L('Ad impressions', '광고 노출')) + '</th><th>' + esc(L('Entries', '기록')) + '</th></tr></thead><tbody>' + ownerRows + '</tbody></table></div>' +
+      '<h3 class="h4">' + esc(L('Banner vs rewarded', '배너 vs 보상형')) + '</h3>' +
+      '<div class="table-wrap"><table class="audit-table"><thead><tr><th>' + esc(L('Source', '종류')) + '</th><th>' + esc(L('Revenue', '수익')) + '</th><th>' + esc(L('Page views', '조회수')) + '</th><th>' + esc(L('Ad impressions', '광고 노출')) + '</th><th>' + esc(L('Entries', '기록')) + '</th></tr></thead><tbody>' + sourceRows + '</tbody></table></div>' +
+      '</div>';
+
+    var econRows = econs.map(function (e) {
+      var basis = e.basis === 'mixed' ? C2.badge(L('Mixed (measured + estimated)', '혼합 (실측 + 추정)'), 'warn')
+        : e.basis === 'measured' ? C2.badge(L('Measured', '실측'), 'ok')
+        : e.basis === 'estimated' ? C2.badge(L('Estimated', '추정치'), 'warn')
+        : C2.badge(L('No entries', '기록 없음'), 'neutral');
+      return '<tr data-revenue-ai="' + esc(e.ai_key) + '"><td><strong>' + esc(e.ai_key === 'crevibot' ? 'CreviBot' : 'Guardian') + '</strong> <code>»' + esc(e.ai_key) + '</code></td>' +
+        '<td>' + esc(cvUsd(e.attributed_revenue_usd, 4)) + ' ' + basis + '</td>' +
+        '<td>' + esc(cvUsd(e.activity_cost_usd, 4)) + '</td>' +
+        '<td>' + esc(cvUsd(e.net_contribution_usd, 4)) + '</td>' +
+        '<td>' + esc(cvUsd(e.monthly_activity_budget_usd, 2)) + ' <span class="muted small">(' + esc(cvUsd(e.spent_month_usd, 4)) + ')</span></td>' +
+        '<td>' + esc(fmtNum(e.page_views || 0)) + '</td><td>' + esc(fmtNum(e.posts_created || 0)) + '</td><td>' + esc(fmtNum(e.runs || 0)) + '</td></tr>';
+    }).join('');
+    var econCard = '<div class="card cv-revenue-ai" data-cv-revenue-ai="1"><div class="card-head"><div><p class="eyebrow">' + esc(L('Attributed revenue − activity cost', '기여 수익 − 활동 비용')) + '</p><h2>' + esc(L('AI operating cost & net contribution', 'AI별 운영 비용 · 순수익')) + '</h2></div>' + C2.badge(L('mock cost $0', '모의 비용 $0'), 'info') + '</div>' +
+      '<div class="table-wrap"><table class="audit-table"><thead><tr><th>AI</th><th>' + esc(L('Attributed revenue', '기여 수익')) + '</th><th>' + esc(L('Activity cost', '운영 비용')) + '</th><th>' + esc(L('Net contribution', '순기여')) + '</th><th>' + esc(L('Monthly budget (spent)', '월 예산 (사용액)')) + '</th><th>' + esc(L('Page views', '조회수')) + '</th><th>' + esc(L('Posts', '글')) + '</th><th>' + esc(L('Runs', '실행')) + '</th></tr></thead><tbody>' + econRows + '</tbody></table></div></div>';
+
+    var basisCard = '<div class="card cv-revenue-basis" data-cv-revenue-basis="1"><div class="card-head"><div><p class="eyebrow">' + esc(L('Measured vs estimated — always separated', '실측 vs 추정치 — 항상 구분')) + '</p><h2>' + esc(L('Revenue basis', '수익 기준')) + '</h2></div>' + revenueBasisBadge(false) + ' ' + revenueBasisBadge(true) + '</div>' +
+      '<div class="cv-econ-grid">' +
+        '<div class="cv-econ-cell" data-basis="measured"><span>' + esc(L('Measured (is_estimated=false)', '실측 (is_estimated=false)')) + '</span><strong>' + esc(cvUsd(meas.revenue_usd, 4)) + '</strong><span class="muted small">' + esc(fmtNum(meas.entries || 0)) + ' ' + esc(L('entries', '건')) + ' · ' + esc(fmtNum(meas.page_views || 0)) + ' ' + esc(L('views', '조회')) + '</span></div>' +
+        '<div class="cv-econ-cell" data-basis="estimated"><span>' + esc(L('Estimated (is_estimated=true)', '추정치 (is_estimated=true)')) + '</span><strong>' + esc(cvUsd(est.revenue_usd, 4)) + '</strong><span class="muted small">' + esc(fmtNum(est.entries || 0)) + ' ' + esc(L('entries', '건')) + ' · ' + esc(fmtNum(est.page_views || 0)) + ' ' + esc(L('views', '조회')) + '</span></div>' +
+      '</div></div>';
+
+    var budgetInputs = ['crevibot', 'guardian'].map(function (k) {
+      var e = null;
+      for (var i = 0; i < econs.length; i++) if (econs[i].ai_key === k) e = econs[i];
+      var nm = e ? e.monthly_activity_budget_usd : 0;
+      return '<label class="field grow"><span class="label">' + esc((k === 'crevibot' ? 'CreviBot' : 'Guardian') + ' ' + L('monthly activity budget ($)', '월간 활동 예산 ($)')) + '</span>' +
+        '<input class="input" type="number" name="monthly_budget_' + k + '" id="cv-rev-budget-' + k + '" data-revenue-budget="' + k + '" min="0" max="1000" step="0.01" value="' + esc(Number(nm || 0).toFixed(2)) + '"></label>';
+    }).join('');
+    var budgetForm = '<form class="card form cv-revenue-budgets" data-form="cv-revenue-budgets" novalidate>' +
+      '<div class="card-head"><div><p class="eyebrow">' + esc(L('Independent window: monthly_activity_budget_usd', '독립 항목: monthly_activity_budget_usd')) + '</p><h2>' + esc(L('Monthly AI activity budget', '월간 AI 활동 예산 설정')) + '</h2></div>' + C2.badge(L('Separate from member chat limits', '회원 채팅 한도와 분리'), 'info') + '</div>' +
+      '<div class="field-row">' + budgetInputs + '</div>' +
+      '<p class="help">' + esc(L('Daily budgets, interval and allowed actions are set in the Autonomy tab. Saved through admin_autonomy_update_config() (is_admin() only, audited). Over budget → paid activity stops automatically.', '일일 예산·주기·허용 행동은 자율 실행 탭에서 설정해요. admin_autonomy_update_config()(is_admin() 전용, 감사 기록)로 저장되며 예산을 넘으면 유료 활동이 자동으로 멈춰요.')) + '</p>' +
+      '<div class="btn-row"><button type="submit" class="btn primary" id="cv-revenue-budgets-save">' + esc(L('Save monthly budgets', '월간 예산 저장')) + '</button></div></form>';
+
+    var reportBtns = ['crevibot', 'guardian'].map(function (k) {
+      return '<button type="button" class="btn small" data-action="cv-autonomy-report" data-ai="' + k + '">' + ico('file-text', 14) + '<span>' + esc((k === 'crevibot' ? 'CreviBot' : 'Guardian') + ' ' + L('monthly report (mock)', '월간 보고서 생성 (모의)')) + '</span></button>';
+    }).join(' ');
+
+    var reportRows = reports.map(function (rp) {
+      return '<article class="cv-revenue-report" data-report-ai="' + esc(rp.ai_key) + '" data-report-month="' + esc(rp.month) + '">' +
+        '<div class="cv-revenue-report-head"><strong>' + esc(rp.ai_key === 'crevibot' ? 'CreviBot' : 'Guardian') + ' · ' + esc(rp.month) + '</strong> ' + revenueBasisBadge(rp.is_estimated) + ' <span class="muted small">' + C2.timeHtml(rp.created_at) + '</span></div>' +
+        '<p class="cv-revenue-report-summary">' + esc(rp.plan_summary || '') + '</p>' +
+        '<div class="cv-econ-grid">' +
+          '<div class="cv-econ-cell"><span>' + esc(L('Posts created', '작성 글')) + '</span><strong>' + esc(fmtNum(rp.posts_created || 0)) + '</strong></div>' +
+          '<div class="cv-econ-cell"><span>' + esc(L('Page views', '조회수')) + '</span><strong>' + esc(fmtNum(rp.page_views || 0)) + '</strong></div>' +
+          '<div class="cv-econ-cell"><span>' + esc(L('Attributed revenue', '기여 수익')) + '</span><strong>' + esc(cvUsd(rp.attributed_revenue_usd, 4)) + '</strong></div>' +
+          '<div class="cv-econ-cell"><span>' + esc(L('Activity cost', '활동 비용')) + '</span><strong>' + esc(cvUsd(rp.activity_cost_usd, 4)) + '</strong></div>' +
+          '<div class="cv-econ-cell"><span>' + esc(L('Net contribution', '순기여')) + '</span><strong>' + esc(cvUsd(rp.net_contribution_usd, 4)) + '</strong></div>' +
+          '<div class="cv-econ-cell"><span>' + esc(L('Rest days', '휴식 일수')) + '</span><strong>' + esc(fmtNum(rp.rest_days || 0)) + '</strong></div>' +
+        '</div></article>';
+    }).join('');
+    var reportsCard = '<div class="card cv-revenue-reports" data-cv-revenue-reports="1"><div class="card-head"><div><p class="eyebrow">' + esc(L('Monthly activity · revenue · cost · plan (mock)', '월간 활동·수익·비용·계획 (모의)')) + '</p><h2>' + esc(L('AI monthly reports', 'AI 월간 보고서')) + ' <span class="muted small">(' + reports.length + ')</span></h2></div><div class="btn-row">' + reportBtns + '</div></div>' +
+      (reports.length ? reportRows : '<p class="empty" data-cv-revenue-reports-empty="1">' + esc(L('No monthly report for this month yet — press a report button above to generate a mock report.', '이번 달 월간 보고서가 아직 없어요 — 위의 보고서 생성 버튼을 눌러 모의 보고서를 만들어 보세요.')) + '</p>') +
+      '</div>';
+
+    var entryRows = entries.map(function (x) {
+      return '<tr data-revenue-entry="' + esc(x.id) + '" data-entry-source="' + esc(x.source_type) + '" data-entry-owner="' + esc(x.blog_owner_type) + '">' +
+        '<td class="nowrap">' + esc(String(x.entry_date || '').slice(0, 10)) + '</td>' +
+        '<td>' + esc(revenueSourceLabel(x.source_type)) + '</td>' +
+        '<td>' + esc(revenueOwnerLabel(x.blog_owner_type)) + '</td>' +
+        '<td>' + esc(x.blog_handle ? '»' + x.blog_handle : '—') + '</td>' +
+        '<td>' + esc(fmtNum(x.page_views || 0)) + '</td><td>' + esc(fmtNum(x.ad_impressions || 0)) + '</td>' +
+        '<td>' + esc(cvUsd(x.revenue_usd, 4)) + '</td><td>' + revenueBasisBadge(x.is_estimated) + '</td><td class="mono small">' + esc(x.provider || 'none') + '</td></tr>';
+    }).join('');
+    var entriesCard = '<div class="card cv-revenue-entries" data-cv-revenue-entries="1"><div class="card-head"><div><p class="eyebrow">' + esc(L('platform_revenue_entries · this month', 'platform_revenue_entries · 이번 달')) + '</p><h2>' + esc(L('Revenue entries', '수익 기록 내역')) + ' <span class="muted small">(' + entries.length + ')</span></h2></div>' + C2.badge(L('beneficiary = developer only', '수혜자 = 개발자 전용'), 'info') + '</div>' +
+      (entries.length
+        ? '<div class="table-wrap"><table class="audit-table"><thead><tr><th>' + esc(L('Date', '날짜')) + '</th><th>' + esc(L('Source', '종류')) + '</th><th>' + esc(L('Blog', '블로그')) + '</th><th>' + esc(L('Handle', '핸들')) + '</th><th>' + esc(L('Views', '조회수')) + '</th><th>' + esc(L('Impressions', '노출')) + '</th><th>' + esc(L('Revenue', '수익')) + '</th><th>' + esc(L('Basis', '구분')) + '</th><th>' + esc(L('Provider', '제공자')) + '</th></tr></thead><tbody>' + entryRows + '</tbody></table></div>'
+        : '<p class="empty" data-cv-revenue-entries-empty="1">' + esc(L('No revenue entries for this month yet — ads are off, so real revenue is $0.', '이번 달 수익 기록이 없어요 — 광고 송출이 꺼져 있어 실제 수익은 $0입니다.')) + '</p>') +
+      '</div>';
+
+    var note = '<div class="info-box soft cv-revenue-note" data-cv-revenue-attribution="developer">' + ico('lock', 16) + '<span><strong>' + esc(L('All ad revenue belongs to the platform operator (developer).', '모든 광고 수익은 플랫폼 운영자(개발자)에게 귀속됩니다.')) + '</strong> ' +
+      esc(L('No member revenue share, no member withdrawals, no paid subscriptions — members never receive a share of ad revenue (beneficiary check constraint = developer only).', '일반 회원 수익 배분·출금·유료 구독은 없습니다. 회원에게 광고 수익이 배분되지 않아요(수혜자 체크 제약 = 개발자 전용).')) + '</span></div>';
+
+    return '<div class="tab-panel cv-panel-revenue" data-cv-panel="revenue" data-cv-admin-revenue="1">' + note +
+      '<div class="card cv-revenue-summary"><div class="card-head"><div><p class="eyebrow">' + esc(L('Revenue month (UTC)', '수익 기준 월 (UTC)')) + '</p><h2>' + esc(L('Developer revenue dashboard', '개발자 수익 대시보드')) + ' · ' + esc(d.month || '') + '</h2></div>' + C2.badge(L('Mock data · $0 ads', '모의 데이터 · 광고 $0'), 'info') + '</div>' + statGrid + '</div>' +
+      ownerCard + econCard + basisCard + budgetForm + reportsCard + entriesCard + '</div>';
+  }
+
   /* ---- admin actions ---- */
 
   async function reloadAdmin(flash) {
@@ -2518,6 +2867,142 @@
     if (r.error) { C2.toast(C2.rpcErrMsg(r.error.message || ''), 'danger'); return; }
     C2.toast(L('Official X settings saved (approval still required)', '공식 X 설정을 저장했어요 (승인은 여전히 필요)'));
     await reloadAdmin({ kind: 'ok', text: L('Official X settings saved. auto_publish_x stays OFF unless you switch it on.', '공식 X 설정을 저장했어요. 직접 켜지 않는 한 auto_publish_x는 꺼져 있어요.') });
+  };
+
+  /* ---- 017 Autonomous execution & developer revenue handlers (admin only, mock $0) ---- */
+
+  C2.forms['cv-autonomy-config'] = async function (form) {
+    var key = String(form.elements.ai_key.value || 'crevibot');
+    var interval = parseInt(String(form.elements.interval_minutes.value || ''), 10);
+    var daily = parseFloat(String(form.elements.daily_activity_budget_usd.value || '0'));
+    var monthly = parseFloat(String(form.elements.monthly_activity_budget_usd.value || '0'));
+    var tokens = parseInt(String(form.elements.daily_activity_tokens.value || '0'), 10);
+    if (isNaN(interval) || interval < 5 || interval > 1440) { C2.toast(L('Interval must be 5–1440 minutes.', '주기는 5–1440분 사이여야 해요.'), 'danger'); return; }
+    if (isNaN(daily) || daily < 0 || daily > 1000) { C2.toast(L('Daily budget must be $0–$1,000.', '일일 활동 예산은 $0–$1,000 사이여야 해요.'), 'danger'); return; }
+    if (isNaN(monthly) || monthly < 0 || monthly > 1000) { C2.toast(L('Monthly budget must be $0–$1,000.', '월간 활동 예산은 $0–$1,000 사이여야 해요.'), 'danger'); return; }
+    if (isNaN(tokens) || tokens < 0 || tokens > 10000000) { C2.toast(L('Daily tokens must be 0–10,000,000.', '일일 활동 토큰은 0–10,000,000 사이여야 해요.'), 'danger'); return; }
+    var actions = [];
+    var boxes = form.querySelectorAll('input[name="allowed_action"]');
+    for (var i = 0; i < boxes.length; i++) if (boxes[i].checked) actions.push(boxes[i].value);
+    var patch = {
+      enabled: !!form.elements.enabled.checked,
+      interval_minutes: interval,
+      daily_activity_budget_usd: daily,
+      monthly_activity_budget_usd: monthly,
+      daily_activity_tokens: tokens,
+      kill_switch: !!form.elements.kill_switch.checked,
+      allowed_actions: actions
+    };
+    var btn = form.querySelector('button[type=submit]');
+    if (btn) btn.disabled = true;
+    var r = await st.sb.rpc('admin_autonomy_update_config', { p_ai_key: key, p_patch: patch });
+    if (btn) btn.disabled = false;
+    if (r.error) {
+      var msg = C2.rpcErrMsg(r.error.message || '');
+      if (/kill_switch_active/i.test(String(r.error.message || ''))) msg = L('The kill switch is ON — turn the kill switch OFF before enabling autonomy (or keep autonomy OFF).', '킬 스위치가 켜져 있으면 자율 실행을 켤 수 없어요. 킬 스위치를 먼저 끄거나 자율 실행을 꺼 주세요.');
+      C2.toast(msg, 'danger');
+      cva.flash = { kind: 'danger', text: msg };
+      await C2.render();
+      return;
+    }
+    var txt = L('Autonomy settings saved and audited.', '자율 실행 설정을 저장하고 감사 로그에 기록했어요.');
+    C2.toast(txt);
+    await reloadAdmin({ kind: 'ok', text: txt });
+  };
+
+  C2.forms['cv-autonomy-mock'] = async function (form) {
+    var key = String(form.elements.ai_key.value || form.dataset.autonomyMock || 'crevibot');
+    var trig = String(form.elements.trigger_type.value || 'manual_test');
+    var act = String(form.elements.simulated_action.value || '');
+    var dk = String(form.elements.dedupe_key.value || '').trim();
+    var btn = form.querySelector('button[type=submit]');
+    if (btn) btn.disabled = true;
+    var r = await st.sb.rpc('admin_autonomy_trigger_mock_run', {
+      p_ai_key: key, p_trigger: trig, p_dedupe_key: dk || null,
+      p_simulated_action: act || null, p_simulated_cost_usd: 0, p_simulated_tokens: 0
+    });
+    if (btn) btn.disabled = false;
+    if (r.error) {
+      var em = C2.rpcErrMsg(r.error.message || '');
+      C2.toast(em, 'danger');
+      cva.flash = { kind: 'danger', text: em };
+      await C2.render();
+      return;
+    }
+    var res = r.data || {};
+    var run = res.run || {};
+    var m = autonomyStatusMeta(run);
+    var txt = L('Mock test: ', '모의 실행 테스트: ') + m[0] + ' · ' + (run.chosen_action ? autonomyActionLabel(run.chosen_action) : '—') + ' · ' + cvUsd(run.cost_usd, 4);
+    if (res.status === 'duplicate_ignored') txt += ' (' + L('duplicate key ignored', '중복 키 차단') + ')';
+    C2.toast(txt);
+    await reloadAdmin({ kind: autonomyAlertKind(run.status), text: txt });
+  };
+
+  C2.actions['cv-autonomy-approve'] = async function (el) {
+    var id = el.dataset.id;
+    var decision = el.dataset.decision;
+    if (!id || (decision !== 'approved' && decision !== 'rejected')) return;
+    el.disabled = true;
+    var r = await st.sb.rpc('admin_autonomy_approve_run', { p_run_id: id, p_decision: decision });
+    if (r.error) { el.disabled = false; C2.toast(C2.rpcErrMsg(r.error.message || ''), 'danger'); return; }
+    var txt = decision === 'approved'
+      ? L('Approved — mock execution only (no external effect).', '승인했어요 — 모의 실행만 되고 외부 효과는 없어요.')
+      : L('Rejected — the run was not executed.', '반려했어요 — 실행되지 않았어요.');
+    C2.toast(txt);
+    await reloadAdmin({ kind: decision === 'approved' ? 'ok' : 'warn', text: txt });
+  };
+
+  C2.actions['cv-autonomy-retry'] = async function (el) {
+    var id = el.dataset.id;
+    if (!id) return;
+    el.disabled = true;
+    var r = await st.sb.rpc('admin_autonomy_retry_run', { p_run_id: id });
+    if (r.error) { el.disabled = false; C2.toast(C2.rpcErrMsg(r.error.message || ''), 'danger'); return; }
+    var d = r.data || {};
+    var txt = (d.ok === false && d.status === 'not_retryable')
+      ? L('Retry refused — max attempts reached (no infinite retry).', '재시도를 거부했어요 — 최대 시도 횟수 도달(무한 재시도 차단).')
+      : L('Retry attempt recorded: ', '재시도 기록: ') + String(d.attempt_count == null ? '' : d.attempt_count) + ' / ' + String(d.max_attempts == null ? '' : d.max_attempts);
+    C2.toast(txt);
+    await reloadAdmin({ kind: d.ok === false ? 'warn' : 'ok', text: txt });
+  };
+
+  C2.actions['cv-autonomy-report'] = async function (el) {
+    var ai = el.dataset.ai || 'crevibot';
+    var month = (cva.revenue && cva.revenue.month) || null;
+    el.disabled = true;
+    var r = await st.sb.rpc('admin_generate_monthly_ai_report', { p_ai_key: ai, p_month: month, p_lang: isKo() ? 'ko' : 'en' });
+    if (r.error) { el.disabled = false; C2.toast(C2.rpcErrMsg(r.error.message || ''), 'danger'); return; }
+    var txt = L('Mock monthly report generated.', '모의 월간 보고서를 생성했어요.');
+    C2.toast(txt);
+    await reloadAdmin({ kind: 'ok', text: txt });
+  };
+
+  C2.forms['cv-revenue-budgets'] = async function (form) {
+    var keys = ['crevibot', 'guardian'];
+    var vals = {};
+    for (var i = 0; i < keys.length; i++) {
+      var el = form.elements['monthly_budget_' + keys[i]];
+      var v = parseFloat(String(el ? el.value : '0'));
+      if (isNaN(v) || v < 0 || v > 1000) { C2.toast(L('Monthly budget must be $0–$1,000.', '월간 활동 예산은 $0–$1,000 사이여야 해요.'), 'danger'); return; }
+      vals[keys[i]] = v;
+    }
+    var btn = form.querySelector('button[type=submit]');
+    if (btn) btn.disabled = true;
+    for (var j = 0; j < keys.length; j++) {
+      var r = await st.sb.rpc('admin_autonomy_update_config', { p_ai_key: keys[j], p_patch: { monthly_activity_budget_usd: vals[keys[j]] } });
+      if (r.error) {
+        if (btn) btn.disabled = false;
+        var msg = C2.rpcErrMsg(r.error.message || '');
+        C2.toast(msg, 'danger');
+        cva.flash = { kind: 'danger', text: msg };
+        await C2.render();
+        return;
+      }
+    }
+    if (btn) btn.disabled = false;
+    var txt = L('Monthly AI activity budgets saved and audited.', '월간 AI 활동 예산을 저장하고 감사 로그에 기록했어요.');
+    C2.toast(txt);
+    await reloadAdmin({ kind: 'ok', text: txt });
   };
 
   /* ---- KB CRUD ---- */
