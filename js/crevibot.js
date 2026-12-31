@@ -51,19 +51,73 @@
 
   var cv = C2.crevibot = {
     tab: 'chat',
-    messages: [],        // {role:'user'|'bot', text, status, kb_titles, kb_ids, idx, feedback:{rating,reason,saved}}
+    mode: 'support',     // 'support' (KB-grounded) | 'casual' (friendly honeybee sample)
+    messages: [],        // {role:'user'|'bot', text, status, kb_titles, kb_ids, mode, sample, idx, feedback:{rating,reason,saved}}
     usage: null,
     usageLoading: false,
     sending: false,
     error: null,
-    loadedFor: null
+    loadedFor: null,
+    mem: { loadedFor: null, loading: false, enabled: false, memories: [], editingId: null, error: null },
+    art: { loadedFor: null, loading: false, category: 'flower_garden', suggestions: [], error: null }
   };
 
+  var CV_TABS = ['chat', 'memory', 'art', 'usage', 'faq'];
+  var MEM_CATS = [['general', 'General', '일반'], ['preference', 'Preference', '취향'], ['profile', 'Profile', '프로필'], ['goal', 'Goal', '목표'], ['other', 'Other', '기타']];
+  var ART_CATS = [['flower_garden', 'Flower garden', '꽃밭'], ['beehive', 'Beehive', '벌집'], ['travel', 'Travel', '여행'], ['season', 'Season', '계절'], ['festival', 'Festival', '축제'], ['other', 'Other', '기타']];
+
+  function catLabel(list, key) {
+    for (var i = 0; i < list.length; i++) if (list[i][0] === key) return isKo() ? list[i][2] : list[i][1];
+    return key || '';
+  }
+
   function resetCv() {
-    cv.tab = 'chat'; cv.messages = []; cv.usage = null; cv.usageLoading = false;
+    cv.tab = 'chat'; cv.mode = 'support'; cv.messages = []; cv.usage = null; cv.usageLoading = false;
     cv.sending = false; cv.error = null; cv.loadedFor = null;
+    cv.mem = { loadedFor: null, loading: false, enabled: false, memories: [], editingId: null, error: null };
+    cv.art = { loadedFor: null, loading: false, category: 'flower_garden', suggestions: [], error: null };
   }
   C2.crevibotReset = resetCv;
+
+  /* ---- resident data loaders (real DB tables, own-row RLS) ---- */
+
+  async function loadMemory(force) {
+    var m = cv.mem;
+    if (!st.sb || !st.session || !st.user) { return; }
+    if (m.loading) return;
+    if (!force && m.loadedFor === st.user.id) return;
+    m.loading = true; m.error = null;
+    try {
+      var pr = await st.sb.from('crevibot_memory_prefs').select('enabled').eq('user_id', st.user.id).maybeSingle();
+      if (pr.error) throw pr.error;
+      var mr = await st.sb.from('crevibot_member_memories').select('id,memory_text,category,created_at,updated_at').eq('user_id', st.user.id).order('updated_at', { ascending: false });
+      if (mr.error) throw mr.error;
+      cv.mem.enabled = !!(pr.data && pr.data.enabled);
+      cv.mem.memories = Array.isArray(mr.data) ? mr.data : [];
+      cv.mem.loadedFor = st.user.id;
+      cv.mem.editingId = null;
+    } catch (e) {
+      cv.mem.error = C2.rpcErrMsg((e && e.message) || '') || L('Could not load your memories. Please try again.', '기억을 불러오지 못했어요. 다시 시도해 주세요.');
+    }
+    cv.mem.loading = false;
+  }
+
+  async function loadArt(force) {
+    var a = cv.art;
+    if (!st.sb || !st.session || !st.user) { return; }
+    if (a.loading) return;
+    if (!force && a.loadedFor === st.user.id) return;
+    a.loading = true; a.error = null;
+    try {
+      var r = await st.sb.from('crevibot_image_topic_suggestions').select('id,topic,category,status,created_at').eq('user_id', st.user.id).order('created_at', { ascending: false });
+      if (r.error) throw r.error;
+      a.suggestions = Array.isArray(r.data) ? r.data : [];
+      a.loadedFor = st.user.id;
+    } catch (e) {
+      a.error = C2.rpcErrMsg((e && e.message) || '') || L('Could not load your art ideas. Please try again.', '그림 주제를 불러오지 못했어요. 다시 시도해 주세요.');
+    }
+    a.loading = false;
+  }
 
   async function refreshUsage(force) {
     if (!st.sb || !st.session || !st.user) { cv.usage = null; return null; }
@@ -141,17 +195,32 @@
     '</div>';
   }
 
+  function modeSegmentHtml() {
+    var modes = [
+      ['support', 'message-circle', L('Support', '고객센터'), L('Knowledge Base answers', '지식베이스 답변')],
+      ['casual', 'heart', L('Casual', '일상 대화'), L('Friendly sample chat', '친근한 샘플 대화')]
+    ];
+    return '<div class="cv-modes" role="tablist" aria-label="' + esc(L('CreviBot mode', 'CreviBot 모드')) + '" data-cv-modes="1">' +
+      modes.map(function (m) {
+        var on = cv.mode === m[0];
+        return '<button type="button" role="tab" aria-selected="' + (on ? 'true' : 'false') + '" class="cv-mode' + (on ? ' active' : '') + '" id="cv-mode-' + m[0] + '" data-action="cv-mode" data-mode="' + m[0] + '" data-cv-mode="' + m[0] + '">' +
+          ico(m[1], 15) + '<span class="cv-mode-txt"><strong>' + esc(m[2]) + '</strong><small>' + esc(m[3]) + '</small></span></button>';
+      }).join('') + '</div>';
+  }
+
   function chatPanelHtml() {
     var u = cv.usage || {};
     var signedIn = !!st.session;
     var enabled = !!(u.ai_chat_enabled);
-    var exhausted = enabled && (Number(u.percent || 0) >= 100 || Number(u.used_tokens || 0) >= Number(u.limit_tokens || 1));
     var testMode = u.is_test_mode !== false;
-    var html = '<div class="cv-panel cv-panel-chat" data-cv-panel="chat">';
+    var canChat = enabled || testMode;
+    var exhausted = enabled && (Number(u.percent || 0) >= 100 || Number(u.used_tokens || 0) >= Number(u.limit_tokens || 1));
+    var html = '<div class="cv-panel cv-panel-chat" data-cv-panel="chat" data-cv-chat-mode="' + esc(cv.mode) + '">';
     if (testMode) {
       html += '<div class="cv-test-banner" id="cv-test-banner" role="note">' + ico('info', 16) + '<span>' +
-        esc(L('Test mode — AI model not connected yet. Answers are grounded on Crevia’s Knowledge Base only.', '테스트 모드 — AI 모델은 아직 연결되지 않았어요. 답변은 Crevia 지식베이스 내용만으로 만들어져요.')) + '</span></div>';
+        esc(L('Test mode — no paid AI or image generation API is connected. Support mode answers come only from Crevia’s public Knowledge Base; Casual mode replies are friendly honey-bee sample responses.', '테스트 모드 — 유료 AI·이미지 생성 API는 아직 연결되지 않았어요. 고객센터 모드는 Crevia 공개 지식베이스 내용만으로, 일상 대화 모드는 친근한 꿀벌 샘플 응답으로 답해요.')) + '</span></div>';
     }
+    html += modeSegmentHtml();
     if (!signedIn) {
       html += '<div class="info-box soft cv-signin-box">' + ico('lock', 16) + '<span>' + esc(L('Sign in to ask CreviBot and see your daily usage gauge.', 'CreviBot에게 질문하고 일일 사용량 게이지를 보려면 로그인하세요.')) + '</span>' +
         '<div class="btn-row"><a class="btn primary small" href="#/signin" data-action="crevibot-close">' + esc(L('Sign in', '로그인')) + '</a></div></div>';
@@ -163,7 +232,7 @@
       html += faqPanelHtml() + '</div>';
       return html;
     }
-    if (u.ai_chat_enabled === false) {
+    if (!canChat) {
       html += '<div class="cv-notlaunched" id="cv-notlaunched" role="status">' + ico('hourglass', 18) + '<div><strong>' +
         esc(L('Coming soon — AI chat is not launched yet', '출시 예정 — AI 채팅은 아직 출시되지 않았어요')) + '</strong><p class="muted small">' +
         esc(L('CreviBot is not publicly switched on. The FAQ, Quick Guide and Contact Support below stay available.', 'CreviBot AI 채팅은 아직 공개되지 않았어요. 아래 자주 묻는 질문과 빠른 안내, 고객센터는 계속 이용할 수 있어요.')) + '</p></div></div>';
@@ -172,18 +241,23 @@
       html += faqPanelHtml() + '</div>';
       return html;
     }
-    html += warningBanner(u.warning || null, true);
+    if (enabled && !testMode) html += warningBanner(u.warning || null, true);
     html += usageMiniHtml(u);
     html += '<div class="cv-messages" id="cv-messages" aria-live="polite">';
     if (!cv.messages.length) {
-      html += '<div class="cv-empty">' + ico('bot', 22) + '<p>' + esc(L('Ask about approved features, posts, friends, bookmarks, export, flags and more. CreviBot will say “Coming soon — not yet available” for features that are not live.', '승인된 기능, 글쓰기, 친구, 북마크, 내보내기, 국가 국기 등에 대해 물어보세요. 아직 없는 기능은 “출시 예정 — 아직 사용할 수 없어요”라고 솔직하게 답해요.')) + '</p></div>';
+      html += '<div class="cv-empty">' + ico('bot', 22) + '<p>' + esc(cv.mode === 'casual'
+        ? L('Just say hi! In Casual mode CreviBot replies with friendly honey-bee sample answers (test mode).', '인사해 보세요! 일상 대화 모드에서는 CreviBot이 친근한 꿀벌 샘플 응답으로 답해요 (테스트 모드).')
+        : L('Ask about Crevia — features, posts, friends, bookmarks, export, flags, CreviBot’s profile and more. Features that are not live are answered honestly with “Coming soon — not yet available”.', 'Crevia 기능, 글쓰기, 친구, 북마크, 내보내기, 국가 국기, CreviBot 프로필 등을 물어보세요. 아직 없는 기능은 “출시 예정 — 아직 사용할 수 없어요”라고 솔직하게 답해요.')) + '</p></div>';
     }
     cv.messages.forEach(function (m, idx) {
       if (m.role === 'user') {
         html += '<div class="cv-msg cv-msg-user" data-cv-msg="' + idx + '"><div class="cv-bubble user">' + esc(m.text) + '</div></div>';
       } else {
+        var modeChip = m.mode === 'casual'
+          ? '<span class="cv-msg-chip cv-chip-casual" data-cv-msg-mode="casual">' + ico('heart', 12) + '<span>' + esc(L('Casual sample', '일상 샘플')) + '</span></span>'
+          : (m.mode === 'support' ? '<span class="cv-msg-chip cv-chip-support" data-cv-msg-mode="support">' + ico('message-circle', 12) + '<span>' + esc(L('Knowledge Base', '지식베이스')) + '</span></span>' : '');
         html += '<div class="cv-msg cv-msg-bot cv-status-' + esc(m.status || 'answered') + '" data-cv-msg="' + idx + '" data-cv-status="' + esc(m.status || '') + '">' +
-          '<div class="cv-bubble bot"><div class="cv-bot-text pre-wrap">' + esc(m.text || '') + '</div>';
+          '<div class="cv-bubble bot">' + (modeChip ? '<div class="cv-msg-chips">' + modeChip + '</div>' : '') + '<div class="cv-bot-text pre-wrap">' + esc(m.text || '') + '</div>';
         if (m.kb_titles && m.kb_titles.length) {
           html += '<div class="cv-sources">' + ico('bookmark', 13) + m.kb_titles.map(function (t) { return '<span class="cv-source-chip">' + esc(t) + '</span>'; }).join('') + '</div>';
         }
@@ -219,12 +293,112 @@
     } else {
       html += '<form class="cv-chat-form" data-form="cv-chat" novalidate>' +
         '<label class="sr-only" for="cv-input">' + esc(L('Ask CreviBot', 'CreviBot에게 질문')) + '</label>' +
-        '<input class="input" id="cv-input" name="message" type="text" maxlength="1000" autocomplete="off" placeholder="' + esc(L('Ask about Crevia (e.g. How do I schedule a post?)', 'Crevia에 대해 물어보세요 (예: 예약 발행은 어떻게 하나요?)')) + '"' + (cv.sending ? ' disabled' : '') + '>' +
+        '<input class="input" id="cv-input" name="message" type="text" maxlength="1000" autocomplete="off" placeholder="' + esc(cv.mode === 'casual'
+          ? L('Say hi to CreviBot — casual everyday chat', 'CreviBot에게 인사해 보세요 — 가벼운 일상 대화')
+          : L('Ask about Crevia (e.g. How do I schedule a post?)', 'Crevia에 대해 물어보세요 (예: 예약 발행은 어떻게 하나요?)')) + '"' + (cv.sending ? ' disabled' : '') + '>' +
         '<button type="submit" class="btn primary cv-send-btn" id="cv-send"' + (cv.sending ? ' disabled' : '') + ' aria-label="' + esc(L('Send', '보내기')) + '">' + ico('send', 18) + '</button>' +
       '</form>';
     }
     if (cv.error) html += C2.alertHtml('danger', cv.error);
-    html += '<p class="cv-chat-note muted small">' + esc(L('Server-side daily limit · resets at midnight UTC · no personal data is sent to any AI.', '서버 기준 일일 한도 · UTC 자정 초기화 · 어떤 AI에도 개인정보를 보내지 않아요.')) + '</p>';
+    html += '<p class="cv-chat-note muted small">' + esc(testMode
+      ? L('Test mode · $0 · no personal data is sent to any AI. CreviBot is an AI-operated character — it does not have real feelings or self-awareness, and treats everyone fairly regardless of political views or nationality.', '테스트 모드 · $0 · 어떤 AI에도 개인정보를 보내지 않아요. CreviBot은 AI가 운영하는 캐릭터로 실제 감정이나 자아는 없으며, 정치 성향·국적과 관계없이 모두를 공정하게 대해요.')
+      : L('Server-side daily limit · resets at midnight UTC · no personal data is sent to any AI. CreviBot treats everyone fairly regardless of political views or nationality.', '서버 기준 일일 한도 · UTC 자정 초기화 · 어떤 AI에도 개인정보를 보내지 않아요. CreviBot은 정치 성향·국적과 관계없이 모두를 공정하게 대해요.')) + '</p>';
+    html += '</div>';
+    return html;
+  }
+
+  function memoryPanelHtml() {
+    if (!st.session) {
+      return '<div class="cv-panel cv-panel-memory" data-cv-panel="memory"><div class="info-box soft">' + ico('lock', 16) + '<span>' + esc(L('Sign in to manage your CreviBot memories. Memory is opt-in and private to you — view, edit and delete anytime.', '로그인하면 CreviBot 기억을 관리할 수 있어요. 기억은 동의 기반이며 본인만 볼 수 있고 언제든 열람·수정·삭제할 수 있어요.')) + '</span>' +
+        '<div class="btn-row"><a class="btn primary small" href="#/signin" data-action="crevibot-close">' + esc(L('Sign in', '로그인')) + '</a></div></div></div>';
+    }
+    var m = cv.mem;
+    if (m.loading && m.loadedFor !== st.user.id) {
+      return '<div class="cv-panel cv-panel-memory" data-cv-panel="memory"><p class="muted">' + esc(L('Loading your memory settings…', '기억 설정을 불러오는 중…')) + '</p></div>';
+    }
+    var html = '<div class="cv-panel cv-panel-memory" data-cv-panel="memory" data-cv-memory="' + (m.enabled ? 'on' : 'off') + '">';
+    html += '<div class="cv-consent card-soft">' +
+      '<div class="cv-consent-main"><strong>' + ico('heart', 16) + ' ' + esc(L('CreviBot memory', 'CreviBot 기억')) + '</strong>' +
+      '<p class="muted small">' + esc(L('OFF by default. When ON, only memories you add here are saved. CreviBot never reads your private posts or messages, and other members or admins cannot read your memories.', '기본값은 꺼짐이에요. 켜면 여기서 직접 추가한 기억만 저장돼요. CreviBot은 비공개 글·메시지를 읽지 않고, 다른 회원이나 관리자도 내 기억을 읽을 수 없어요.')) + '</p></div>' +
+      '<div class="cv-consent-side">' + C2.badge(m.enabled ? L('ON', '켜짐') : L('OFF', '꺼짐'), m.enabled ? 'ok' : 'neutral') +
+      '<label class="switch-label"><input type="checkbox" class="switch-input" id="cv-memory-enabled" data-change="cv-memory-toggle" name="cv-memory-enabled"' + (m.enabled ? ' checked' : '') + ' aria-label="' + esc(L('Allow CreviBot memory', 'CreviBot 기억 허용')) + '"><span class="switch" aria-hidden="true"><span class="switch-knob"></span></span></label></div>' +
+      '</div>';
+    if (m.error) html += C2.alertHtml('danger', m.error);
+    if (m.enabled) {
+      html += '<form class="cv-mem-form" data-form="cv-memory-add" novalidate>' +
+        '<label class="field grow"><span class="label">' + esc(L('Add a memory (you can edit or delete it anytime)', '기억 추가 (언제든 수정·삭제할 수 있어요)')) + '</span>' +
+        '<input class="input" name="memory_text" type="text" maxlength="500" autocomplete="off" placeholder="' + esc(L('e.g. I like writing mystery web novels', '예: 나는 미스터리 웹소설 쓰는 걸 좋아해')) + '"></label>' +
+        '<label class="field cv-mem-cat"><span class="label">' + esc(L('Category', '분류')) + '</span><select class="input" name="category">' +
+        MEM_CATS.map(function (c) { return '<option value="' + c[0] + '">' + esc(isKo() ? c[2] : c[1]) + '</option>'; }).join('') + '</select></label>' +
+        '<button type="submit" class="btn primary small cv-mem-add-btn">' + ico('plus', 14) + '<span>' + esc(L('Add memory', '기억 추가')) + '</span></button>' +
+        '</form>';
+    } else {
+      html += '<div class="info-box soft cv-mem-off-note">' + ico('info', 16) + '<span>' + esc(L('Memory is OFF — new memories are not saved. Turn it ON to add memories. Existing memories stay until you delete them.', '기억 기능이 꺼져 있어요 — 새 기억은 저장되지 않아요. 기억을 추가하려면 켜 주세요. 이미 저장된 기억은 삭제할 때까지 남아 있어요.')) + '</span></div>';
+    }
+    if (m.memories.length) {
+      html += '<ul class="cv-mem-list" id="cv-mem-list">' + m.memories.map(function (mem) {
+        var editing = m.editingId === mem.id;
+        if (editing) {
+          return '<li class="cv-mem-item editing" data-memory-id="' + esc(mem.id) + '">' +
+            '<form class="cv-mem-edit-form" data-form="cv-memory-edit" novalidate>' +
+              '<input type="hidden" name="id" value="' + esc(mem.id) + '">' +
+              '<input class="input" name="memory_text" type="text" maxlength="500" autocomplete="off" value="' + esc(mem.memory_text) + '">' +
+              '<select class="input" name="category">' + MEM_CATS.map(function (c) { return '<option value="' + c[0] + '"' + (c[0] === mem.category ? ' selected' : '') + '>' + esc(isKo() ? c[2] : c[1]) + '</option>'; }).join('') + '</select>' +
+              '<button type="submit" class="btn primary small">' + ico('save', 14) + '<span>' + esc(L('Save', '저장')) + '</span></button>' +
+              '<button type="button" class="btn small" data-action="cv-memory-cancel">' + esc(L('Cancel', '취소')) + '</button>' +
+            '</form></li>';
+        }
+        return '<li class="cv-mem-item" data-memory-id="' + esc(mem.id) + '" data-memory-category="' + esc(mem.category) + '">' +
+          '<div class="cv-mem-body"><p class="cv-mem-text">' + esc(mem.memory_text) + '</p>' +
+          '<span class="cv-mem-meta">' + C2.badge(catLabel(MEM_CATS, mem.category), 'info') + ' <span class="muted small">' + esc(C2.fmtDate(mem.updated_at || mem.created_at)) + '</span></span></div>' +
+          '<div class="cv-mem-actions"><button type="button" class="btn small" data-action="cv-memory-edit" data-id="' + esc(mem.id) + '" aria-label="' + esc(L('Edit memory', '기억 수정')) + '">' + ico('pencil', 13) + '</button>' +
+          '<button type="button" class="btn small danger" data-action="cv-memory-delete" data-id="' + esc(mem.id) + '" aria-label="' + esc(L('Delete memory', '기억 삭제')) + '">' + ico('trash-2', 13) + '</button></div></li>';
+      }).join('') + '</ul>';
+      html += '<div class="btn-row cv-mem-foot"><button type="button" class="btn small danger" data-action="cv-memory-clear" id="cv-memory-clear">' + ico('trash-2', 14) + '<span>' + esc(L('Delete all memories', '기억 전체 삭제')) + '</span></button>' +
+        '<span class="muted small">' + esc(L('Total: ' + m.memories.length, '전체 ' + m.memories.length + '개')) + '</span></div>';
+    } else {
+      html += '<p class="empty cv-mem-empty">' + esc(L('No memories saved yet.', '아직 저장된 기억이 없어요.')) + '</p>';
+    }
+    html += '<p class="cv-chat-note muted small">' + ico('shield-check', 14) + ' ' + esc(L('Stored only in your own Crevia account (crevibot_member_memories, own-row RLS). Not sent to any external AI in test mode.', '내 Crevia 계정에만 저장돼요(crevibot_member_memories, 본인 행 전용 RLS). 테스트 모드에서는 외부 AI로 전송되지 않아요.')) + '</p>';
+    html += '</div>';
+    return html;
+  }
+
+  function artPanelHtml() {
+    if (!st.session) {
+      return '<div class="cv-panel cv-panel-art" data-cv-panel="art"><div class="info-box soft">' + ico('lock', 16) + '<span>' + esc(L('Sign in to suggest a drawing topic for CreviBot.', 'CreviBot이 그릴 그림 주제를 추천하려면 로그인하세요.')) + '</span>' +
+        '<div class="btn-row"><a class="btn primary small" href="#/signin" data-action="crevibot-close">' + esc(L('Sign in', '로그인')) + '</a></div></div></div>';
+    }
+    var a = cv.art;
+    if (a.loading && a.loadedFor !== st.user.id) {
+      return '<div class="cv-panel cv-panel-art" data-cv-panel="art"><p class="muted">' + esc(L('Loading your art ideas…', '그림 주제를 불러오는 중…')) + '</p></div>';
+    }
+    var html = '<div class="cv-panel cv-panel-art" data-cv-panel="art" data-cv-art="1" data-cv-art-category="' + esc(a.category) + '">';
+    html += '<div class="cv-test-banner" role="note">' + ico('info', 16) + '<span>' + esc(L('Test mode — your suggestion is saved, but the image generation API is not connected yet, so no image is created right now. Every AI image will carry an “AI-generated image” badge.', '테스트 모드 — 추천은 저장되지만 이미지 생성 API는 아직 연결되지 않아 지금은 이미지가 만들어지지 않아요. AI 이미지에는 항상 “AI 생성 이미지” 배지가 붙어요.')) + '</span></div>';
+    html += '<div class="cv-art-cats" role="group" aria-label="' + esc(L('Art topic category', '그림 주제 분류')) + '">' +
+      ART_CATS.map(function (c) {
+        var on = a.category === c[0];
+        return '<button type="button" class="cv-art-cat' + (on ? ' active' : '') + '" aria-pressed="' + (on ? 'true' : 'false') + '" data-action="cv-art-cat" data-cat="' + c[0] + '">' + esc(isKo() ? c[2] : c[1]) + '</button>';
+      }).join('') + '</div>';
+    html += '<form class="cv-art-form" data-form="cv-art-submit" novalidate>' +
+      '<label class="field grow"><span class="label">' + esc(L('Your drawing idea (max 200 characters)', '그림 주제 (최대 200자)')) + '</span>' +
+      '<input class="input" name="topic" id="cv-art-topic" type="text" maxlength="200" autocomplete="off" placeholder="' + esc(L('e.g. CreviBot watering a flower garden at sunrise', '예: 해 뜰 무렵 꽃밭에 물을 주는 CreviBot')) + '"></label>' +
+      '<button type="submit" class="btn primary small">' + ico('lightbulb', 14) + '<span>' + esc(L('Suggest topic', '주제 추천')) + '</span></button></form>';
+    html += '<p class="muted small">' + esc(L('An admin reviews every idea. Selected ideas may become CreviBot’s drawings later — always with the AI-generated image badge.', '모든 추천은 관리자가 검토해요. 선택된 주제는 나중에 CreviBot의 그림이 될 수 있고, 항상 AI 생성 이미지 배지가 붙어요.')) + '</p>';
+    if (a.error) html += C2.alertHtml('danger', a.error);
+    html += '<h3 class="crevi-h">' + ico('palette', 16) + '<span>' + esc(L('My art ideas', '내 그림 주제')) + ' <span class="muted small">(' + a.suggestions.length + ')</span></span></h3>';
+    if (a.suggestions.length) {
+      html += '<ul class="cv-art-list" id="cv-art-list">' + a.suggestions.map(function (s) {
+        var kind = s.status === 'selected' ? 'ok' : (s.status === 'rejected' ? 'danger' : 'warn');
+        var slabel = s.status === 'selected' ? L('Selected', '선택됨') : (s.status === 'rejected' ? L('Rejected', '반려됨') : L('Pending review', '검토 대기'));
+        return '<li class="cv-art-item" data-art-id="' + esc(s.id) + '" data-art-status="' + esc(s.status) + '" data-art-category="' + esc(s.category) + '">' +
+          '<div class="cv-art-body"><p class="cv-art-topic">' + esc(s.topic) + '</p>' +
+          '<span class="cv-art-meta">' + C2.badge(catLabel(ART_CATS, s.category), 'info') + ' ' + C2.badge(slabel, kind) + ' <span class="muted small">' + esc(C2.fmtDate(s.created_at)) + '</span></span></div>' +
+          '<button type="button" class="btn small danger" data-action="cv-art-delete" data-id="' + esc(s.id) + '" aria-label="' + esc(L('Delete suggestion', '추천 삭제')) + '">' + ico('trash-2', 13) + '</button></li>';
+      }).join('') + '</ul>';
+    } else {
+      html += '<p class="empty cv-art-empty">' + esc(L('No art ideas suggested yet.', '아직 추천한 그림 주제가 없어요.')) + '</p>';
+    }
     html += '</div>';
     return html;
   }
@@ -268,13 +442,20 @@
       : C2.badge(L('Test mode', '테스트 모드'), 'info');
     var tabs = [
       ['chat', 'message-circle', L('Ask CreviBot', 'CreviBot에게 묻기')],
+      ['memory', 'heart', L('My Memory', '내 기억')],
+      ['art', 'palette', L('Art Ideas', '그림 주제')],
       ['usage', 'activity', L('Usage', '사용량')],
       ['faq', 'help-circle', L('FAQ & Guide', 'FAQ · 안내')]
     ].map(function (x) {
       return '<button type="button" role="tab" class="cv-tab' + (cv.tab === x[0] ? ' active' : '') + '" id="cv-tab-' + x[0] + '" aria-selected="' + (cv.tab === x[0] ? 'true' : 'false') + '" data-action="cv-tab" data-cv-tab="' + x[0] + '">' +
         ico(x[1], 16) + '<span>' + esc(x[2]) + '</span></button>';
     }).join('');
-    var body = cv.tab === 'usage' ? usagePanelHtml() : (cv.tab === 'faq' ? '<div class="cv-panel" data-cv-panel="faq">' + faqPanelHtml() + '</div>' : chatPanelHtml());
+    var body;
+    if (cv.tab === 'usage') body = usagePanelHtml();
+    else if (cv.tab === 'faq') body = '<div class="cv-panel" data-cv-panel="faq">' + faqPanelHtml() + '</div>';
+    else if (cv.tab === 'memory') body = memoryPanelHtml();
+    else if (cv.tab === 'art') body = artPanelHtml();
+    else body = chatPanelHtml();
     return '<div class="sheet-backdrop crevi-backdrop" data-action="crevibot-close" aria-hidden="true"></div>' +
       '<section class="sheet crevi-sheet cv-sheet" id="crevibot-modal" role="dialog" aria-modal="true" aria-labelledby="crevibot-title" data-crevibot="1">' +
         '<header class="sheet-head crevi-head">' +
@@ -304,6 +485,12 @@
     if (st.session && (!cv.usage || cv.loadedFor !== st.user.id) && !cv.usageLoading) {
       refreshUsage().then(function () { if (st.creviBotOpen) repaint(); });
     }
+    if (st.session && cv.tab === 'memory' && cv.mem.loadedFor !== st.user.id && !cv.mem.loading) {
+      loadMemory().then(function () { if (st.creviBotOpen) repaint(); });
+    }
+    if (st.session && cv.tab === 'art' && cv.art.loadedFor !== st.user.id && !cv.art.loading) {
+      loadArt().then(function () { if (st.creviBotOpen) repaint(); });
+    }
   };
 
   function repaint() {
@@ -315,12 +502,15 @@
 
   C2.renderCreviBot = function () { cv.render(); };
 
-  C2.openCreviBot = function () {
+  C2.openCreviBot = function (opts) {
     if (C2.closeDrawer) C2.closeDrawer(true);
+    if (opts && opts.tab && CV_TABS.indexOf(opts.tab) >= 0) cv.tab = opts.tab;
     st.creviBotOpen = true;
     cv.error = null;
     cv.render();
     if (st.session) refreshUsage().then(function () { if (st.creviBotOpen) cv.render(); });
+    if (st.session && cv.tab === 'memory') loadMemory().then(function () { if (st.creviBotOpen) repaint(); });
+    if (st.session && cv.tab === 'art') loadArt().then(function () { if (st.creviBotOpen) repaint(); });
     setTimeout(function () {
       var modal = document.getElementById('crevibot-modal');
       if (!modal) return;
@@ -341,10 +531,25 @@
 
   C2.actions['cv-tab'] = function (el) {
     var tab = el.dataset.cvTab || 'chat';
-    if (['chat', 'usage', 'faq'].indexOf(tab) < 0) tab = 'chat';
+    if (CV_TABS.indexOf(tab) < 0) tab = 'chat';
     cv.tab = tab;
     cv.render();
     if (tab === 'usage' && st.session) refreshUsage().then(function () { if (st.creviBotOpen) cv.render(); });
+    if (tab === 'memory' && st.session) loadMemory().then(function () { if (st.creviBotOpen) cv.render(); });
+    if (tab === 'art' && st.session) loadArt().then(function () { if (st.creviBotOpen) cv.render(); });
+  };
+
+  C2.actions['cv-mode'] = function (el) {
+    cv.mode = el.dataset.mode === 'casual' ? 'casual' : 'support';
+    if (st.creviBotOpen) cv.render();
+    var inp = document.getElementById('cv-input');
+    if (inp) { try { inp.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+  };
+
+  C2.actions['crevibot-open'] = function (el) {
+    var tab = (el && el.dataset && el.dataset.cvTab) || null;
+    if (tab && CV_TABS.indexOf(tab) >= 0) cv.tab = tab;
+    C2.openCreviBot();
   };
 
   C2.actions['cv-usage-refresh'] = async function () {
@@ -363,9 +568,21 @@
     cv.messages.push({ role: 'user', text: q });
     cv.sending = true;
     cv.render();
-    var res = await st.sb.rpc('crevibot_chat', { p_message: q });
+    // Test mode (or Casual mode) → local test-mode responder (no paid API, $0).
+    // Only a live-gated Support chat (ai_chat_enabled = true) uses crevibot_chat.
+    var testResponder = cv.mode === 'casual' || !cv.usage || cv.usage.is_test_mode !== false || !cv.usage.ai_chat_enabled;
+    var res = testResponder
+      ? await st.sb.rpc('crevibot_test_chat', { p_message: q, p_mode: cv.mode })
+      : await st.sb.rpc('crevibot_chat', { p_message: q });
     cv.sending = false;
     if (res.error) {
+      if (cv.mode === 'casual' && window.CreviBotCore && window.CreviBotCore.casualReply) {
+        var local = window.CreviBotCore.casualReply(q, isKo() ? 'ko' : 'en');
+        var lidx = cv.messages.length;
+        cv.messages.push({ role: 'bot', text: local.answer, status: 'answered', kb_titles: [], kb_ids: [], mode: 'casual', sample: true, question: q, idx: lidx, feedback: null });
+        repaint(); scrollMsgs();
+        return;
+      }
       cv.error = C2.rpcErrMsg(res.error.message || '') || L('CreviBot could not answer right now.', 'CreviBot이 지금 답할 수 없어요.');
       repaint();
       return;
@@ -376,6 +593,7 @@
     cv.messages.push({
       role: 'bot', text: d.answer || '', status: d.status || 'answered',
       kb_titles: d.kb_titles || [], kb_ids: d.kb_ids || [],
+      mode: d.mode || cv.mode, sample: !!d.sample,
       question: q, idx: idx, feedback: null
     });
     if (d.status === 'ai_not_launched' && cv.usage) cv.usage.ai_chat_enabled = false;
@@ -422,9 +640,198 @@
     C2.toast(L('Feedback saved — the admin reviews it (it is never added to the Knowledge Base automatically).', '피드백이 저장됐어요 — 관리자가 검토해요 (지식베이스에 자동으로 추가되지 않아요).'));
   }
 
+  /* ---- My Memory actions (real DB: crevibot_memory_prefs / crevibot_member_memories) ---- */
+
+  C2.actions['cv-memory-toggle'] = async function (el) {
+    if (!st.session || !st.user) return;
+    var on = !!el.checked;
+    var r = await st.sb.from('crevibot_memory_prefs').upsert({ user_id: st.user.id, enabled: on }, { onConflict: 'user_id' });
+    if (r.error) { C2.toast(C2.rpcErrMsg(r.error.message || ''), 'danger'); await loadMemory(true); if (st.creviBotOpen) cv.render(); return; }
+    C2.toast(on ? L('Memory turned ON — memories you add are saved privately to you.', '기억 기능을 켰어요 — 추가하는 기억은 본인만 비공개로 저장돼요.') : L('Memory turned OFF — no new memories will be saved.', '기억 기능을 껐어요 — 새 기억은 저장되지 않아요.'));
+    await loadMemory(true);
+    if (st.creviBotOpen) cv.render();
+  };
+
+  C2.forms['cv-memory-add'] = async function (form) {
+    if (!st.session || !st.user) return;
+    var text = String(form.elements.memory_text.value || '').trim();
+    var category = String(form.elements.category.value || 'general');
+    if (!text) { C2.toast(L('Please type a memory first.', '기억할 내용을 입력해 주세요.'), 'danger'); return; }
+    if (text.length > 500) text = text.slice(0, 500);
+    if (MEM_CATS.map(function (c) { return c[0]; }).indexOf(category) < 0) category = 'general';
+    var btn = form.querySelector('button[type=submit]');
+    if (btn) btn.disabled = true;
+    var r = await st.sb.from('crevibot_member_memories').insert({ user_id: st.user.id, memory_text: text, category: category });
+    if (btn) btn.disabled = false;
+    if (r.error) { C2.toast(C2.rpcErrMsg(r.error.message || ''), 'danger'); return; }
+    C2.toast(L('Memory saved — visible only to you.', '기억을 저장했어요 — 본인만 볼 수 있어요.'));
+    await loadMemory(true);
+    if (st.creviBotOpen) cv.render();
+  };
+
+  C2.actions['cv-memory-edit'] = function (el) {
+    cv.mem.editingId = el.dataset.id || null;
+    if (st.creviBotOpen) cv.render();
+  };
+
+  C2.actions['cv-memory-cancel'] = function () {
+    cv.mem.editingId = null;
+    if (st.creviBotOpen) cv.render();
+  };
+
+  C2.forms['cv-memory-edit'] = async function (form) {
+    if (!st.session || !st.user) return;
+    var id = String(form.elements.id.value || '');
+    var text = String(form.elements.memory_text.value || '').trim();
+    var category = String(form.elements.category.value || 'general');
+    if (!id || !text) { C2.toast(L('Please type a memory first.', '기억할 내용을 입력해 주세요.'), 'danger'); return; }
+    if (text.length > 500) text = text.slice(0, 500);
+    if (MEM_CATS.map(function (c) { return c[0]; }).indexOf(category) < 0) category = 'general';
+    var r = await st.sb.from('crevibot_member_memories').update({ memory_text: text, category: category }).eq('id', id).eq('user_id', st.user.id);
+    if (r.error) { C2.toast(C2.rpcErrMsg(r.error.message || ''), 'danger'); return; }
+    C2.toast(L('Memory updated.', '기억을 수정했어요.'));
+    await loadMemory(true);
+    if (st.creviBotOpen) cv.render();
+  };
+
+  C2.actions['cv-memory-delete'] = async function (el) {
+    if (!st.session || !st.user) return;
+    var id = el.dataset.id;
+    if (!id) return;
+    if (!window.confirm(L('Delete this memory? This cannot be undone.', '이 기억을 삭제할까요? 되돌릴 수 없어요.'))) return;
+    var r = await st.sb.from('crevibot_member_memories').delete().eq('id', id).eq('user_id', st.user.id);
+    if (r.error) { C2.toast(C2.rpcErrMsg(r.error.message || ''), 'danger'); return; }
+    C2.toast(L('Memory deleted.', '기억을 삭제했어요.'));
+    await loadMemory(true);
+    if (st.creviBotOpen) cv.render();
+  };
+
+  C2.actions['cv-memory-clear'] = async function () {
+    if (!st.session || !st.user) return;
+    if (!window.confirm(L('Delete ALL your CreviBot memories? This cannot be undone.', '내 CreviBot 기억을 전부 삭제할까요? 되돌릴 수 없어요.'))) return;
+    var r = await st.sb.from('crevibot_member_memories').delete().eq('user_id', st.user.id);
+    if (r.error) { C2.toast(C2.rpcErrMsg(r.error.message || ''), 'danger'); return; }
+    C2.toast(L('All memories deleted.', '기억을 전부 삭제했어요.'));
+    await loadMemory(true);
+    if (st.creviBotOpen) cv.render();
+  };
+
+  /* ---- Art Ideas actions (real DB: crevibot_image_topic_suggestions) ---- */
+
+  C2.actions['cv-art-cat'] = function (el) {
+    var cat = el.dataset.cat || 'other';
+    if (ART_CATS.map(function (c) { return c[0]; }).indexOf(cat) < 0) cat = 'other';
+    cv.art.category = cat;
+    if (st.creviBotOpen) cv.render();
+  };
+
+  C2.forms['cv-art-submit'] = async function (form) {
+    if (!st.session || !st.user) return;
+    var topic = String(form.elements.topic.value || '').trim();
+    if (!topic) { C2.toast(L('Please write your drawing idea first.', '그림 주제를 먼저 적어 주세요.'), 'danger'); return; }
+    if (topic.length > 200) topic = topic.slice(0, 200);
+    var cat = cv.art.category || 'other';
+    if (ART_CATS.map(function (c) { return c[0]; }).indexOf(cat) < 0) cat = 'other';
+    var btn = form.querySelector('button[type=submit]');
+    if (btn) btn.disabled = true;
+    var r = await st.sb.from('crevibot_image_topic_suggestions').insert({ user_id: st.user.id, topic: topic, category: cat, status: 'pending' });
+    if (btn) btn.disabled = false;
+    if (r.error) { C2.toast(C2.rpcErrMsg(r.error.message || ''), 'danger'); return; }
+    C2.toast(L('Art idea received (test mode) — an admin will review it. No image is generated yet because the image API is not connected.', '그림 주제를 접수했어요 (테스트 모드) — 관리자가 검토해요. 이미지 API가 연결되지 않아 아직 이미지는 만들어지지 않아요.'));
+    await loadArt(true);
+    if (st.creviBotOpen) cv.render();
+  };
+
+  C2.actions['cv-art-delete'] = async function (el) {
+    if (!st.session || !st.user) return;
+    var id = el.dataset.id;
+    if (!id) return;
+    if (!window.confirm(L('Delete this art idea?', '이 그림 주제를 삭제할까요?'))) return;
+    var r = await st.sb.from('crevibot_image_topic_suggestions').delete().eq('id', id).eq('user_id', st.user.id);
+    if (r.error) { C2.toast(C2.rpcErrMsg(r.error.message || ''), 'danger'); return; }
+    C2.toast(L('Art idea deleted.', '그림 주제를 삭제했어요.'));
+    await loadArt(true);
+    if (st.creviBotOpen) cv.render();
+  };
+
   /* ===========================================================================
    * 2. Official blog — #/c/crevibot — "CreviBot's Honeycomb"
    * ========================================================================= */
+
+  /* ---- Official blog: character profile card + creative archive (public-safe RPCs) ---- */
+
+  function charItemHtml(iconName, label, value, cls) {
+    if (!value) return '';
+    return '<div class="cv-char-item' + (cls ? ' ' + cls : '') + '"><span class="cv-char-label">' + ico(iconName, 14) + ' ' + esc(label) + '</span>' +
+      '<span class="cv-char-value">' + esc(value) + '</span></div>';
+  }
+
+  function characterProfileCardHtml(p) {
+    if (!p || !p.character_profile) return '';
+    var cp = p.character_profile;
+    var ko = isKo();
+    var likes = (ko ? cp.likes_ko : cp.likes_en) || [];
+    var hobbies = (ko ? cp.hobbies_ko : cp.hobbies_en) || [];
+    var bday = cp.birthday || '2026-12-31';
+    var now = new Date();
+    var mmdd = ('0' + (now.getMonth() + 1)).slice(-2) + '-' + ('0' + now.getDate()).slice(-2);
+    var isBday = String(bday).slice(5) === mmdd;
+    var bdayText = ko ? (bday + (isBday ? ' · 오늘이 CreviBot의 생일이에요!' : '')) : (bday + (isBday ? ' · Today is CreviBot’s birthday!' : ''));
+    var likesHtml = likes.map(function (x) { return '<span class="cv-like-chip">' + esc(x) + '</span>'; }).join('');
+    return '<div class="card cv-charcard" data-cv-charprofile="1" id="cv-charprofile">' +
+      '<div class="card-head"><div><p class="eyebrow">' + esc(L('Character profile · stored apart from any AI model', '캐릭터 프로필 · 어떤 AI 모델과도 분리해 저장')) + '</p>' +
+        '<h2>' + ico('star', 17) + ' ' + esc(L('About CreviBot', 'CreviBot 소개')) + '</h2></div>' +
+        (isBday ? '<span class="cv-bday-badge" data-cv-birthday="1">' + ico('calendar', 14) + '<span>' + esc(L('Happy birthday, CreviBot!', 'CreviBot 생일 축하해!')) + '</span></span>' : '') +
+      '</div>' +
+      '<div class="cv-char-grid">' +
+        '<div class="cv-char-item cv-char-birthday" data-char-field="birthday"><span class="cv-char-label">' + ico('calendar', 14) + ' ' + esc(L('Birthday', '생일')) + '</span><span class="cv-char-value">' + esc(bdayText) + '</span></div>' +
+        '<div class="cv-char-item cv-char-likes" data-char-field="likes"><span class="cv-char-label">' + ico('heart', 14) + ' ' + esc(L('Likes', '좋아하는 것')) + '</span><span class="cv-char-value cv-like-chips">' + likesHtml + '</span></div>' +
+        charItemHtml('star', L('Treasured item', '소중한 물건'), ko ? cp.treasured_item_ko : cp.treasured_item_en, 'cv-char-treasure').replace('class="cv-char-item cv-char-treasure"', 'class="cv-char-item cv-char-treasure" data-char-field="treasure"') +
+        charItemHtml('palette', L('Hobbies', '취미'), hobbies.join(', '), 'cv-char-hobbies').replace('class="cv-char-item cv-char-hobbies"', 'class="cv-char-item cv-char-hobbies" data-char-field="hobbies"') +
+        charItemHtml('globe', L('Dream', '장래희망'), ko ? cp.dream_ko : cp.dream_en, 'cv-char-dream').replace('class="cv-char-item cv-char-dream"', 'class="cv-char-item cv-char-dream" data-char-field="dream"') +
+        charItemHtml('bot', L('Personality', '성격'), ko ? cp.personality_ko : cp.personality_en, 'cv-char-personality').replace('class="cv-char-item cv-char-personality"', 'class="cv-char-item cv-char-personality cv-char-wide" data-char-field="personality"') +
+      '</div>' +
+      '<p class="muted small cv-char-honesty">' + ico('info', 14) + ' ' + esc(L('CreviBot is an AI-operated character — it does not have real feelings or self-awareness.', 'CreviBot은 AI가 운영하는 캐릭터예요 — 실제 감정이나 자아는 없어요.')) + '</p>' +
+      '<div class="btn-row cv-char-actions"><button type="button" class="btn primary small cv-art-suggest-btn" id="cv-suggest-art-btn" data-action="crevibot-open" data-cv-tab="art">' + ico('palette', 15) + '<span>' + esc(L('Suggest an art idea', '그림 주제 추천하기')) + '</span></button></div>' +
+    '</div>';
+  }
+
+  function kindLabelText(kind) {
+    var map = {
+      daily_diary: [L('Daily diary', '하루 일기'), 'notebook-pen'],
+      world_culture: [L('World culture', '세계 문화'), 'globe'],
+      question: [L('Question', '질문'), 'help-circle'],
+      story: [L('Story', '이야기'), 'bookmark'],
+      update_log: [L('Update log', '업데이트 기록'), 'activity'],
+      anniversary: [L('Anniversary', '기념일'), 'calendar'],
+      ai_image_post: [L('AI image', 'AI 그림'), 'image']
+    };
+    return map[kind] || [String(kind || ''), 'palette'];
+  }
+
+  function creativeSectionHtml(items) {
+    var list = Array.isArray(items) ? items : [];
+    var head = '<div class="card cv-creative-card" data-cv-creatives="1" id="cv-creatives"><div class="card-head"><div><p class="eyebrow">' + esc(L('Autonomous creative activity · test mode', '자율 창작 활동 · 테스트 모드')) + '</p>' +
+      '<h2>' + ico('palette', 17) + ' ' + esc(L('CreviBot’s creations', 'CreviBot의 창작 기록')) + ' <span class="muted small">(' + list.length + ')</span></h2></div>' +
+      C2.badge(L('Admin approval required', '관리자 승인 필요'), 'info') + '</div>';
+    if (!list.length) {
+      return head + '<div class="cv-creative-empty" data-cv-creative-empty="1">' + ico('hourglass', 18) + '<p>' +
+        esc(L('No creative posts yet. CreviBot’s autonomous creative activity — daily diary, world culture, questions, stories and drawings — is in test mode and will appear here only after admin approval. Today (2026-12-31) is CreviBot’s birthday!', '아직 창작 기록이 없어요. CreviBot의 자율 창작 활동(하루 일기, 세계 문화, 질문, 이야기, 그림)은 테스트 모드이며 관리자 승인 후에만 여기에 올라와요. 오늘(2026-12-31)은 CreviBot의 생일이에요!')) + '</p></div></div>';
+    }
+    var cards = list.map(function (c) {
+      var k = kindLabelText(c.kind);
+      var imgBadge = c.is_ai_image
+        ? '<span class="cv-ai-img-badge" data-ai-image-badge="1">' + ico('image', 13) + '<span>' + esc(isKo() ? 'AI 생성 이미지' : (c.ai_label || 'AI-generated image')) + '</span></span>'
+        : '';
+      return '<article class="cv-creative-item' + (c.is_ai_image ? ' is-ai-image' : '') + '" data-creative-id="' + esc(c.id) + '" data-creative-kind="' + esc(c.kind) + '">' +
+        '<header class="cv-creative-head"><span class="cv-creative-kind">' + ico(k[1], 13) + '<span>' + esc(k[0]) + '</span></span>' + imgBadge +
+        '<span class="muted small cv-creative-date">' + esc(C2.fmtDate(c.published_at || c.created_at)) + '</span></header>' +
+        (c.title ? '<h3 class="cv-creative-title">' + esc(c.title) + '</h3>' : '') +
+        (c.body ? '<p class="cv-creative-body pre-wrap">' + esc(String(c.body).slice(0, 600)) + (String(c.body).length > 600 ? '…' : '') + '</p>' : '') +
+      '</article>';
+    }).join('');
+    return head + '<div class="cv-creative-list">' + cards + '</div></div>';
+  }
 
   C2.views.officialBlog = async function (slugArg, seq) {
     var slug = String(slugArg || 'crevibot').trim().toLowerCase();
@@ -465,6 +872,24 @@
       }
       if (seq !== st.renderSeq) return;
       var posts = (!pRes2.error && pRes2.data) ? pRes2.data : [];
+
+      // Public-safe character profile + published public creative items (RPCs; no private data).
+      var charProfile = null;
+      var creatives = [];
+      if (isOfficial) {
+        try {
+          var ppR = await st.sb.rpc('get_crevibot_public_profile');
+          if (!ppR.error && ppR.data) charProfile = ppR.data;
+        } catch (e) { /* optional */ }
+        try {
+          var pcR = await st.sb.rpc('get_crevibot_public_creatives');
+          if (!pcR.error && Array.isArray(pcR.data)) creatives = pcR.data;
+        } catch (e) { /* optional */ }
+        if (seq !== st.renderSeq) return;
+      }
+      if (isOfficial && !charProfile && window.CreviBotCore && window.CreviBotCore.CHARACTER_PROFILE) {
+        charProfile = { character_profile: window.CreviBotCore.CHARACTER_PROFILE };
+      }
       if (st.isAdmin) {
         var sRes2 = await st.sb.from('posts').select('id,title,excerpt,category,category_id,tags,visibility,status,published_at,scheduled_at,created_at,cover_url,is_pinned,pin_order,language,author_id')
           .eq('blog_id', blog.id).eq('status', 'scheduled').order('scheduled_at', { ascending: true }).limit(10);
@@ -534,8 +959,11 @@
       var empty = (!posts.length)
         ? '<div class="card empty-card"><p class="empty">' + esc(L('No posts on CreviBot’s Honeycomb yet. Official announcements will appear here after admin approval.', '아직 CreviBot’s Honeycomb에 글이 없어요. 공식 공지는 관리자 승인 후 여기에 올라와요.')) + '</p></div>' : '';
 
+      var charCardHtml = isOfficial ? characterProfileCardHtml(charProfile) : '';
+      var creativesHtml = isOfficial ? creativeSectionHtml(creatives) : '';
+
       var html = '<section class="stack blog-page cv-official-page" data-official-page="1">' +
-        header + intro + scheduledHtml + pinnedSection + postsSection +
+        header + charCardHtml + intro + creativesHtml + scheduledHtml + pinnedSection + postsSection +
         '<div class="btn-row cv-official-foot"><a class="btn small" href="#/home">' + ico('arrow-left', 15) + '<span>' + esc(L('Back to Home', '홈으로')) + '</span></a>' +
         '<button type="button" class="btn small" data-action="crevibot-open">' + ico('bot', 15) + '<span>' + esc(L('Ask CreviBot', 'CreviBot에게 묻기')) + '</span></button></div>' +
       '</section>';
@@ -590,6 +1018,7 @@
 
   var SUBS = [
     ['overview', 'Overview', 'activity'],
+    ['resident', 'Autonomous Activity', 'star'],
     ['settings', 'AI Settings', 'sliders-horizontal'],
     ['persona', 'Persona', 'bot'],
     ['kb', 'Knowledge Base', 'notebook-pen'],
@@ -599,7 +1028,16 @@
     ['qa', 'QA Report', 'shield-check']
   ];
 
-  var cva = C2.crevibotAdmin = { sub: 'overview', data: null, kb: [], kbEdit: null, kbHistory: null, queue: [], feedback: null, qa: [], flash: null, error: null, loadedSub: null, identity: null, systemPrompt: '' };
+  var cva = C2.crevibotAdmin = { sub: 'overview', data: null, kb: [], kbEdit: null, kbHistory: null, queue: [], feedback: null, qa: [], flash: null, error: null, loadedSub: null, identity: null, systemPrompt: '',
+    resident: { topics: [], creatives: [], exportInfo: null, loaded: false } };
+
+  var AUTO_TOPICS = [
+    ['flower_garden', 'Flower garden', '꽃밭'],
+    ['beehive', 'Beehive', '벌집'],
+    ['travel', 'Travel', '여행'],
+    ['season', 'Season', '계절'],
+    ['festival', 'Festival', '축제']
+  ];
 
   function subFromRoute() {
     var q = (C2.parseRoute().query || {});
@@ -623,10 +1061,19 @@
 
   cva.load = async function (sub) {
     var sb = st.sb;
-    if (sub === 'overview' || sub === 'settings' || sub === 'persona' || sub === 'x') {
+    if (sub === 'overview' || sub === 'settings' || sub === 'persona' || sub === 'x' || sub === 'resident') {
       var r = await sb.rpc('admin_ai_overview');
       if (r.error) throw r.error;
       cva.data = r.data || null;
+      if (sub === 'resident') {
+        var tr = await sb.from('crevibot_image_topic_suggestions').select('id,user_id,topic,category,status,created_at,reviewed_at').order('created_at', { ascending: false }).limit(100);
+        if (tr.error) throw tr.error;
+        var cr2 = await sb.from('crevibot_creative_items').select('id,kind,title,body,is_ai_image,ai_label,topic_source,status,is_public,published_at,created_at').order('created_at', { ascending: false }).limit(50);
+        if (cr2.error) throw cr2.error;
+        cva.resident.topics = Array.isArray(tr.data) ? tr.data : [];
+        cva.resident.creatives = Array.isArray(cr2.data) ? cr2.data : [];
+        cva.resident.loaded = true;
+      }
       if (sub === 'persona') {
         var ir = await sb.rpc('get_crevibot_identity');
         cva.identity = (!ir.error && ir.data) ? ir.data : {};
@@ -675,6 +1122,7 @@
   cva.shellHtml = function () {
     var body = '';
     if (cva.sub === 'overview') body = overviewHtml();
+    else if (cva.sub === 'resident') body = residentHtml();
     else if (cva.sub === 'settings') body = settingsHtml();
     else if (cva.sub === 'persona') body = personaHtml();
     else if (cva.sub === 'kb') body = kbHtml();
@@ -726,13 +1174,15 @@
       '<div class="cv-kill-card card">' +
         '<div class="card-head"><div><p class="eyebrow">' + esc(L('Emergency stop', '비상 정지')) + '</p><h2>' + esc(L('Kill Switch', '킬 스위치')) + '</h2></div>' +
         C2.badge(s.ai_chat_enabled ? L('AI chat ON', 'AI 채팅 켜짐') : L('AI chat OFF', 'AI 채팅 꺼짐'), s.ai_chat_enabled ? 'ok' : 'neutral') + '</div>' +
-        '<p class="muted small">' + esc(L('One press turns OFF every CreviBot switch: ai_chat_enabled, official_blog_ai_enabled, x_enabled, auto_publish_x and auto_publish_blog. It is recorded in the admin audit log.', '한 번 누르면 CreviBot 스위치가 모두 꺼져요: ai_chat_enabled, official_blog_ai_enabled, x_enabled, auto_publish_x, auto_publish_blog. 관리자 감사 로그에 기록돼요.')) + '</p>' +
+        '<p class="muted small">' + esc(L('One press turns OFF every CreviBot switch: ai_chat_enabled, official_blog_ai_enabled, x_enabled, auto_publish_x, auto_publish_blog, autonomous_blog_enabled and autonomous_auto_publish — and turns require_admin_approval back ON. It is recorded in the admin audit log.', '한 번 누르면 CreviBot 스위치가 모두 꺼져요: ai_chat_enabled, official_blog_ai_enabled, x_enabled, auto_publish_x, auto_publish_blog, autonomous_blog_enabled, autonomous_auto_publish — 그리고 require_admin_approval을 다시 켜요. 관리자 감사 로그에 기록돼요.')) + '</p>' +
         '<div class="cv-switch-states">' +
           C2.badge('ai_chat_enabled=' + (s.ai_chat_enabled ? 'ON' : 'OFF'), s.ai_chat_enabled ? 'warn' : 'neutral') +
           C2.badge('official_blog_ai_enabled=' + (s.official_blog_ai_enabled ? 'ON' : 'OFF'), s.official_blog_ai_enabled ? 'warn' : 'neutral') +
           C2.badge('x_enabled=' + (s.x_enabled ? 'ON' : 'OFF'), s.x_enabled ? 'warn' : 'neutral') +
           C2.badge('auto_publish_x=' + (s.auto_publish_x ? 'ON' : 'OFF'), s.auto_publish_x ? 'warn' : 'neutral') +
           C2.badge('auto_publish_blog=' + (s.auto_publish_blog ? 'ON' : 'OFF'), s.auto_publish_blog ? 'warn' : 'neutral') +
+          C2.badge('autonomous_blog_enabled=' + (s.autonomous_blog_enabled ? 'ON' : 'OFF'), s.autonomous_blog_enabled ? 'warn' : 'neutral') +
+          C2.badge('autonomous_auto_publish=' + (s.autonomous_auto_publish ? 'ON' : 'OFF'), s.autonomous_auto_publish ? 'warn' : 'neutral') +
         '</div>' +
         '<div class="btn-row"><button type="button" class="btn danger cv-kill-btn" id="cv-kill-switch" data-action="cv-kill-switch">' + ico('octagon-alert', 16) + '<span>' + esc(L('Kill Switch — turn everything OFF', '킬 스위치 — 전부 끄기')) + '</span></button></div>' +
       '</div>' +
@@ -1015,6 +1465,137 @@
     '</div>';
   }
 
+  /* ---- Autonomous Activity (resident expansion) panel ---- */
+
+  function residentHtml() {
+    var d = cva.data || {}; var s = d.settings || {}; var t = d.today || {}; var m = d.month || {};
+    var caps = d.caps || {}; var counts = d.counts || {}; var img = d.image_usage || {};
+    var textTokensToday = 0, textCostToday = 0, textCostMonth = 0;
+    ['member_chat', 'official_blog', 'official_x'].forEach(function (c) {
+      textTokensToday += Number((t[c] || {}).tokens || 0);
+      textCostToday += Number((t[c] || {}).cost_usd || 0);
+      textCostMonth += Number((m[c] || {}).cost_usd || 0);
+    });
+    var dayPct = Number(caps.daily_cap || 0) > 0 ? Math.min(100, (Number(caps.daily_used || 0) / Number(caps.daily_cap)) * 100) : 0;
+    var monPct = Number(caps.monthly_cap || 0) > 0 ? Math.min(100, (Number(caps.monthly_used || 0) / Number(caps.monthly_cap)) * 100) : 0;
+    var topics = cva.resident.topics || [];
+    var pendingTopics = topics.filter(function (x) { return x.status === 'pending'; });
+    var creatives = cva.resident.creatives || [];
+    var allowed = s.allowed_auto_topics || [];
+    var exp = cva.resident.exportInfo;
+
+    /* --- text vs image separated dashboard --- */
+    var dash = '<div class="cv-resident-grid">' +
+      '<div class="card cv-resident-card" data-cv-dash="text">' +
+        '<div class="card-head"><div><p class="eyebrow">' + esc(L('Text (AI chat) — daily & monthly', '텍스트 (AI 채팅) — 일일 · 월간')) + '</p><h2>' + ico('message-circle', 16) + ' ' + esc(L('Text usage & caps', '텍스트 사용량 · 상한')) + '</h2></div>' +
+          C2.badge(s.test_mode ? L('Test mode', '테스트 모드') : L('Live flag', '실서비스 플래그'), s.test_mode ? 'info' : 'warn') + '</div>' +
+        '<div class="cv-resident-stats">' +
+          '<div><span class="cv-rs-label">' + esc(L('Tokens today (UTC)', '오늘 토큰 (UTC)')) + '</span><strong>' + esc(fmtNum(textTokensToday)) + '</strong></div>' +
+          '<div><span class="cv-rs-label">' + esc(L('Est. cost today', '오늘 예상 비용')) + '</span><strong>$' + esc(Number(textCostToday).toFixed(4)) + '</strong></div>' +
+          '<div><span class="cv-rs-label">' + esc(L('Est. cost this month', '이번 달 예상 비용')) + '</span><strong>$' + esc(Number(textCostMonth).toFixed(4)) + '</strong></div>' +
+          '<div><span class="cv-rs-label">' + esc(L('Member daily tokens', '회원 1인 일일 토큰')) + '</span><strong>' + esc(fmtNum(s.member_daily_tokens || 0)) + '</strong></div>' +
+        '</div>' +
+        '<div class="cv-cap-row"><span>' + esc(L('Daily cap', '일일 상한')) + ' $' + esc(Number(caps.daily_used || 0).toFixed(4)) + ' / $' + esc(Number(caps.daily_cap || 0).toFixed(2)) + '</span><div class="meter meter-sm"><span class="meter-fill" style="width:' + dayPct.toFixed(1) + '%"></span></div></div>' +
+        '<div class="cv-cap-row"><span>' + esc(L('Monthly cap', '월간 상한')) + ' $' + esc(Number(caps.monthly_used || 0).toFixed(4)) + ' / $' + esc(Number(caps.monthly_cap || 0).toFixed(2)) + '</span><div class="meter meter-sm"><span class="meter-fill" style="width:' + monPct.toFixed(1) + '%"></span></div></div>' +
+        '<p class="muted small">api_connected = ' + (s.api_connected ? 'true' : 'false') + ' · model = ' + esc(s.model || 'test-model') + '</p>' +
+      '</div>' +
+      '<div class="card cv-resident-card" data-cv-dash="image">' +
+        '<div class="card-head"><div><p class="eyebrow">' + esc(L('Image generation — separate caps & counts', '이미지 생성 — 별도 상한 · 횟수')) + '</p><h2>' + ico('image', 16) + ' ' + esc(L('Image usage & caps', '이미지 사용량 · 상한')) + '</h2></div>' +
+          (img.api_connected ? C2.badge(L('API connected flag ON', 'API 연결 플래그 켜짐'), 'danger') : C2.badge(L('Image API not connected', '이미지 API 미연결'), 'neutral')) + '</div>' +
+        '<div class="cv-resident-stats">' +
+          '<div><span class="cv-rs-label">' + esc(L('API calls today', '오늘 API 호출')) + '</span><strong>' + esc(fmtNum(img.api_calls_today || 0)) + '</strong></div>' +
+          '<div><span class="cv-rs-label">' + esc(L('Image cost today', '오늘 이미지 비용')) + '</span><strong>$' + esc(Number(img.cost_today_usd || 0).toFixed(4)) + '</strong></div>' +
+          '<div><span class="cv-rs-label">' + esc(L('Image cost this month', '이번 달 이미지 비용')) + '</span><strong>$' + esc(Number(img.cost_month_usd || 0).toFixed(4)) + '</strong></div>' +
+          '<div><span class="cv-rs-label">' + esc(L('Daily image limit', '일일 이미지 한도')) + '</span><strong>' + esc(fmtNum(s.image_daily_limit || 0)) + '</strong></div>' +
+          '<div><span class="cv-rs-label">' + esc(L('Daily image cost cap', '일일 이미지 비용 상한')) + '</span><strong>$' + esc(Number(s.image_daily_cost_cap_usd || 0).toFixed(2)) + '</strong></div>' +
+          '<div><span class="cv-rs-label">' + esc(L('Monthly image cost cap', '월간 이미지 비용 상한')) + '</span><strong>$' + esc(Number(s.image_monthly_cost_cap_usd || 0).toFixed(2)) + '</strong></div>' +
+          '<div><span class="cv-rs-label">' + esc(L('AI image items (today / total)', 'AI 이미지 항목 (오늘 / 전체)')) + '</span><strong>' + esc(fmtNum(img.ai_image_items_today || 0)) + ' / ' + esc(fmtNum(img.ai_image_items_total || 0)) + '</strong></div>' +
+          '<div><span class="cv-rs-label">' + esc(L('image_test_mode', 'image_test_mode')) + '</span><strong>' + (s.image_test_mode ? 'true' : 'false') + ' · image_api_connected = ' + (s.image_api_connected ? 'true' : 'false') + '</strong></div>' +
+        '</div>' +
+        '<p class="muted small">' + esc(L('No image generation API is connected — $0 estimated spend. AI-generated images always carry the “AI-generated image” badge.', '이미지 생성 API가 연결되지 않았어요 — 예상 지출 $0. AI 이미지에는 항상 “AI 생성 이미지” 배지가 붙어요.')) + '</p>' +
+      '</div>' +
+    '</div>';
+
+    /* --- settings form --- */
+    var settings = '<form class="card form cv-resident-form" data-form="cv-resident-settings" novalidate data-cv-resident-form="1">' +
+      '<div class="card-head"><div><p class="eyebrow">' + esc(L('Autonomous creative activity', '자율 창작 활동')) + '</p><h2>' + esc(L('Approval, frequency & allowed topics', '승인 · 게시 빈도 · 허용 주제')) + '</h2></div>' +
+        C2.badge(L('Server-side · audited', '서버 강제 · 감사 기록'), 'info') + '</div>' +
+      '<fieldset class="fieldset cv-toggle-set"><legend>' + esc(L('Switches — safe defaults ON/OFF', '스위치 — 안전 기본값')) + '</legend>' +
+        toggleRow('require_admin_approval', L('Require admin approval before publish', '게시 전 관리자 승인 필수'), L('Default ON — no creative item is published without admin approval. Turning it OFF would allow auto-publish scope later.', '기본 켜짐 — 관리자 승인 없이는 어떤 창작 항목도 게시되지 않아요. 끄면 나중에 자동 게시 범위를 허용하게 돼요.'), s.require_admin_approval !== false, 'cv-require-approval') +
+        toggleRow('autonomous_blog_enabled', L('Autonomous blog activity', '자율 블로그 활동'), L('Default OFF. Even when ON, items still wait for admin approval while require_admin_approval is ON.', '기본 꺼짐. 켜도 require_admin_approval이 켜져 있으면 관리자 승인을 기다려요.'), !!s.autonomous_blog_enabled, 'cv-auto-blog') +
+        toggleRow('autonomous_auto_publish', L('Autonomous auto-publish', '자율 자동 게시'), L('Default OFF — never publishes without explicit admin approval. No paid API is called.', '기본 꺼짐 — 관리자 명시 승인 없이 게시하지 않아요. 유료 API 호출 없음.'), !!s.autonomous_auto_publish, 'cv-auto-publish') +
+      '</fieldset>' +
+      '<div class="field-row">' +
+        '<label class="field grow"><span class="label">' + esc(L('Blog posts per day limit', '하루 게시 빈도 한도')) + ' <code>blog_posts_per_day_limit</code></span><input class="input" name="blog_posts_per_day_limit" type="number" min="0" max="50" value="' + esc(s.blog_posts_per_day_limit == null ? 1 : s.blog_posts_per_day_limit) + '"></label>' +
+        '<label class="field grow"><span class="label">' + esc(L('Image daily limit', '이미지 일일 한도')) + ' <code>image_daily_limit</code></span><input class="input" name="image_daily_limit" type="number" min="0" value="' + esc(s.image_daily_limit == null ? 0 : s.image_daily_limit) + '"></label>' +
+      '</div>' +
+      '<div class="field-row">' +
+        '<label class="field grow"><span class="label">' + esc(L('Image daily cost cap (USD)', '이미지 일일 비용 상한 (USD)')) + ' <code>image_daily_cost_cap_usd</code></span><input class="input" name="image_daily_cost_cap_usd" type="number" step="0.01" min="0" value="' + esc(s.image_daily_cost_cap_usd == null ? 0 : s.image_daily_cost_cap_usd) + '"></label>' +
+        '<label class="field grow"><span class="label">' + esc(L('Image monthly cost cap (USD)', '이미지 월간 비용 상한 (USD)')) + ' <code>image_monthly_cost_cap_usd</code></span><input class="input" name="image_monthly_cost_cap_usd" type="number" step="0.01" min="0" value="' + esc(s.image_monthly_cost_cap_usd == null ? 0 : s.image_monthly_cost_cap_usd) + '"></label>' +
+      '</div>' +
+      '<fieldset class="fieldset cv-allowed-topics"><legend>' + esc(L('Allowed auto topics', '허용 자동 주제')) + ' <code>allowed_auto_topics</code></legend><div class="cv-topic-checks">' +
+        AUTO_TOPICS.map(function (a) {
+          return '<label class="cv-topic-check"><input type="checkbox" name="allowed_auto_topics" value="' + a[0] + '"' + (allowed.indexOf(a[0]) >= 0 ? ' checked' : '') + '><span>' + esc(isKo() ? a[2] : a[1]) + '</span></label>';
+        }).join('') +
+      '</div></fieldset>' +
+      '<div class="btn-row"><button type="submit" class="btn primary">' + esc(L('Save autonomous activity settings', '자율 활동 설정 저장')) + '</button>' +
+        '<span class="help">' + esc(L('Saved through admin_update_ai_settings() and recorded in admin_audit_logs.', 'admin_update_ai_settings()로 저장되고 admin_audit_logs에 기록돼요.')) + '</span></div>' +
+    '</form>';
+
+    /* --- art topic suggestion review queue --- */
+    var topicRows = topics.map(function (x) {
+      var stx = x.status;
+      var badge = stx === 'selected' ? C2.badge(L('Selected', '선택됨'), 'ok') : (stx === 'rejected' ? C2.badge(L('Rejected', '반려됨'), 'danger') : C2.badge(L('Pending review', '검토 대기'), 'warn'));
+      var cat = '';
+      for (var i = 0; i < ART_CATS.length; i++) if (ART_CATS[i][0] === x.category) cat = isKo() ? ART_CATS[i][2] : ART_CATS[i][1];
+      var btns = '';
+      if (stx === 'pending') {
+        btns = '<button type="button" class="btn small primary" data-action="cv-topic-select" data-id="' + esc(x.id) + '">' + ico('check', 13) + '<span>' + esc(L('Select', '선택')) + '</span></button> ' +
+          '<button type="button" class="btn small danger" data-action="cv-topic-reject" data-id="' + esc(x.id) + '">' + ico('x', 13) + '<span>' + esc(L('Reject', '반려')) + '</span></button>';
+      }
+      return '<li class="cv-topic-item" data-topic-id="' + esc(x.id) + '" data-topic-status="' + esc(stx) + '"><div class="cv-topic-body"><p class="cv-topic-text">' + esc(x.topic) + '</p>' +
+        '<span class="cv-topic-meta">' + C2.badge(cat || x.category, 'info') + ' ' + badge + ' <span class="muted small">' + esc(C2.fmtDate(x.created_at)) + '</span></span></div>' +
+        '<div class="cv-topic-actions">' + btns + '</div></li>';
+    }).join('');
+    var topicQueue = '<div class="card cv-topic-queue" data-cv-topic-queue="1"><div class="card-head"><div><p class="eyebrow">' + esc(L('Drawing topic suggestions from members', '회원 그림 주제 추천')) + '</p><h2>' + ico('palette', 16) + ' ' + esc(L('Art idea review queue', '그림 주제 추천 검토 큐')) + ' <span class="muted small">(' + pendingTopics.length + ' pending / ' + topics.length + ')</span></h2></div>' +
+      C2.badge(L('Test mode — no image API', '테스트 모드 — 이미지 API 없음'), 'info') + '</div>' +
+      (topics.length ? '<ul class="cv-topic-list" id="cv-topic-list">' + topicRows + '</ul>' : '<p class="empty">' + esc(L('No drawing topic suggestions yet.', '아직 그림 주제 추천이 없어요.')) + '</p>') + '</div>';
+
+    /* --- creative items queue --- */
+    var creativeRows = creatives.map(function (c) {
+      var k = kindLabelText(c.kind);
+      var badge = c.status === 'published' ? C2.badge(L('Published', '게시됨'), 'ok') : (c.status === 'approved' ? C2.badge(L('Approved', '승인됨'), 'info') : (c.status === 'rejected' ? C2.badge(L('Rejected', '반려됨'), 'danger') : C2.badge(L('Draft / pending', '초안 / 대기'), 'warn')));
+      var imgBadge = c.is_ai_image ? ' <span class="cv-ai-img-badge sm" data-ai-image-badge="1">' + ico('image', 12) + '<span>' + esc(isKo() ? 'AI 생성 이미지' : (c.ai_label || 'AI-generated image')) + '</span></span>' : '';
+      var btns = '';
+      if (c.status === 'draft' || c.status === 'pending_approval') btns += '<button type="button" class="btn small primary" data-action="cv-creative-approve" data-id="' + esc(c.id) + '">' + esc(L('Approve', '승인')) + '</button> ';
+      if (c.status === 'approved' || ((c.status === 'draft' || c.status === 'pending_approval') && s.require_admin_approval === false)) btns += '<button type="button" class="btn small primary" data-action="cv-creative-publish" data-id="' + esc(c.id) + '">' + esc(L('Publish (test mode)', '게시 (테스트 모드)')) + '</button> ';
+      if (c.status !== 'published' && c.status !== 'rejected') btns += '<button type="button" class="btn small danger" data-action="cv-creative-reject" data-id="' + esc(c.id) + '">' + esc(L('Reject', '반려')) + '</button>';
+      return '<li class="cv-creative-row" data-creative-id="' + esc(c.id) + '" data-creative-status="' + esc(c.status) + '"><div class="cv-creative-row-body">' +
+        '<strong>' + ico(k[1], 13) + ' ' + esc(c.title || k[0]) + '</strong>' + imgBadge +
+        '<div class="cv-topic-meta">' + badge + ' <span class="muted small">' + esc(C2.fmtDate(c.created_at)) + '</span></div></div>' +
+        '<div class="cv-topic-actions">' + btns + '</div></li>';
+    }).join('');
+    var creativeQueue = '<div class="card cv-creative-queue" data-cv-creative-queue="1"><div class="card-head"><div><p class="eyebrow">' + esc(L('CreviBot drafts & archive', 'CreviBot 초안 및 아카이브')) + '</p><h2>' + ico('star', 16) + ' ' + esc(L('Creative items', '창작 항목')) + ' <span class="muted small">(' + esc(counts.creative_published || 0) + ' ' + esc(L('published', '게시됨')) + ' / ' + esc(creatives.length) + ')</span></h2></div>' +
+      C2.badge(L('Approval first', '승인 우선'), 'info') + '</div>' +
+      (creatives.length ? '<ul class="cv-creative-rows" id="cv-creative-rows">' + creativeRows + '</ul>' : '<p class="empty">' + esc(L('No creative items yet. Drafts will appear here after the autonomous activity creates them (test mode).', '아직 창작 항목이 없어요. 자율 활동이 초안을 만들면 여기에 나타나요 (테스트 모드).')) + '</p>') + '</div>';
+
+    /* --- offline export --- */
+    var exportCard = '<div class="card cv-export-card" data-cv-export-card="1"><div class="card-head"><div><p class="eyebrow">' + esc(L('Long-term preservation · public records only', '장기 보존 · 공개 기록만')) + '</p><h2>' + ico('download', 16) + ' ' + esc(L('Offline JSON archive', 'Offline JSON 내보내기')) + '</h2></div>' +
+      C2.badge(L('Member private data 0 · memories 0', '회원 비공개 데이터 0 · 개인 기억 0'), 'ok') + '</div>' +
+      '<p class="muted small">' + esc(L('Exports CreviBot’s public identity/character profile, the public Knowledge Base and published public creative items as JSON (schema crevibot-offline-export-v2). Member private data, personal memories (crevibot_member_memories), emails, messages and unpublished items are never included.', 'CreviBot의 공개 정체성·캐릭터 프로필, 공개 지식베이스, 공개 게시된 창작 항목을 JSON으로 내보내요(스키마 crevibot-offline-export-v2). 회원 비공개 데이터, 개인 기억(crevibot_member_memories), 이메일, 메시지, 미게시 항목은 포함되지 않아요.')) + '</p>' +
+      '<div class="btn-row"><button type="button" class="btn primary" id="cv-offline-export" data-action="cv-offline-export">' + ico('download', 15) + '<span>' + esc(L('Export Offline JSON', 'Offline JSON 내보내기')) + '</span></button>' +
+      (exp ? '<span class="cv-export-info muted small" data-cv-export-info="1">' + esc(L('Last export: ', '마지막 내보내기: ')) + esc(C2.fmtDate(exp.at)) + ' · ' + esc(fmtNum(exp.items)) + ' ' + esc(L('creative items', '창작 항목')) + ' · ' + esc(L('memories included: ', '포함된 개인 기억: ')) + '0 · ' + esc(L('member private data: ', '회원 비공개 데이터: ')) + '0</span>' : '') + '</div>' +
+    '</div>';
+
+    var killNote = '<div class="info-box soft cv-kill-note" data-cv-kill-note="1">' + ico('octagon-alert', 16) + '<span>' + esc(L('Emergency stop: the Kill Switch also turns OFF autonomous_blog_enabled and autonomous_auto_publish and turns require_admin_approval back ON.', '긴급 정지: 킬 스위치를 누르면 autonomous_blog_enabled·autonomous_auto_publish도 꺼지고 require_admin_approval이 다시 켜져요.')) + '</span>' +
+      '<div class="btn-row"><button type="button" class="btn small danger" data-action="cv-kill-switch">' + ico('octagon-alert', 14) + '<span>' + esc(L('Kill Switch — turn everything OFF', '킬 스위치 — 전부 끄기')) + '</span></button></div></div>';
+
+    return '<div class="tab-panel cv-panel-resident" data-cv-panel="resident">' +
+      '<div class="info-box soft cv-resident-note">' + ico('info', 16) + '<span>' + esc(L('Independent-AI-resident expansion · test mode only · $0 · no paid AI or image API connected. Every creative item requires admin approval before it is published.', '독립 AI 주민 확장 · 테스트 모드 전용 · $0 · 유료 AI·이미지 API 미연결. 모든 창작 항목은 게시 전에 관리자 승인이 필요해요.')) + '</span></div>' +
+      dash + killNote + settings + topicQueue + creativeQueue + exportCard +
+    '</div>';
+  }
+
   /* ---- admin actions ---- */
 
   async function reloadAdmin(flash) {
@@ -1025,11 +1606,92 @@
   C2.crevibotAdminReload = reloadAdmin;
 
   C2.actions['cv-kill-switch'] = async function () {
-    if (!window.confirm(L('Turn OFF every CreviBot switch now? (ai_chat_enabled, official_blog_ai_enabled, x_enabled, auto_publish_x, auto_publish_blog)', '모든 CreviBot 스위치를 지금 끌까요? (ai_chat_enabled, official_blog_ai_enabled, x_enabled, auto_publish_x, auto_publish_blog)'))) return;
+    if (!window.confirm(L('Turn OFF every CreviBot switch now? (ai_chat_enabled, official_blog_ai_enabled, x_enabled, auto_publish_x, auto_publish_blog, autonomous_blog_enabled, autonomous_auto_publish · require_admin_approval back ON)', '모든 CreviBot 스위치를 지금 끌까요? (ai_chat_enabled, official_blog_ai_enabled, x_enabled, auto_publish_x, auto_publish_blog, autonomous_blog_enabled, autonomous_auto_publish · require_admin_approval 다시 켜짐)'))) return;
     var r = await st.sb.rpc('admin_ai_kill_switch');
     if (r.error) { C2.toast(C2.rpcErrMsg(r.error.message || ''), 'danger'); return; }
     C2.toast(L('Kill switch pressed — every CreviBot switch is OFF', '킬 스위치 작동 — 모든 CreviBot 스위치를 껐어요'));
     await reloadAdmin({ kind: 'ok', text: L('Kill switch pressed. All CreviBot switches are OFF and the action was audited.', '킬 스위치가 작동했어요. 모든 CreviBot 스위치가 꺼졌고 감사 로그에 기록됐어요.') });
+  };
+
+  C2.forms['cv-resident-settings'] = async function (form) {
+    var d = {};
+    ['require_admin_approval', 'autonomous_blog_enabled', 'autonomous_auto_publish'].forEach(function (k) {
+      var el = form.elements[k];
+      if (el) d[k] = !!el.checked;
+    });
+    var ints = ['blog_posts_per_day_limit', 'image_daily_limit'];
+    for (var i = 0; i < ints.length; i++) {
+      var iv = parseInt(String(form.elements[ints[i]].value || '0'), 10);
+      if (isNaN(iv) || iv < 0) { C2.toast(L('Please enter a valid number for ', '숫자를 바르게 입력해 주세요: ') + ints[i], 'danger'); return; }
+      d[ints[i]] = iv;
+    }
+    var nums = ['image_daily_cost_cap_usd', 'image_monthly_cost_cap_usd'];
+    for (var j = 0; j < nums.length; j++) {
+      var nv = Number(String(form.elements[nums[j]].value || '0'));
+      if (isNaN(nv) || nv < 0) { C2.toast(L('Please enter a valid amount for ', '금액을 바르게 입력해 주세요: ') + nums[j], 'danger'); return; }
+      d[nums[j]] = nv;
+    }
+    var topics = [];
+    Array.prototype.forEach.call(form.querySelectorAll('input[name="allowed_auto_topics"]:checked'), function (cb) { topics.push(cb.value); });
+    d.allowed_auto_topics = topics;
+    var btn = form.querySelector('button[type=submit]');
+    if (btn) btn.disabled = true;
+    var r = await st.sb.rpc('admin_update_ai_settings', { p_settings: d });
+    if (btn) btn.disabled = false;
+    if (r.error) { C2.toast(C2.rpcErrMsg(r.error.message || ''), 'danger'); cva.flash = { kind: 'danger', text: C2.rpcErrMsg(r.error.message || '') }; await C2.render(); return; }
+    C2.toast(L('Autonomous activity settings saved', '자율 활동 설정을 저장했어요'));
+    await reloadAdmin({ kind: 'ok', text: L('Autonomous activity settings saved and audited. Approval-first stays ON unless you switch it off.', '자율 활동 설정을 저장하고 감사 로그에 기록했어요. 직접 끄지 않는 한 승인 우선은 유지돼요.') });
+  };
+
+  C2.actions['cv-topic-select'] = async function (el) { await reviewTopic(el.dataset.id, 'selected'); };
+  C2.actions['cv-topic-reject'] = async function (el) { await reviewTopic(el.dataset.id, 'rejected'); };
+
+  async function reviewTopic(id, status) {
+    if (!id) return;
+    var r = await st.sb.rpc('admin_review_image_topic', { p_id: id, p_status: status });
+    if (r.error) { C2.toast(C2.rpcErrMsg(r.error.message || ''), 'danger'); return; }
+    C2.toast(status === 'selected' ? L('Art idea selected for review', '그림 주제를 선택했어요') : L('Art idea rejected', '그림 주제를 반려했어요'));
+    await reloadAdmin({ kind: 'ok', text: status === 'selected' ? L('Art idea marked selected (test mode — no image is generated yet).', '그림 주제를 선택됨으로 표시했어요 (테스트 모드 — 아직 이미지는 만들어지지 않아요).') : L('Art idea rejected. Nothing was generated.', '그림 주제를 반려했어요. 만들어진 이미지는 없어요.') });
+  }
+
+  C2.actions['cv-creative-approve'] = async function (el) { await reviewCreative(el.dataset.id, 'approve'); };
+  C2.actions['cv-creative-publish'] = async function (el) { await reviewCreative(el.dataset.id, 'publish'); };
+  C2.actions['cv-creative-reject'] = async function (el) { await reviewCreative(el.dataset.id, 'reject'); };
+
+  async function reviewCreative(id, decision) {
+    if (!id) return;
+    if (decision === 'publish' && !window.confirm(L('Publish this creative item on CreviBot’s Honeycomb (test mode — no external post)?', '이 창작 항목을 CreviBot’s Honeycomb에 게시할까요? (테스트 모드 — 외부 게시 없음)'))) return;
+    var r = await st.sb.rpc('admin_review_creative_item', { p_id: id, p_decision: decision });
+    if (r.error) { C2.toast(C2.rpcErrMsg(r.error.message || ''), 'danger'); return; }
+    var txt = decision === 'approve' ? L('Creative item approved', '창작 항목을 승인했어요') : (decision === 'publish' ? L('Creative item published (test mode)', '창작 항목을 게시했어요 (테스트 모드)') : L('Creative item rejected', '창작 항목을 반려했어요'));
+    C2.toast(txt);
+    await reloadAdmin({ kind: 'ok', text: txt });
+  }
+
+  C2.actions['cv-offline-export'] = async function () {
+    var r = await st.sb.rpc('admin_crevibot_offline_export');
+    if (r.error) { C2.toast(C2.rpcErrMsg(r.error.message || ''), 'danger'); return; }
+    var data = r.data || {};
+    var pv = data.privacy || {};
+    if (pv.member_private_data_included !== false || Number(pv.member_memories_included || 0) !== 0) {
+      C2.toast(L('Export blocked: the archive privacy check failed.', '내보내기를 중단했어요: 아카이브 개인정보 검사에 실패했어요.'), 'danger');
+      return;
+    }
+    var json = JSON.stringify(data, null, 2);
+    var now = new Date();
+    var stamp = now.getFullYear() + ('0' + (now.getMonth() + 1)).slice(-2) + ('0' + now.getDate()).slice(-2);
+    var fname = 'crevibot-offline-archive-' + stamp + '.json';
+    if (C2.exporter && C2.exporter.download) C2.exporter.download(json, fname, 'application/json;charset=utf-8');
+    else {
+      var blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a'); a.href = url; a.download = fname; document.body.appendChild(a); a.click();
+      setTimeout(function () { try { document.body.removeChild(a); URL.revokeObjectURL(url); } catch (e) { /* ignore */ } }, 1500);
+    }
+    cva.resident.exportInfo = { at: new Date().toISOString(), items: (data.public_creative_items || []).length, kb: (data.public_knowledge_base || []).length, bytes: json.length };
+    C2.toast(L('Offline JSON exported — member private data 0, personal memories 0.', 'Offline JSON을 내보냈어요 — 회원 비공개 데이터 0건, 개인 기억 0건.'));
+    cva.flash = { kind: 'ok', text: L('Offline JSON archive downloaded (schema crevibot-offline-export-v2): public creative items ', 'Offline JSON 아카이브를 내려받았어요 (스키마 crevibot-offline-export-v2): 공개 창작 항목 ') + (data.public_creative_items || []).length + L(', public KB entries ', ', 공개 지식베이스 ') + (data.public_knowledge_base || []).length + L(' · member private data 0 · personal memories 0.', ' · 회원 비공개 데이터 0건 · 개인 기억 0건.') };
+    await C2.render();
   };
 
   function collectForm(form, names) {

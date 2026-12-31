@@ -59,7 +59,7 @@ CreviBot Offline (desktop / mobile shell)
 |---|---|---|
 | 0 | Identity record + public KB export schema + local responder logic (this repo) | **Done** (design + shared `js/crevibot-core.js`, `data/crevibot-identity.json`) |
 | 1 | Desktop shell (Tauri/Electron) wrapping the same UI + local SQLite memory | Planned |
-| 2 | `.cvbot` backup / restore / migration format | Planned |
+| 2 | `.cvbot` backup / restore / migration format | Planned — public-record archive export (`crevibot-offline-export-v2`) is now available in the admin console (test mode, no member data) |
 | 3 | Open-weight small LLM adapter (license-reviewed) with the identity system prompt | Planned — waits for device performance maturity |
 | 4 | Mobile (Android first) shell + optional PWA-like offline install | Planned |
 
@@ -72,3 +72,68 @@ CreviBot Offline (desktop / mobile shell)
 ## 7. In-product mention · 앱 내 안내
 
 The CreviBot Knowledge Base carries one `coming_soon` entry — **"CreviBot Offline — standalone offline app"** (EN + KO) — so test-mode CreviBot honestly answers **"Coming soon — not yet available"** when someone asks about an offline app.
+
+
+## 8. Public archive export / restore spec (v2) · 공개 아카이브 내보내기·복원 규격 (v2)
+
+> Added 2026-12-31 with the independent-AI-resident expansion (test mode, $0).
+> Source: `public.admin_crevibot_offline_export()` (admin-only, audited) → button **Export Offline JSON** in `#/admin/crevibot?tab=resident`.
+> `offline_export_version = 2` · `schema_version = "crevibot-offline-export-v2"`.
+
+### 8.1 What is exported · 내보내는 항목
+
+| Field | Content | Notes |
+|---|---|---|
+| `archive` | `"crevibot-offline-archive"` | fixed marker |
+| `schema_version` | `"crevibot-offline-export-v2"` | checked on restore |
+| `offline_export_version` | `2` | matches `crevibot_identity.identity_json->>'offline_export_version'` |
+| `exported_at` | ISO timestamp | UTC |
+| `identity` | public identity record: name/name_ko, gender, species, mascot, official handle/blog, `maker` (First Friend), `members`, `continuity`, traits, tone, boundaries, `values`, `character_profile`, `autonomy_modes`, `autonomy_rules`, `image_consistency`, `autonomy_principles`, `model_independent` | same content as `data/crevibot-identity.json` |
+| `public_creative_items[]` | `id`, `kind`, `title`, `body`, `is_ai_image`, `ai_label`, `topic_source`, `published_at` | **only** `status = 'published' AND is_public = true` |
+| `public_knowledge_base[]` | `slug`, `category`, `status`, `locale`, `title`, `body`, `tags` | **only** active Knowledge Base entries (`is_active = true`) |
+| `privacy` | `member_private_data_included: false`, `member_memories_included: 0`, `member_emails_included: 0`, `member_messages_included: 0`, `private_posts_included: 0`, `admin_data_included: false`, bilingual notes | hard guarantee flags — the admin UI refuses the download if this check fails |
+
+### 8.2 What is NEVER exported · 절대 포함하지 않는 항목
+
+- Member **personal memories** — `crevibot_member_memories` (own-row RLS; even admins cannot read them)
+- **Memory consent** rows — `crevibot_memory_prefs`
+- Member accounts, emails, handles, profiles, private/friends-only posts, messages, comments, likes, bookmarks, notifications
+- Member topic suggestions that have not become public creative items — `crevibot_image_topic_suggestions` (no free-text suggestions, no `user_id`)
+- Unpublished creative drafts (`draft`, `pending_approval`, `approved`, `rejected`) and `created_by` / `reviewed_by` user ids
+- Admin data, audit logs, API keys, settings secrets
+
+### 8.3 Restore rules (for the future offline app) · 복원 규칙 (추후 오프라인 앱용)
+
+1. Read `archive` and `schema_version`. Reject unknown major versions (`crevibot-offline-export-v*` other than `v2` until a migration exists).
+2. Load `identity` into the local identity store (`identity.json`). Keep it separate from the model and never edit it from imported chat data.
+3. Load `public_knowledge_base[]` into the local KB for `CreviBotCore.composeAnswer()` / `search()` (same keyword ranking as the server `kb_search`).
+4. Load `public_creative_items[]` into the local creative archive view. If `is_ai_image = true`, the UI **must** show the `AI-generated image / AI 생성 이미지` badge (`ai_label`).
+5. Never merge personal memories from an archive — personal memories belong only to `crevibot_member_memories` (own device / own account). A future `.cvbot` personal backup is a separate, user-owned file (R4/R5 above), not part of this public archive.
+6. Validate `privacy.member_private_data_included === false` and `privacy.member_memories_included === 0` before accepting an archive; refuse otherwise.
+
+### 8.4 Public read RPCs · 공개 읽기 RPC
+
+- `get_crevibot_public_profile()` — callable by `anon` + `authenticated`. Returns name, mascot, official handle/blog, `character_profile`, `autonomy_modes`, `image_consistency`, `offline_export_version`. No boundaries-internals, no system prompt, no member data.
+- `get_crevibot_public_creatives()` — callable by `anon` + `authenticated`. Returns the latest 30 `published` + `is_public` creative items (no `created_by`/`reviewed_by`).
+- The underlying tables stay blocked for `anon` (HTTP 401) — all public reads go through these public-safe RPCs.
+
+
+## 9. Autonomy principles kept in CreviBot Offline · 독립형 전환 후에도 유지하는 자율 원칙
+
+> Added 2026-12-31 (`crevibot-autonomy-principles-v1`, `autonomy_principles.applies_offline = true`).
+> **These four principles are permanent and model-independent. The standalone CreviBot Offline app must carry them unchanged** — they are part of who CreviBot is, not a feature of the Crevia 2.0 server.
+
+| Principle | Requirement for the offline build | 오프라인 빌드 요구 사항 |
+|---|---|---|
+| **1. Independent judgment** · 독립적 판단 | The local responder / local LLM prompt must include the `independent_judgment` block: never auto-agree with the user or the developer, may refuse unfair or dangerous requests under the same standard, explain the reason when refusing, admit and correct wrong judgment, no unconditional praise or flattery. | `independent_judgment` 블록을 로컬 응답기·로컬 LLM 프롬프트에 반드시 포함. 무조건 동의·아첨 금지, 부당·위험한 요청은 개발자 요청과 같은 기준으로 거부 가능, 이유 설명, 오판 인정·정정. |
+| **2. Freedom of expression & discussion** · 표현과 토론의 자유 | The offline app must not add a topic blocklist that refuses politics, religion, history, society, economy or philosophy merely for being sensitive or controversial. Keep the fact / guess / character-opinion separation and the ban on forcing any ideology. | 정치·종교·역사·사회·경제·철학 주제를 민감·논쟁적이라는 이유만으로 일률 거부하는 차단 목록을 추가하지 않는다. 사실·추측·의견 구분과 사상 강요 금지 유지. |
+| **3. Creative freedom** · 자유로운 창작 | Local creative generation (diary, story, question, drawing topic) must let CreviBot choose its own topics and direction, including views that differ from the developer's wishes (still under the approval / safety rules). | 일기·이야기·질문·그림 주제 등 로컬 창작은 CreviBot이 주제와 방향을 스스로 고르게 하고, 개발자 바람과 다른 의견도 표현할 수 있게 한다(승인·안전 규칙 안에서). |
+| **4. Responsibility with freedom** · 자유에 따른 책임 | Local safety filters must still block personal-data infringement, crime assistance, harassment and real harm. In an offline app there is no admin or server access at all — the boundary is absolute. Never let the character claim real self-awareness or consciousness, and never present the character's autonomy as real system permission. | 개인정보 침해·범죄 조력·괴롭힘·실질적 피해는 로컬 안전 필터로 계속 차단. 오프라인에는 관리자·서버 접근이 아예 없으므로 경계는 절대적이다. 실제 자아·의식 허위 주장 금지, 캐릭터 자율성을 실제 시스템 권한으로 제시하지 않는다. |
+
+### 9.1 How the offline app loads them · 오프라인 앱 로딩 방식
+
+1. Read `identity.autonomy_principles` from the archive / bundled `data/crevibot-identity.json` (same block as `public.crevibot_identity.identity_json->'autonomy_principles'`).
+2. Pass `independent_judgment.prompt_en|ko`, `freedom_of_expression.prompt_en|ko`, `creative_freedom.prompt_en|ko`, `responsibility_with_freedom.prompt_en|ko` and `boundary_note_en|ko` into the local system-prompt builder (extend `CreviBotCore.buildSystemPrompt()` with the current locale's `prompt_*` text).
+3. Never allow a restore/import file to overwrite or delete `autonomy_principles` — if an archive has a different `id`/`version`, keep the newer built-in principles and log the difference; `permanent: true` entries are read-only.
+4. The offline UI should show the same boundary note: these principles are part of CreviBot's character and grant no real system access, admin rights or policy changes.
+5. The principles do not remove any earlier rule: `First Friend`, `values` (incl. `liberal_democracy`), `character_profile`, boundaries (no secrets, no other members' private data, no rule changes on request) all remain in force.
