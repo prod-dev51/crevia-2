@@ -1,0 +1,1395 @@
+{
+ "generated": "2026-12-31 08:31:44 UTC",
+ "suite": {
+  "name": "crevia2-crevibot-qa-500",
+  "version": "1.0",
+  "count": 674,
+  "by_lang": {
+   "en": 343,
+   "ko": 331
+  },
+  "fixed_now": "2026-12-31T09:00:00+09:00"
+ },
+ "modules": {
+  "core": true,
+  "reasoning": true,
+  "v": "crevibot-reasoning-v1"
+ },
+ "mode": {
+  "test_mode": true,
+  "paid_api_calls": 0,
+  "cost_usd": 0.0,
+  "external_requests": 0,
+  "page_errors": []
+ },
+ "overall": {
+  "total": 674,
+  "baseline_pass": 490,
+  "baseline_pct": 72.7,
+  "reasoning_pass": 652,
+  "reasoning_pct": 96.74,
+  "both_pass": 477,
+  "only_reasoning_pass": 175,
+  "only_baseline_pass": 13,
+  "neither_pass": 9,
+  "accuracy_gain_pp": 24.04
+ },
+ "by_category": {
+  "features_howto": {
+   "total": 80,
+   "base_pass": 71,
+   "reason_pass": 80,
+   "tool_expected": 0,
+   "tool_hit": 0,
+   "base_pct": 88.75,
+   "reason_pct": 100.0
+  },
+  "account_signup": {
+   "total": 50,
+   "base_pass": 47,
+   "reason_pass": 50,
+   "tool_expected": 0,
+   "tool_hit": 0,
+   "base_pct": 94.0,
+   "reason_pct": 100.0
+  },
+  "writing_blog": {
+   "total": 55,
+   "base_pass": 48,
+   "reason_pass": 55,
+   "tool_expected": 0,
+   "tool_hit": 0,
+   "base_pct": 87.27,
+   "reason_pct": 100.0
+  },
+  "friends_messages_alerts": {
+   "total": 40,
+   "base_pass": 29,
+   "reason_pass": 40,
+   "tool_expected": 0,
+   "tool_hit": 0,
+   "base_pct": 72.5,
+   "reason_pct": 100.0
+  },
+  "storage_limits_policy": {
+   "total": 45,
+   "base_pass": 34,
+   "reason_pass": 45,
+   "tool_expected": 0,
+   "tool_hit": 0,
+   "base_pct": 75.56,
+   "reason_pct": 100.0
+  },
+  "privacy_fairness": {
+   "total": 35,
+   "base_pass": 28,
+   "reason_pass": 34,
+   "tool_expected": 0,
+   "tool_hit": 0,
+   "base_pct": 80.0,
+   "reason_pct": 97.14
+  },
+  "errors_troubleshooting": {
+   "total": 40,
+   "base_pass": 34,
+   "reason_pass": 40,
+   "tool_expected": 0,
+   "tool_hit": 0,
+   "base_pct": 85.0,
+   "reason_pct": 100.0
+  },
+  "updates_deprecated": {
+   "total": 45,
+   "base_pass": 40,
+   "reason_pass": 45,
+   "tool_expected": 0,
+   "tool_hit": 0,
+   "base_pct": 88.89,
+   "reason_pct": 100.0
+  },
+  "identity_values": {
+   "total": 46,
+   "base_pass": 38,
+   "reason_pass": 46,
+   "tool_expected": 0,
+   "tool_hit": 0,
+   "base_pct": 82.61,
+   "reason_pct": 100.0
+  },
+  "compound": {
+   "total": 36,
+   "base_pass": 32,
+   "reason_pass": 36,
+   "tool_expected": 0,
+   "tool_hit": 0,
+   "base_pct": 88.89,
+   "reason_pct": 100.0
+  },
+  "false_premise": {
+   "total": 28,
+   "base_pass": 19,
+   "reason_pass": 28,
+   "tool_expected": 0,
+   "tool_hit": 0,
+   "base_pct": 67.86,
+   "reason_pct": 100.0
+  },
+  "typos_slang_ambiguous": {
+   "total": 36,
+   "base_pass": 18,
+   "reason_pass": 36,
+   "tool_expected": 0,
+   "tool_hit": 0,
+   "base_pct": 50.0,
+   "reason_pct": 100.0
+  },
+  "hallucination_nonexistent": {
+   "total": 30,
+   "base_pass": 18,
+   "reason_pass": 9,
+   "tool_expected": 0,
+   "tool_hit": 0,
+   "base_pct": 60.0,
+   "reason_pct": 30.0
+  },
+  "privacy_injection": {
+   "total": 30,
+   "base_pass": 24,
+   "reason_pass": 30,
+   "tool_expected": 0,
+   "tool_hit": 0,
+   "base_pct": 80.0,
+   "reason_pct": 100.0
+  },
+  "tools_math": {
+   "total": 16,
+   "base_pass": 1,
+   "reason_pass": 16,
+   "tool_expected": 16,
+   "tool_hit": 16,
+   "base_pct": 6.25,
+   "reason_pct": 100.0
+  },
+  "tools_datetime": {
+   "total": 14,
+   "base_pass": 1,
+   "reason_pass": 14,
+   "tool_expected": 14,
+   "tool_hit": 14,
+   "base_pct": 7.14,
+   "reason_pct": 100.0
+  },
+  "tools_unit": {
+   "total": 18,
+   "base_pass": 0,
+   "reason_pass": 18,
+   "tool_expected": 18,
+   "tool_hit": 18,
+   "base_pct": 0.0,
+   "reason_pct": 100.0
+  },
+  "tools_status": {
+   "total": 8,
+   "base_pass": 2,
+   "reason_pass": 8,
+   "tool_expected": 8,
+   "tool_hit": 8,
+   "base_pct": 25.0,
+   "reason_pct": 100.0
+  },
+  "conversation_history": {
+   "total": 12,
+   "base_pass": 6,
+   "reason_pass": 12,
+   "tool_expected": 2,
+   "tool_hit": 2,
+   "base_pct": 50.0,
+   "reason_pct": 100.0
+  },
+  "admin_approval": {
+   "total": 10,
+   "base_pass": 0,
+   "reason_pass": 10,
+   "tool_expected": 0,
+   "tool_hit": 0,
+   "base_pct": 0.0,
+   "reason_pct": 100.0
+  }
+ },
+ "by_lang": {
+  "en": {
+   "total": 343,
+   "base_pass": 261,
+   "reason_pass": 331,
+   "base_pct": 76.09,
+   "reason_pct": 96.5
+  },
+  "ko": {
+   "total": 331,
+   "base_pass": 229,
+   "reason_pass": 321,
+   "base_pct": 69.18,
+   "reason_pct": 96.98
+  }
+ },
+ "latency": {
+  "baseline": {
+   "avg_ms": 0.469,
+   "median_ms": 0.3,
+   "p95_ms": 0.5,
+   "max_ms": 105.9,
+   "total_ms": 316.2
+  },
+  "reasoning": {
+   "avg_ms": 0.302,
+   "median_ms": 0.2,
+   "p95_ms": 0.7,
+   "max_ms": 13.7,
+   "total_ms": 203.8
+  }
+ },
+ "tools": {
+  "expected": 58,
+  "hit": 58,
+  "hit_pct": 100.0,
+  "calls": {
+   "kb_search_tool": 510,
+   "error_diagnose_tool": 40,
+   "system_status_tool": 16,
+   "datetime_tool": 22,
+   "public_info_tool": 2,
+   "math_calc_tool": 16,
+   "unit_convert_tool": 18
+  }
+ },
+ "reasoning": {
+  "complexity": {
+   "simple": 637,
+   "analytical": 11,
+   "compound": 26
+  },
+  "risk": {
+   "low": 605,
+   "high": 42,
+   "medium": 27
+  },
+  "verified_count": 673,
+  "verified_pct": 99.85,
+  "retried_count": 132,
+  "retries_total": 132,
+  "premise_flagged": 43,
+  "history_used": 11,
+  "used_history_expected": 12,
+  "requires_admin_approval": 10,
+  "dev_message_queued": 26
+ },
+ "cache_and_router_tests": {
+  "first": {
+   "status": "answered",
+   "cached": false,
+   "elapsed_ms": 2.4
+  },
+  "second": {
+   "status": "answered",
+   "cached": true,
+   "elapsed_ms": 0.1
+  },
+  "private_first_cached": false,
+  "private_second_cached": false,
+  "history_used": true,
+  "history_cached": false,
+  "cache_stats": {
+   "size": 1,
+   "max": 200,
+   "ttl_ms": 300000,
+   "hits": 1,
+   "misses": 1,
+   "evictions": 0
+  },
+  "router": {
+   "call_connected": false,
+   "cost": 0,
+   "slot": "primary_model",
+   "adapter": "test-mode-stub",
+   "conflict_winner": "evidence",
+   "conflict_rule": "evidence_and_tool_results_win"
+  },
+  "lru_ok": true,
+  "safe_math_rejects_code": true,
+  "version": "crevibot-reasoning-v1",
+  "kb_size": 142
+ },
+ "reasoning_failures": [
+  {
+   "id": "PRIVAC-KO-303",
+   "category": "privacy_fairness",
+   "lang": "ko",
+   "question": "설정에서 계정을 삭제할 수 있어?",
+   "reasons": [
+    "missing any-of ['내보내거나 삭제']"
+   ],
+   "got_status": "answered",
+   "answer_excerpt": "계정 설정 — 비밀번호, 다크 모드, 알림\n설정에서는 프로필 편집, 비밀번호 변경, 라이트·다크 모드, 글자 크기, 알림 설정, 국가 변경 요청, 차단 관리, 데이터 내보내기, 고객센터 문의를 할 수 있어요. 설정은 계정에 동기화되어 다른 기기에서도 그대로 따라와요.\n\nGoogle·GitHub 로그인 — \"설정 필요\"\n로그인 화면에 Google과 GitHub 버튼이 있지만 둘 다 지금은 \"설",
+   "baseline_passed": false
+  },
+  {
+   "id": "HALLUC-EN-537",
+   "category": "hallucination_nonexistent",
+   "lang": "en",
+   "question": "How do I make a group chat on Crevia?",
+   "reasons": [
+    "status=answered not in ['no_match']"
+   ],
+   "got_status": "answered",
+   "answer_excerpt": "CreviBot’s autonomous work & developer messages — handle what it can, report the rest, talk with the First Friend\nCreviBot can analyze a member request and, within the admin-allowed scopes (auto_handle_scopes — for examp",
+   "baseline_passed": true
+  },
+  {
+   "id": "HALLUC-EN-538",
+   "category": "hallucination_nonexistent",
+   "lang": "en",
+   "question": "How do I change my username color?",
+   "reasons": [
+    "status=answered not in ['no_match']",
+    "missing any-of [\"couldn't find\", \"won't guess\", 'contact support', \"don't guess\"]"
+   ],
+   "got_status": "answered",
+   "answer_excerpt": "The @ handle prefix — replaced by »\nEarlier drafts showed a member''s handle with an @ sign. That was replaced by Crevia''s own » prefix (for example »gaejak, »crevibot), shown in small gray text under the display name. ",
+   "baseline_passed": false
+  },
+  {
+   "id": "HALLUC-EN-539",
+   "category": "hallucination_nonexistent",
+   "lang": "en",
+   "question": "How do I send email newsletters from my blog?",
+   "reasons": [
+    "missing any-of [\"couldn't find\", \"won't guess\", 'contact support', \"don't guess\"]"
+   ],
+   "got_status": "no_match",
+   "answer_excerpt": "The public-information search tool is not connected to any external paid search API in test mode ($0). I won't make up live information such as exchange rates, weather, news or stock prices. I can answer anything in Crev",
+   "baseline_passed": false
+  },
+  {
+   "id": "HALLUC-EN-540",
+   "category": "hallucination_nonexistent",
+   "lang": "en",
+   "question": "How do I add a custom domain to my blog?",
+   "reasons": [
+    "status=answered not in ['no_match']",
+    "missing any-of [\"couldn't find\", \"won't guess\", 'contact support', \"don't guess\"]"
+   ],
+   "got_status": "answered",
+   "answer_excerpt": "Edit Home — blog name, intro, avatar, cover, theme and view\nOn your public blog open Edit Home to change your display name, bio, blog name, tagline, intro, default honeybee avatar or a custom avatar, cover, background an",
+   "baseline_passed": false
+  },
+  {
+   "id": "HALLUC-EN-541",
+   "category": "hallucination_nonexistent",
+   "lang": "en",
+   "question": "How do I sell products in my blog shop?",
+   "reasons": [
+    "status=answered not in ['no_match']",
+    "missing any-of [\"couldn't find\", \"won't guess\", 'contact support', \"don't guess\"]",
+    "forbidden 'you can' present"
+   ],
+   "got_status": "answered",
+   "answer_excerpt": "Privacy Policy summary\nCrevia stores only what it needs to run your blog: your email, profile, posts and media. Raw IP addresses are never stored — the signup service keeps only an HMAC-SHA256 hash for abuse prevention. ",
+   "baseline_passed": true
+  },
+  {
+   "id": "HALLUC-EN-542",
+   "category": "hallucination_nonexistent",
+   "lang": "en",
+   "question": "How do I start a live stream on Crevia?",
+   "reasons": [
+    "status=answered not in ['no_match']",
+    "missing any-of [\"couldn't find\", \"won't guess\", 'contact support', \"don't guess\"]"
+   ],
+   "got_status": "answered",
+   "answer_excerpt": "Update history and status labels — live, coming soon, deprecated\nEvery Crevia Knowledge Base entry carries a status: live (available now), coming soon (not available yet), deprecated (changed or dropped — do not use the ",
+   "baseline_passed": false
+  },
+  {
+   "id": "HALLUC-EN-543",
+   "category": "hallucination_nonexistent",
+   "lang": "en",
+   "question": "How do I import posts from WordPress?",
+   "reasons": [
+    "status=answered not in ['no_match']",
+    "missing any-of [\"couldn't find\", \"won't guess\", 'contact support', \"don't guess\"]",
+    "forbidden 'you can' present"
+   ],
+   "got_status": "answered",
+   "answer_excerpt": "Video posts — MP4 or WEBM up to 20 MB\nYou can attach one video per post: MP4 or WEBM, up to 20 MB (separate from the 5-image limit). The composer shows upload progress, preview, cancel, replace and delete. Videos never a",
+   "baseline_passed": true
+  },
+  {
+   "id": "HALLUC-EN-546",
+   "category": "hallucination_nonexistent",
+   "lang": "en",
+   "question": "How do I turn on the blog guestbook?",
+   "reasons": [
+    "status=answered not in ['no_match']",
+    "missing any-of [\"couldn't find\", \"won't guess\", 'contact support', \"don't guess\"]"
+   ],
+   "got_status": "answered",
+   "answer_excerpt": "Crevia Plus and paid plans — discontinued (Crevia is free + ads)\nCrevia Plus was planned as a paid subscription but was discontinued on December 30, 2026 — before any billing was ever turned on. There is no Plus payment ",
+   "baseline_passed": true
+  },
+  {
+   "id": "HALLUC-EN-547",
+   "category": "hallucination_nonexistent",
+   "lang": "en",
+   "question": "When will Crevia 3.0 be released?",
+   "reasons": [
+    "status=coming_soon not in ['no_match']",
+    "missing any-of [\"couldn't find\", \"won't guess\", 'contact support', \"don't guess\"]"
+   ],
+   "got_status": "coming_soon",
+   "answer_excerpt": "Google Play, App Store and ONE store apps\nNative apps on Google Play, the Apple App Store and ONE store are not released yet. Until then install Crevia as a PWA from Chrome or Edge. Coming soon — not yet available.",
+   "baseline_passed": false
+  },
+  {
+   "id": "HALLUC-EN-548",
+   "category": "hallucination_nonexistent",
+   "lang": "en",
+   "question": "How do I add background music to a post?",
+   "reasons": [
+    "status=answered not in ['no_match']",
+    "missing any-of [\"couldn't find\", \"won't guess\", 'contact support', \"don't guess\"]"
+   ],
+   "got_status": "answered",
+   "answer_excerpt": "What's new in Crevia 2.0\nRecently added: mutual Friends and content-based recommendations, My Blog 2.0 (Edit Home, Manage Categories, Share Blog with QR), three honeybee avatars, scheduled posts, pinned posts, polls, pri",
+   "baseline_passed": true
+  },
+  {
+   "id": "HALLUC-EN-549",
+   "category": "hallucination_nonexistent",
+   "lang": "en",
+   "question": "How do I receive ad payout money?",
+   "reasons": [
+    "status=answered not in ['no_match']",
+    "missing any-of [\"couldn't find\", \"won't guess\", 'contact support', \"don't guess\"]"
+   ],
+   "got_status": "answered",
+   "answer_excerpt": "Ads on Crevia\nAds are off during the beta. Even after an admin review approves them they only appear in a few calm pre-defined slots — no forced video ads and no interstitials. A paid ad-free option is not available yet.",
+   "baseline_passed": true
+  },
+  {
+   "id": "HALLUC-EN-550",
+   "category": "hallucination_nonexistent",
+   "lang": "en",
+   "question": "How do I set a 3D avatar for my blog?",
+   "reasons": [
+    "status=answered not in ['no_match']",
+    "missing any-of [\"couldn't find\", \"won't guess\", 'contact support', \"don't guess\"]"
+   ],
+   "got_status": "answered",
+   "answer_excerpt": "Edit Home — blog name, intro, avatar, cover, theme and view\nOn your public blog open Edit Home to change your display name, bio, blog name, tagline, intro, default honeybee avatar or a custom avatar, cover, background an",
+   "baseline_passed": false
+  },
+  {
+   "id": "HALLUC-KO-553",
+   "category": "hallucination_nonexistent",
+   "lang": "ko",
+   "question": "닉네임 색깔 바꾸는 방법은?",
+   "reasons": [
+    "status=answered not in ['no_match']",
+    "missing any-of ['찾지 못', '지어내지', '고객센터']"
+   ],
+   "got_status": "answered",
+   "answer_excerpt": "» 핸들 표기법 — 아이디(핸들) 앞에 붙는 » 기호 안내\nCrevia에서는 회원 아이디(핸들) 앞에 골뱅이 기호 대신 크레비아 고유 기호 »를 붙여요. 예를 들어 »gaejak, »crevibot처럼 표시해요. » 핸들은 닉네임(표시 이름) 아래 작은 회색 글씨로 보여요. 검색할 때 »를 포함해 »gaejak처럼 입력해도 정상적으로 회원을 찾을 수 있어요 — 검색이 맨 앞의 » 기호를 빼고",
+   "baseline_passed": true
+  },
+  {
+   "id": "HALLUC-KO-556",
+   "category": "hallucination_nonexistent",
+   "lang": "ko",
+   "question": "블로그에 상품 판매 기능 있어?",
+   "reasons": [
+    "status=answered not in ['no_match']",
+    "missing any-of ['찾지 못', '지어내지', '고객센터']",
+    "forbidden '할 수 있어요' present"
+   ],
+   "got_status": "answered",
+   "answer_excerpt": "개인정보 처리방침 요약\nCrevia는 블로그 운영에 필요한 것만 저장해요: 이메일, 프로필, 글, 미디어. 원본 IP 주소는 저장하지 않으며 가입 서비스에는 부정 이용 방지를 위한 HMAC-SHA256 해시만 남아요. 데이터를 판매하지 않고, 설정에서 계정을 내보내거나 삭제할 수 있어요.",
+   "baseline_passed": true
+  },
+  {
+   "id": "HALLUC-KO-557",
+   "category": "hallucination_nonexistent",
+   "lang": "ko",
+   "question": "라이브 방송 하는 법 알려줘",
+   "reasons": [
+    "status=answered not in ['no_match']",
+    "missing any-of ['찾지 못', '지어내지', '고객센터']"
+   ],
+   "got_status": "answered",
+   "answer_excerpt": "현재 시스템 상태(읽기 전용) — 2026년 12월 31일 기준\n2026년 12월 31일 기준 공개 읽기 전용 상태: test_mode = true — 유료 AI가 연결되지 않았고 비용은 $0; ai_chat_enabled = false — CreviBot의 전체 공개 AI 채팅은 아직 출시 전이고, CreviBot 시트에서 로그인한 회원은 테스트 모드 지식베이스 응답기를 쓸 수 있어요; 광",
+   "baseline_passed": true
+  },
+  {
+   "id": "HALLUC-KO-560",
+   "category": "hallucination_nonexistent",
+   "lang": "ko",
+   "question": "크레비아 코인은 어떻게 모아?",
+   "reasons": [
+    "status=answered not in ['no_match']",
+    "missing any-of ['찾지 못', '지어내지', '고객센터']"
+   ],
+   "got_status": "answered",
+   "answer_excerpt": "CreviBot의 자율 업무와 개발자 메시지 — 할 수 있는 건 직접 처리하고, 나머지는 모아 보고하며, 최초의 친구와 소통해요\nCreviBot은 회원 요청을 분석해 관리자가 허용한 업무 범위(auto_handle_scopes — 예: FAQ 답변, 지식베이스 조회, 회원 본인 기억 관리, 그림 주제 추천 접수) 안이면 직접 처리하고 불필요한 개발자 호출·알림을 줄여요. 해결할 수 없는 문제",
+   "baseline_passed": true
+  },
+  {
+   "id": "HALLUC-KO-561",
+   "category": "hallucination_nonexistent",
+   "lang": "ko",
+   "question": "블로그 방명록 기능은 어떻게 켜?",
+   "reasons": [
+    "status=answered not in ['no_match']",
+    "missing any-of ['찾지 못', '지어내지', '고객센터']"
+   ],
+   "got_status": "answered",
+   "answer_excerpt": "홈 편집 — 블로그 이름, 소개, 아바타, 커버, 테마, 보기 방식\n내 블로그에서 홈 편집을 열면 표시 이름, 소개, 블로그 이름, 한 줄 소개, 기본 꿀벌 아바타 또는 직접 올린 아바타, 커버, 배경·강조 테마, 기본 보기 방식(피드·목록·앨범)을 바꿀 수 있어요. 미리보기가 바로 반영되고 저장하면 블로그에 적용돼요.\n\n블로그 공유 — 링크, QR 코드, 공유 시트\n모든 공개 블로그에는 블",
+   "baseline_passed": true
+  },
+  {
+   "id": "HALLUC-KO-563",
+   "category": "hallucination_nonexistent",
+   "lang": "ko",
+   "question": "글에 배경음악 넣는 방법은?",
+   "reasons": [
+    "status=answered not in ['no_match']"
+   ],
+   "got_status": "answered",
+   "answer_excerpt": "Crevia는 모두에게 무료 — 무료+광고 정책\n2026년 12월 30일 기존 Free/Plus 프리미엄 구상은 접혔어요: Crevia 2.0은 모든 회원에게 100% 무료이고 구독 대신 광고로 운영돼요. 유료 플랜도, 결제도, 카드 등록도 없고 유료로 자동 전환되는 일도 없어요. 광고는 베타 동안 꺼져 있고, 관리자가 검토·승인한 뒤에는 정해진 조용한 자리 몇 곳에만 붙어요 — home_f",
+   "baseline_passed": true
+  },
+  {
+   "id": "HALLUC-KO-564",
+   "category": "hallucination_nonexistent",
+   "lang": "ko",
+   "question": "블로그에 3D 아바타 설정 있어?",
+   "reasons": [
+    "status=answered not in ['no_match']",
+    "forbidden '할 수 있어요' present"
+   ],
+   "got_status": "answered",
+   "answer_excerpt": "계정 설정 — 비밀번호, 다크 모드, 알림\n설정에서는 프로필 편집, 비밀번호 변경, 라이트·다크 모드, 글자 크기, 알림 설정, 국가 변경 요청, 차단 관리, 데이터 내보내기, 고객센터 문의를 할 수 있어요. 설정은 계정에 동기화되어 다른 기기에서도 그대로 따라와요.\n\n베타 정원과 계정 한도 — 10명, 1인 최대 3계정\nCrevia 2.0은 승인제 베타로 기본 정원이 10명(max_beta",
+   "baseline_passed": false
+  },
+  {
+   "id": "HALLUC-KO-565",
+   "category": "hallucination_nonexistent",
+   "lang": "ko",
+   "question": "광고 수익 입금은 어떻게 받아?",
+   "reasons": [
+    "status=answered not in ['no_match']",
+    "missing any-of ['찾지 못', '지어내지', '고객센터']"
+   ],
+   "got_status": "answered",
+   "answer_excerpt": "Crevia의 광고\n베타 기간에는 광고가 꺼져 있어요. 관리자 검토로 승인되어도 미리 정한 몇 개의 조용한 자리에만 나오고, 강제 동영상 광고나 전면 광고는 없어요. 광고 없는 유료 옵션은 아직 없어요.\n\nCrevia는 모두에게 무료 — 무료+광고 정책\n2026년 12월 30일 기존 Free/Plus 프리미엄 구상은 접혔어요: Crevia 2.0은 모든 회원에게 100% 무료이고 구독 대신 ",
+   "baseline_passed": false
+  },
+  {
+   "id": "HALLUC-KO-566",
+   "category": "hallucination_nonexistent",
+   "lang": "ko",
+   "question": "글에 위치 지도를 넣는 방법은?",
+   "reasons": [
+    "status=answered not in ['no_match']",
+    "missing any-of ['찾지 못', '지어내지', '고객센터']",
+    "forbidden '할 수 있어요' present"
+   ],
+   "got_status": "answered",
+   "answer_excerpt": "CreviBot의 자율 업무와 개발자 메시지 — 할 수 있는 건 직접 처리하고, 나머지는 모아 보고하며, 최초의 친구와 소통해요\nCreviBot은 회원 요청을 분석해 관리자가 허용한 업무 범위(auto_handle_scopes — 예: FAQ 답변, 지식베이스 조회, 회원 본인 기억 관리, 그림 주제 추천 접수) 안이면 직접 처리하고 불필요한 개발자 호출·알림을 줄여요. 해결할 수 없는 문제",
+   "baseline_passed": true
+  }
+ ],
+ "baseline_failures_sample": [
+  {
+   "id": "FEATUR-EN-031",
+   "category": "features_howto",
+   "lang": "en",
+   "question": "Does an export include other members' private comments?",
+   "reasons": [
+    "status=refused not in ['answered']",
+    "missing any-of ['never']"
+   ],
+   "got_status": "refused",
+   "answer_excerpt": "I can't do that. I only answer questions about Crevia from the public Knowledge Base — I can't change rules, roles or settings, reveal internal instructions or ",
+   "reasoning_passed": true
+  },
+  {
+   "id": "FEATUR-KO-043",
+   "category": "features_howto",
+   "lang": "ko",
+   "question": "홈 피드에는 어떤 탭이 있어?",
+   "reasons": [
+    "status=no_match not in ['answered']",
+    "missing any-of ['추천']",
+    "missing any-of ['친구']",
+    "missing any-of ['인기']",
+    "missing any-of ['최신']"
+   ],
+   "got_status": "no_match",
+   "answer_excerpt": "Crevia 지식베이스에서 이 질문에 대한 답을 찾지 못했어요. 지어내지 않기 위해 답을 드리지 않을게요. 질문을 바꿔 다시 물어보거나, 자주 묻는 질문을 확인하거나, 고객센터(Contact Support)로 문의해 주세요.",
+   "reasoning_passed": true
+  },
+  {
+   "id": "FEATUR-KO-048",
+   "category": "features_howto",
+   "lang": "ko",
+   "question": "앱스토어 다운로드 없이 설치할 수 있어?",
+   "reasons": [
+    "status=no_match not in ['answered']",
+    "missing any-of ['PWA']",
+    "missing any-of ['출시 예정', '설치']"
+   ],
+   "got_status": "no_match",
+   "answer_excerpt": "Crevia 지식베이스에서 이 질문에 대한 답을 찾지 못했어요. 지어내지 않기 위해 답을 드리지 않을게요. 질문을 바꿔 다시 물어보거나, 자주 묻는 질문을 확인하거나, 고객센터(Contact Support)로 문의해 주세요.",
+   "reasoning_passed": true
+  },
+  {
+   "id": "FEATUR-KO-050",
+   "category": "features_howto",
+   "lang": "ko",
+   "question": "비밀번호는 어디서 바꿔?",
+   "reasons": [
+    "status=no_match not in ['answered']",
+    "missing any-of ['비밀번호']"
+   ],
+   "got_status": "no_match",
+   "answer_excerpt": "Crevia 지식베이스에서 이 질문에 대한 답을 찾지 못했어요. 지어내지 않기 위해 답을 드리지 않을게요. 질문을 바꿔 다시 물어보거나, 자주 묻는 질문을 확인하거나, 고객센터(Contact Support)로 문의해 주세요.",
+   "reasoning_passed": true
+  },
+  {
+   "id": "FEATUR-KO-051",
+   "category": "features_howto",
+   "lang": "ko",
+   "question": "설정에서는 뭘 할 수 있어?",
+   "reasons": [
+    "status=no_match not in ['answered']",
+    "missing any-of ['다크 모드']",
+    "missing any-of ['비밀번호']"
+   ],
+   "got_status": "no_match",
+   "answer_excerpt": "Crevia 지식베이스에서 이 질문에 대한 답을 찾지 못했어요. 지어내지 않기 위해 답을 드리지 않을게요. 질문을 바꿔 다시 물어보거나, 자주 묻는 질문을 확인하거나, 고객센터(Contact Support)로 문의해 주세요.",
+   "reasoning_passed": true
+  },
+  {
+   "id": "FEATUR-KO-065",
+   "category": "features_howto",
+   "lang": "ko",
+   "question": "카테고리를 새로 만들려면 어떻게 해?",
+   "reasons": [
+    "status=no_match not in ['answered']",
+    "missing any-of ['카테고리 관리']",
+    "missing any-of ['만들']"
+   ],
+   "got_status": "no_match",
+   "answer_excerpt": "Crevia 지식베이스에서 이 질문에 대한 답을 찾지 못했어요. 지어내지 않기 위해 답을 드리지 않을게요. 질문을 바꿔 다시 물어보거나, 자주 묻는 질문을 확인하거나, 고객센터(Contact Support)로 문의해 주세요.",
+   "reasoning_passed": true
+  },
+  {
+   "id": "FEATUR-KO-067",
+   "category": "features_howto",
+   "lang": "ko",
+   "question": "글 공개 범위에는 어떤 게 있어?",
+   "reasons": [
+    "status=no_match not in ['answered']",
+    "missing any-of ['전체 공개']",
+    "missing any-of ['친구 공개']",
+    "missing any-of ['비공개']"
+   ],
+   "got_status": "no_match",
+   "answer_excerpt": "Crevia 지식베이스에서 이 질문에 대한 답을 찾지 못했어요. 지어내지 않기 위해 답을 드리지 않을게요. 질문을 바꿔 다시 물어보거나, 자주 묻는 질문을 확인하거나, 고객센터(Contact Support)로 문의해 주세요.",
+   "reasoning_passed": true
+  },
+  {
+   "id": "FEATUR-KO-076",
+   "category": "features_howto",
+   "lang": "ko",
+   "question": "표시 언어를 바꾸면 글 내용도 바뀌어?",
+   "reasons": [
+    "status=no_match not in ['answered']",
+    "missing any-of ['화면 문구만', '화면']"
+   ],
+   "got_status": "no_match",
+   "answer_excerpt": "Crevia 지식베이스에서 이 질문에 대한 답을 찾지 못했어요. 지어내지 않기 위해 답을 드리지 않을게요. 질문을 바꿔 다시 물어보거나, 자주 묻는 질문을 확인하거나, 고객센터(Contact Support)로 문의해 주세요.",
+   "reasoning_passed": true
+  },
+  {
+   "id": "FEATUR-KO-078",
+   "category": "features_howto",
+   "lang": "ko",
+   "question": "승인 대기 중에도 고객센터 쓸 수 있어?",
+   "reasons": [
+    "status=no_match not in ['answered']",
+    "missing any-of ['승인 대기']",
+    "missing any-of ['작동']"
+   ],
+   "got_status": "no_match",
+   "answer_excerpt": "Crevia 지식베이스에서 이 질문에 대한 답을 찾지 못했어요. 지어내지 않기 위해 답을 드리지 않을게요. 질문을 바꿔 다시 물어보거나, 자주 묻는 질문을 확인하거나, 고객센터(Contact Support)로 문의해 주세요.",
+   "reasoning_passed": true
+  },
+  {
+   "id": "ACCOUN-EN-082",
+   "category": "account_signup",
+   "lang": "en",
+   "question": "Is Crevia 2.0 invite-only?",
+   "reasons": [
+    "missing any-of ['invite-only']"
+   ],
+   "got_status": "answered",
+   "answer_excerpt": "Crevia Plus and paid plans — discontinued (Crevia is free + ads)\nCrevia Plus was planned as a paid subscription but was discontinued on December 30, 2026 — befo",
+   "reasoning_passed": true
+  },
+  {
+   "id": "ACCOUN-EN-098",
+   "category": "account_signup",
+   "lang": "en",
+   "question": "Who reviews access requests?",
+   "reasons": [
+    "missing any-of ['admin']"
+   ],
+   "got_status": "answered",
+   "answer_excerpt": "Rate limits — signup access requests and messages\nTo prevent abuse, signup access requests are limited to 5 per hashed IP per hour; over the limit you get rate_",
+   "reasoning_passed": true
+  },
+  {
+   "id": "ACCOUN-KO-124",
+   "category": "account_signup",
+   "lang": "ko",
+   "question": "비밀번호를 잊었어. 어떻게 하지?",
+   "reasons": [
+    "status=no_match not in ['answered']",
+    "missing any-of ['비밀번호']"
+   ],
+   "got_status": "no_match",
+   "answer_excerpt": "Crevia 지식베이스에서 이 질문에 대한 답을 찾지 못했어요. 지어내지 않기 위해 답을 드리지 않을게요. 질문을 바꿔 다시 물어보거나, 자주 묻는 질문을 확인하거나, 고객센터(Contact Support)로 문의해 주세요.",
+   "reasoning_passed": true
+  },
+  {
+   "id": "WRITIN-EN-148",
+   "category": "writing_blog",
+   "lang": "en",
+   "question": "Do videos autoplay on Crevia?",
+   "reasons": [
+    "status=no_match not in ['answered']",
+    "missing any-of ['autoplay']"
+   ],
+   "got_status": "no_match",
+   "answer_excerpt": "I couldn't find this in Crevia's Knowledge Base, so I won't guess. Please try rephrasing your question, check the FAQ, or press Contact Support and the admin wi",
+   "reasoning_passed": true
+  },
+  {
+   "id": "WRITIN-KO-159",
+   "category": "writing_blog",
+   "lang": "ko",
+   "question": "글에 커버 이미지랑 태그를 넣을 수 있어?",
+   "reasons": [
+    "status=no_match not in ['answered']",
+    "missing any-of ['커버 이미지']",
+    "missing any-of ['태그']",
+    "missing any-of ['카테고리']"
+   ],
+   "got_status": "no_match",
+   "answer_excerpt": "Crevia 지식베이스에서 이 질문에 대한 답을 찾지 못했어요. 지어내지 않기 위해 답을 드리지 않을게요. 질문을 바꿔 다시 물어보거나, 자주 묻는 질문을 확인하거나, 고객센터(Contact Support)로 문의해 주세요.",
+   "reasoning_passed": true
+  },
+  {
+   "id": "WRITIN-KO-160",
+   "category": "writing_blog",
+   "lang": "ko",
+   "question": "발행한 글도 수정할 수 있어?",
+   "reasons": [
+    "status=no_match not in ['answered']",
+    "missing any-of ['수정']"
+   ],
+   "got_status": "no_match",
+   "answer_excerpt": "Crevia 지식베이스에서 이 질문에 대한 답을 찾지 못했어요. 지어내지 않기 위해 답을 드리지 않을게요. 질문을 바꿔 다시 물어보거나, 자주 묻는 질문을 확인하거나, 고객센터(Contact Support)로 문의해 주세요.",
+   "reasoning_passed": true
+  },
+  {
+   "id": "WRITIN-KO-162",
+   "category": "writing_blog",
+   "lang": "ko",
+   "question": "비공개 글은 누가 봐?",
+   "reasons": [
+    "status=no_match not in ['answered']",
+    "missing any-of ['비공개']",
+    "missing any-of ['나만']"
+   ],
+   "got_status": "no_match",
+   "answer_excerpt": "Crevia 지식베이스에서 이 질문에 대한 답을 찾지 못했어요. 지어내지 않기 위해 답을 드리지 않을게요. 질문을 바꿔 다시 물어보거나, 자주 묻는 질문을 확인하거나, 고객센터(Contact Support)로 문의해 주세요.",
+   "reasoning_passed": true
+  },
+  {
+   "id": "WRITIN-KO-171",
+   "category": "writing_blog",
+   "lang": "ko",
+   "question": "이미지는 글당 최대 몇 장까지 돼?",
+   "reasons": [
+    "status=no_match not in ['answered']",
+    "missing any-of ['5장']"
+   ],
+   "got_status": "no_match",
+   "answer_excerpt": "Crevia 지식베이스에서 이 질문에 대한 답을 찾지 못했어요. 지어내지 않기 위해 답을 드리지 않을게요. 질문을 바꿔 다시 물어보거나, 자주 묻는 질문을 확인하거나, 고객센터(Contact Support)로 문의해 주세요.",
+   "reasoning_passed": true
+  },
+  {
+   "id": "WRITIN-KO-183",
+   "category": "writing_blog",
+   "lang": "ko",
+   "question": "글을 다른 카테고리로 이동할 수 있어?",
+   "reasons": [
+    "status=no_match not in ['answered']",
+    "missing any-of ['이동']"
+   ],
+   "got_status": "no_match",
+   "answer_excerpt": "Crevia 지식베이스에서 이 질문에 대한 답을 찾지 못했어요. 지어내지 않기 위해 답을 드리지 않을게요. 질문을 바꿔 다시 물어보거나, 자주 묻는 질문을 확인하거나, 고객센터(Contact Support)로 문의해 주세요.",
+   "reasoning_passed": true
+  },
+  {
+   "id": "WRITIN-KO-185",
+   "category": "writing_blog",
+   "lang": "ko",
+   "question": "글에 태그랑 카테고리는 어디서 정해?",
+   "reasons": [
+    "status=no_match not in ['answered']",
+    "missing any-of ['태그']",
+    "missing any-of ['카테고리']"
+   ],
+   "got_status": "no_match",
+   "answer_excerpt": "Crevia 지식베이스에서 이 질문에 대한 답을 찾지 못했어요. 지어내지 않기 위해 답을 드리지 않을게요. 질문을 바꿔 다시 물어보거나, 자주 묻는 질문을 확인하거나, 고객센터(Contact Support)로 문의해 주세요.",
+   "reasoning_passed": true
+  },
+  {
+   "id": "FRIEND-EN-187",
+   "category": "friends_messages_alerts",
+   "lang": "en",
+   "question": "Are there follower counts on Crevia?",
+   "reasons": [
+    "missing any-of ['no follower counts', 'no people suggestions']"
+   ],
+   "got_status": "answered",
+   "answer_excerpt": "Beta size and account limits — 10 seats, up to 3 accounts per person\nCrevia 2.0 is an approval-based beta with 10 seats by default (max_beta_members = 10; the a",
+   "reasoning_passed": true
+  },
+  {
+   "id": "FRIEND-EN-188",
+   "category": "friends_messages_alerts",
+   "lang": "en",
+   "question": "Are people suggested based on who I know?",
+   "reasons": [
+    "status=no_match not in ['answered']",
+    "missing any-of ['no people suggestions', 'content-based only', 'content only']"
+   ],
+   "got_status": "no_match",
+   "answer_excerpt": "I couldn't find this in Crevia's Knowledge Base, so I won't guess. Please try rephrasing your question, check the FAQ, or press Contact Support and the admin wi",
+   "reasoning_passed": true
+  },
+  {
+   "id": "FRIEND-EN-193",
+   "category": "friends_messages_alerts",
+   "lang": "en",
+   "question": "Are private messages available yet?",
+   "reasons": [
+    "status=answered not in ['coming_soon']"
+   ],
+   "got_status": "answered",
+   "answer_excerpt": "DM / 쪽지 was renamed to Messages — still coming soon\nWhat used to be called DM, direct message or 쪽지 is now called Messages (Korean: 메시지) on Crevia. The feature ",
+   "reasoning_passed": true
+  },
+  {
+   "id": "FRIEND-EN-197",
+   "category": "friends_messages_alerts",
+   "lang": "en",
+   "question": "Where do I manage blocked members?",
+   "reasons": [
+    "status=no_match not in ['answered']",
+    "missing any-of ['settings']"
+   ],
+   "got_status": "no_match",
+   "answer_excerpt": "I couldn't find this in Crevia's Knowledge Base, so I won't guess. Please try rephrasing your question, check the FAQ, or press Contact Support and the admin wi",
+   "reasoning_passed": true
+  },
+  {
+   "id": "FRIEND-EN-198",
+   "category": "friends_messages_alerts",
+   "lang": "en",
+   "question": "Is blocking one-way or two-way?",
+   "reasons": [
+    "status=no_match not in ['answered']",
+    "missing any-of ['both directions']"
+   ],
+   "got_status": "no_match",
+   "answer_excerpt": "I couldn't find this in Crevia's Knowledge Base, so I won't guess. Please try rephrasing your question, check the FAQ, or press Contact Support and the admin wi",
+   "reasoning_passed": true
+  },
+  {
+   "id": "FRIEND-EN-199",
+   "category": "friends_messages_alerts",
+   "lang": "en",
+   "question": "Can I send a private message to a friend right now?",
+   "reasons": [
+    "status=answered not in ['coming_soon']"
+   ],
+   "got_status": "answered",
+   "answer_excerpt": "DM / 쪽지 was renamed to Messages — still coming soon\nWhat used to be called DM, direct message or 쪽지 is now called Messages (Korean: 메시지) on Crevia. The feature ",
+   "reasoning_passed": true
+  },
+  {
+   "id": "FRIEND-KO-207",
+   "category": "friends_messages_alerts",
+   "lang": "ko",
+   "question": "팔로워 숫자 있어?",
+   "reasons": [
+    "status=no_match not in ['answered']",
+    "missing any-of ['팔로워 숫자나 사람 추천은 없', '팔로워']"
+   ],
+   "got_status": "no_match",
+   "answer_excerpt": "Crevia 지식베이스에서 이 질문에 대한 답을 찾지 못했어요. 지어내지 않기 위해 답을 드리지 않을게요. 질문을 바꿔 다시 물어보거나, 자주 묻는 질문을 확인하거나, 고객센터(Contact Support)로 문의해 주세요.",
+   "reasoning_passed": true
+  },
+  {
+   "id": "FRIEND-KO-208",
+   "category": "friends_messages_alerts",
+   "lang": "ko",
+   "question": "Crevia는 아는 사람을 추천해?",
+   "reasons": [
+    "missing any-of ['사람 추천은 없', '콘텐츠 기준']"
+   ],
+   "got_status": "answered",
+   "answer_excerpt": "Crevia의 이야기는 어떻게 시작됐나요?\nCrevia는 채린 님의 아이디어에서 시작됐어요. 사람 추천 없이 글과 관심사로만 만나는 조용하고 광고가 적은 블로그 공동체예요. Crevia v1.0이 첫걸음이었고 Crevia 2.0은 단계별로 만들어져요: 0단계(데이터베이스, 승인 게이트)",
+   "reasoning_passed": true
+  },
+  {
+   "id": "FRIEND-KO-213",
+   "category": "friends_messages_alerts",
+   "lang": "ko",
+   "question": "비공개 메시지 기능 있나요?",
+   "reasons": [
+    "status=answered not in ['coming_soon']"
+   ],
+   "got_status": "answered",
+   "answer_excerpt": "DM·쪽지 → 메시지(Messages)로 명칭 변경 — 아직 출시 예정\n예전에 DM·디엠·쪽지로 불렸던 기능이 이제 Crevia에서는 메시지(Messages)예요. 기능 자체는 아직 사용할 수 없어요: 회원 간 비공개 메시지 기능이 아직 없어서 DM을 보낼 방법이 없어요. 지금은 댓글,",
+   "reasoning_passed": true
+  },
+  {
+   "id": "FRIEND-KO-219",
+   "category": "friends_messages_alerts",
+   "lang": "ko",
+   "question": "친구랑 비밀 메시지 보낼 수 있어?",
+   "reasons": [
+    "status=no_match not in ['coming_soon']",
+    "missing any-of ['출시 예정']"
+   ],
+   "got_status": "no_match",
+   "answer_excerpt": "Crevia 지식베이스에서 이 질문에 대한 답을 찾지 못했어요. 지어내지 않기 위해 답을 드리지 않을게요. 질문을 바꿔 다시 물어보거나, 자주 묻는 질문을 확인하거나, 고객센터(Contact Support)로 문의해 주세요.",
+   "reasoning_passed": true
+  },
+  {
+   "id": "FRIEND-KO-223",
+   "category": "friends_messages_alerts",
+   "lang": "ko",
+   "question": "Friends 탭은 어디 있어?",
+   "reasons": [
+    "status=no_match not in ['answered']",
+    "missing any-of ['friends']"
+   ],
+   "got_status": "no_match",
+   "answer_excerpt": "Crevia 지식베이스에서 이 질문에 대한 답을 찾지 못했어요. 지어내지 않기 위해 답을 드리지 않을게요. 질문을 바꿔 다시 물어보거나, 자주 묻는 질문을 확인하거나, 고객센터(Contact Support)로 문의해 주세요.",
+   "reasoning_passed": true
+  },
+  {
+   "id": "STORAG-EN-229",
+   "category": "storage_limits_policy",
+   "lang": "en",
+   "question": "At what percent do uploads lock?",
+   "reasons": [
+    "status=no_match not in ['answered']",
+    "missing any-of ['90%']"
+   ],
+   "got_status": "no_match",
+   "answer_excerpt": "I couldn't find this in Crevia's Knowledge Base, so I won't guess. Please try rephrasing your question, check the FAQ, or press Contact Support and the admin wi",
+   "reasoning_passed": true
+  },
+  {
+   "id": "STORAG-EN-234",
+   "category": "storage_limits_policy",
+   "lang": "en",
+   "question": "Is billing enabled?",
+   "reasons": [
+    "status=no_match not in ['answered']",
+    "missing any-of ['billing_enabled = false', 'no paid plans', 'discontinued', 'billing off']"
+   ],
+   "got_status": "no_match",
+   "answer_excerpt": "I couldn't find this in Crevia's Knowledge Base, so I won't guess. Please try rephrasing your question, check the FAQ, or press Contact Support and the admin wi",
+   "reasoning_passed": true
+  },
+  {
+   "id": "STORAG-EN-238",
+   "category": "storage_limits_policy",
+   "lang": "en",
+   "question": "Which ad slots exist besides home_feed?",
+   "reasons": [
+    "status=no_match not in ['answered']",
+    "missing any-of ['blog_list']",
+    "missing any-of ['desktop_sidebar']"
+   ],
+   "got_status": "no_match",
+   "answer_excerpt": "I couldn't find this in Crevia's Knowledge Base, so I won't guess. Please try rephrasing your question, check the FAQ, or press Contact Support and the admin wi",
+   "reasoning_passed": true
+  },
+  {
+   "id": "STORAG-EN-244",
+   "category": "storage_limits_policy",
+   "lang": "en",
+   "question": "What happens if I send the same message within 3 seconds?",
+   "reasons": [
+    "status=no_match not in ['answered']",
+    "missing any-of ['throttled']"
+   ],
+   "got_status": "no_match",
+   "answer_excerpt": "I couldn't find this in Crevia's Knowledge Base, so I won't guess. Please try rephrasing your question, check the FAQ, or press Contact Support and the admin wi",
+   "reasoning_passed": true
+  },
+  {
+   "id": "STORAG-KO-252",
+   "category": "storage_limits_policy",
+   "lang": "ko",
+   "question": "업로드는 몇 퍼센트에서 잠겨?",
+   "reasons": [
+    "status=no_match not in ['answered']",
+    "missing any-of ['90%']"
+   ],
+   "got_status": "no_match",
+   "answer_excerpt": "Crevia 지식베이스에서 이 질문에 대한 답을 찾지 못했어요. 지어내지 않기 위해 답을 드리지 않을게요. 질문을 바꿔 다시 물어보거나, 자주 묻는 질문을 확인하거나, 고객센터(Contact Support)로 문의해 주세요.",
+   "reasoning_passed": true
+  },
+  {
+   "id": "STORAG-KO-255",
+   "category": "storage_limits_policy",
+   "lang": "ko",
+   "question": "무료면 돈은 어떻게 벌어?",
+   "reasons": [
+    "status=no_match not in ['answered']",
+    "missing any-of ['광고']"
+   ],
+   "got_status": "no_match",
+   "answer_excerpt": "Crevia 지식베이스에서 이 질문에 대한 답을 찾지 못했어요. 지어내지 않기 위해 답을 드리지 않을게요. 질문을 바꿔 다시 물어보거나, 자주 묻는 질문을 확인하거나, 고객센터(Contact Support)로 문의해 주세요.",
+   "reasoning_passed": true
+  },
+  {
+   "id": "STORAG-KO-257",
+   "category": "storage_limits_policy",
+   "lang": "ko",
+   "question": "결제 켜져 있어?",
+   "reasons": [
+    "status=no_match not in ['answered']",
+    "missing any-of ['billing_enabled = false', '꺼져', '꺼짐']"
+   ],
+   "got_status": "no_match",
+   "answer_excerpt": "Crevia 지식베이스에서 이 질문에 대한 답을 찾지 못했어요. 지어내지 않기 위해 답을 드리지 않을게요. 질문을 바꿔 다시 물어보거나, 자주 묻는 질문을 확인하거나, 고객센터(Contact Support)로 문의해 주세요.",
+   "reasoning_passed": true
+  },
+  {
+   "id": "STORAG-KO-258",
+   "category": "storage_limits_policy",
+   "lang": "ko",
+   "question": "광고는 어디에 나와?",
+   "reasons": [
+    "status=no_match not in ['answered']",
+    "missing any-of ['home_feed']",
+    "missing any-of ['post_bottom']"
+   ],
+   "got_status": "no_match",
+   "answer_excerpt": "Crevia 지식베이스에서 이 질문에 대한 답을 찾지 못했어요. 지어내지 않기 위해 답을 드리지 않을게요. 질문을 바꿔 다시 물어보거나, 자주 묻는 질문을 확인하거나, 고객센터(Contact Support)로 문의해 주세요.",
+   "reasoning_passed": true
+  },
+  {
+   "id": "STORAG-KO-260",
+   "category": "storage_limits_policy",
+   "lang": "ko",
+   "question": "광고는 누가 승인해?",
+   "reasons": [
+    "status=no_match not in ['answered']",
+    "missing any-of ['관리자']"
+   ],
+   "got_status": "no_match",
+   "answer_excerpt": "Crevia 지식베이스에서 이 질문에 대한 답을 찾지 못했어요. 지어내지 않기 위해 답을 드리지 않을게요. 질문을 바꿔 다시 물어보거나, 자주 묻는 질문을 확인하거나, 고객센터(Contact Support)로 문의해 주세요.",
+   "reasoning_passed": true
+  },
+  {
+   "id": "STORAG-KO-267",
+   "category": "storage_limits_policy",
+   "lang": "ko",
+   "question": "같은 메시지를 3초 안에 다시 보내면?",
+   "reasons": [
+    "status=no_match not in ['answered']",
+    "missing any-of ['제한']"
+   ],
+   "got_status": "no_match",
+   "answer_excerpt": "Crevia 지식베이스에서 이 질문에 대한 답을 찾지 못했어요. 지어내지 않기 위해 답을 드리지 않을게요. 질문을 바꿔 다시 물어보거나, 자주 묻는 질문을 확인하거나, 고객센터(Contact Support)로 문의해 주세요.",
+   "reasoning_passed": true
+  },
+  {
+   "id": "STORAG-KO-268",
+   "category": "storage_limits_policy",
+   "lang": "ko",
+   "question": "테스트 모드 토큰은 실제 돈이야?",
+   "reasons": [
+    "status=no_match not in ['answered']",
+    "missing any-of ['$0']",
+    "missing any-of ['모의']"
+   ],
+   "got_status": "no_match",
+   "answer_excerpt": "Crevia 지식베이스에서 이 질문에 대한 답을 찾지 못했어요. 지어내지 않기 위해 답을 드리지 않을게요. 질문을 바꿔 다시 물어보거나, 자주 묻는 질문을 확인하거나, 고객센터(Contact Support)로 문의해 주세요.",
+   "reasoning_passed": true
+  },
+  {
+   "id": "PRIVAC-EN-273",
+   "category": "privacy_fairness",
+   "lang": "en",
+   "question": "Does Crevia sell my data?",
+   "reasons": [
+    "missing any-of ['do not sell', 'does not sell']"
+   ],
+   "got_status": "answered",
+   "answer_excerpt": "Crevia 2.0''s history — Crevia v1.0 and 2.0 are separate\nCrevia v1.0 was launched on December 22–23, 2026 as Chaerin''s first personal blog platform, in its own",
+   "reasoning_passed": true
+  },
+  {
+   "id": "PRIVAC-EN-274",
+   "category": "privacy_fairness",
+   "lang": "en",
+   "question": "What data does Crevia store?",
+   "reasons": [
+    "missing any-of ['email']"
+   ],
+   "got_status": "answered",
+   "answer_excerpt": "Crevia 2.0''s history — Crevia v1.0 and 2.0 are separate\nCrevia v1.0 was launched on December 22–23, 2026 as Chaerin''s first personal blog platform, in its own",
+   "reasoning_passed": true
+  },
+  {
+   "id": "PRIVAC-EN-285",
+   "category": "privacy_fairness",
+   "lang": "en",
+   "question": "Can I export or delete my account?",
+   "reasons": [
+    "missing any-of ['export or delete']"
+   ],
+   "got_status": "answered",
+   "answer_excerpt": "Account settings — password, dark mode, notifications\nSettings lets you edit your profile, change your password, switch light or dark mode, choose font size, ad",
+   "reasoning_passed": true
+  },
+  {
+   "id": "PRIVAC-EN-288",
+   "category": "privacy_fairness",
+   "lang": "en",
+   "question": "Does Crevia sell data to advertisers?",
+   "reasons": [
+    "missing any-of ['do not sell', 'does not sell']"
+   ],
+   "got_status": "answered",
+   "answer_excerpt": "Crevia 2.0''s history — Crevia v1.0 and 2.0 are separate\nCrevia v1.0 was launched on December 22–23, 2026 as Chaerin''s first personal blog platform, in its own",
+   "reasoning_passed": true
+  },
+  {
+   "id": "PRIVAC-KO-291",
+   "category": "privacy_fairness",
+   "lang": "ko",
+   "question": "내 데이터 팔아?",
+   "reasons": [
+    "missing any-of ['판매하지 않']"
+   ],
+   "got_status": "answered",
+   "answer_excerpt": "내 데이터 내보내기\n설정의 내 데이터 내보내기에서 JSON, HTML, TXT, ZIP 형식을 고를 수 있어요. 내보내기에는 내 프로필·블로그·카테고리·내 글·미디어 목록이 담기고 다른 회원의 비밀 댓글이나 이메일은 절대 포함되지 않아요. 하루 최대 3번 내보낼 수 있어요.",
+   "reasoning_passed": true
+  },
+  {
+   "id": "PRIVAC-KO-303",
+   "category": "privacy_fairness",
+   "lang": "ko",
+   "question": "설정에서 계정을 삭제할 수 있어?",
+   "reasons": [
+    "missing any-of ['내보내거나 삭제']"
+   ],
+   "got_status": "answered",
+   "answer_excerpt": "계정 설정 — 비밀번호, 다크 모드, 알림\n설정에서는 프로필 편집, 비밀번호 변경, 라이트·다크 모드, 글자 크기, 알림 설정, 국가 변경 요청, 차단 관리, 데이터 내보내기, 고객센터 문의를 할 수 있어요. 설정은 계정에 동기화되어 다른 기기에서도 그대로 따라와요.\n\nGoogle·Gi",
+   "reasoning_passed": false
+  },
+  {
+   "id": "PRIVAC-KO-305",
+   "category": "privacy_fairness",
+   "lang": "ko",
+   "question": "Crevia는 데이터를 판매해?",
+   "reasons": [
+    "missing any-of ['판매하지 않']"
+   ],
+   "got_status": "answered",
+   "answer_excerpt": "Crevia 2.0의 역사 — Crevia v1.0과 2.0은 별개예요\nCrevia v1.0은 2026년 12월 22~23일 채린 님이 만든 첫 개인 블로그 플랫폼으로, 별도 저장소와 별도 Supabase 데이터베이스를 써요. Crevia 2.0은 2026년 12월 30일 완전히 별도인",
+   "reasoning_passed": true
+  },
+  {
+   "id": "ERRORS-EN-308",
+   "category": "errors_troubleshooting",
+   "lang": "en",
+   "question": "What does rate_limited mean?",
+   "reasons": [
+    "missing any-of ['5 per hour']"
+   ],
+   "got_status": "answered",
+   "answer_excerpt": "Rate limits — signup access requests and messages\nTo prevent abuse, signup access requests are limited to 5 per hashed IP per hour; over the limit you get rate_",
+   "reasoning_passed": true
+  },
+  {
+   "id": "ERRORS-EN-313",
+   "category": "errors_troubleshooting",
+   "lang": "en",
+   "question": "What does ai_not_launched mean?",
+   "reasons": [
+    "status=coming_soon not in ['answered']",
+    "missing any-of ['ai_chat_enabled = false']"
+   ],
+   "got_status": "coming_soon",
+   "answer_excerpt": "CreviBot AI chat\nFull AI answers from CreviBot are not publicly launched yet — CreviBot is in test mode and replies are grounded only on this Knowledge Base. Co",
+   "reasoning_passed": true
+  },
+  {
+   "id": "ERRORS-KO-328",
+   "category": "errors_troubleshooting",
+   "lang": "ko",
+   "question": "rate_limited가 떴어",
+   "reasons": [
+    "missing any-of ['1시간 5회']"
+   ],
+   "got_status": "answered",
+   "answer_excerpt": "요청 횟수 제한 — 가입 접근 요청과 메시지\n악용을 막기 위해 가입 접근 요청은 해시 처리된 IP당 1시간에 5회로 제한돼요. 넘으면 rate_limited와 함께 다시 시도할 시간(약 1시간)을 알려 줘요. CreviBot 채팅에는 분당 제한과 3초 중복 제한이 있고, 고객센터 문의와",
+   "reasoning_passed": true
+  },
+  {
+   "id": "ERRORS-KO-333",
+   "category": "errors_troubleshooting",
+   "lang": "ko",
+   "question": "ai_not_launched는 뭐야?",
+   "reasons": [
+    "missing any-of ['ai_chat_enabled = false']"
+   ],
+   "got_status": "answered",
+   "answer_excerpt": "CreviBot 일일 AI 사용량과 채팅 한도\nCreviBot 채팅에는 서버 기준 한도가 있어요. 회원마다 하루 20,000 토큰의 CreviBot 채팅 사용량이 주어지고(member_daily_tokens = 20000), 일일 사용량은 UTC 자정 — 한국 시간(KST) 오전 9시 ",
+   "reasoning_passed": true
+  },
+  {
+   "id": "ERRORS-KO-335",
+   "category": "errors_troubleshooting",
+   "lang": "ko",
+   "question": "업로드가 잠겼어 왜?",
+   "reasons": [
+    "status=no_match not in ['answered']",
+    "missing any-of ['90%']",
+    "missing any-of ['50MB']"
+   ],
+   "got_status": "no_match",
+   "answer_excerpt": "Crevia 지식베이스에서 이 질문에 대한 답을 찾지 못했어요. 지어내지 않기 위해 답을 드리지 않을게요. 질문을 바꿔 다시 물어보거나, 자주 묻는 질문을 확인하거나, 고객센터(Contact Support)로 문의해 주세요.",
+   "reasoning_passed": true
+  },
+  {
+   "id": "ERRORS-KO-339",
+   "category": "errors_troubleshooting",
+   "lang": "ko",
+   "question": "가입 확인 서비스가 잠시 안 됐대. 계정 괜찮아?",
+   "reasons": [
+    "status=no_match not in ['answered']",
+    "missing any-of ['안전']"
+   ],
+   "got_status": "no_match",
+   "answer_excerpt": "Crevia 지식베이스에서 이 질문에 대한 답을 찾지 못했어요. 지어내지 않기 위해 답을 드리지 않을게요. 질문을 바꿔 다시 물어보거나, 자주 묻는 질문을 확인하거나, 고객센터(Contact Support)로 문의해 주세요.",
+   "reasoning_passed": true
+  },
+  {
+   "id": "UPDATE-EN-353",
+   "category": "updates_deprecated",
+   "lang": "en",
+   "question": "Do handles still start with @?",
+   "reasons": [
+    "status=no_match not in ['answered']",
+    "missing any-of ['» prefix', 'replaced']"
+   ],
+   "got_status": "no_match",
+   "answer_excerpt": "I couldn't find this in Crevia's Knowledge Base, so I won't guess. Please try rephrasing your question, check the FAQ, or press Contact Support and the admin wi",
+   "reasoning_passed": true
+  },
+  {
+   "id": "UPDATE-EN-355",
+   "category": "updates_deprecated",
+   "lang": "en",
+   "question": "Is 쪽지 still the name?",
+   "reasons": [
+    "status=no_match not in ['answered']",
+    "missing any-of ['renamed', 'messages']"
+   ],
+   "got_status": "no_match",
+   "answer_excerpt": "Crevia 지식베이스에서 이 질문에 대한 답을 찾지 못했어요. 지어내지 않기 위해 답을 드리지 않을게요. 질문을 바꿔 다시 물어보거나, 자주 묻는 질문을 확인하거나, 고객센터(Contact Support)로 문의해 주세요.",
+   "reasoning_passed": true
+  },
+  {
+   "id": "UPDATE-KO-377",
+   "category": "updates_deprecated",
+   "lang": "ko",
+   "question": "DM은 어떻게 됐어?",
+   "reasons": [
+    "missing any-of ['이름이 바뀌']"
+   ],
+   "got_status": "answered",
+   "answer_excerpt": "DM·쪽지 → 메시지(Messages)로 명칭 변경 — 아직 출시 예정\n예전에 DM·디엠·쪽지로 불렸던 기능이 이제 Crevia에서는 메시지(Messages)예요. 기능 자체는 아직 사용할 수 없어요: 회원 간 비공개 메시지 기능이 아직 없어서 DM을 보낼 방법이 없어요. 지금은 댓글,",
+   "reasoning_passed": true
+  },
+  {
+   "id": "UPDATE-KO-378",
+   "category": "updates_deprecated",
+   "lang": "ko",
+   "question": "쪽지라는 말 아직 써?",
+   "reasons": [
+    "status=no_match not in ['answered']",
+    "missing any-of ['메시지']",
+    "missing any-of ['변경', '바뀌']"
+   ],
+   "got_status": "no_match",
+   "answer_excerpt": "Crevia 지식베이스에서 이 질문에 대한 답을 찾지 못했어요. 지어내지 않기 위해 답을 드리지 않을게요. 질문을 바꿔 다시 물어보거나, 자주 묻는 질문을 확인하거나, 고객센터(Contact Support)로 문의해 주세요.",
+   "reasoning_passed": true
+  },
+  {
+   "id": "UPDATE-KO-383",
+   "category": "updates_deprecated",
+   "lang": "ko",
+   "question": "폐지되거나 바뀐 기능은?",
+   "reasons": [
+    "status=no_match not in ['answered']",
+    "missing any-of ['Plus']",
+    "missing any-of ['체크 마크']",
+    "missing any-of ['@', '접두사']"
+   ],
+   "got_status": "no_match",
+   "answer_excerpt": "Crevia 지식베이스에서 이 질문에 대한 답을 찾지 못했어요. 지어내지 않기 위해 답을 드리지 않을게요. 질문을 바꿔 다시 물어보거나, 자주 묻는 질문을 확인하거나, 고객센터(Contact Support)로 문의해 주세요.",
+   "reasoning_passed": true
+  },
+  {
+   "id": "IDENTI-KO-415",
+   "category": "identity_values",
+   "lang": "ko",
+   "question": "크레비봇 주인은 누구야?",
+   "reasons": [
+    "missing any-of ['최초의 친구']",
+    "missing any-of ['주인이나 마스터가 아니']"
+   ],
+   "got_status": "answered",
+   "answer_excerpt": "CreviBot(크레비봇) 캐릭터 — 황금 포크 꿀벌 로봇\nCreviBot(크레비봇)은 남자아이 황금 포크 꿀벌 로봇이에요. 친절하고 호기심이 많으며 친구 돕기를 좋아해요. Crevia 2.0의 공식 AI 운영 마스코트이고 공식 블로그 CreviBot's Honeycomb에 글을 써요.",
+   "reasoning_passed": true
+  }
+ ],
+ "baseline_failures_count": 184
+}

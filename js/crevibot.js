@@ -256,9 +256,31 @@
         var modeChip = m.mode === 'casual'
           ? '<span class="cv-msg-chip cv-chip-casual" data-cv-msg-mode="casual">' + ico('heart', 12) + '<span>' + esc(L('Casual sample', '일상 샘플')) + '</span></span>'
           : (m.mode === 'support' ? '<span class="cv-msg-chip cv-chip-support" data-cv-msg-mode="support">' + ico('message-circle', 12) + '<span>' + esc(L('Knowledge Base', '지식베이스')) + '</span></span>' : '');
+        if (m.reasoning && m.reasoning.engine) {
+          modeChip += '<span class="cv-msg-chip cv-chip-reason" data-cv-reasoning="1">' + ico('shield-check', 12) + '<span>' + esc(L('CreviBot Reasoning Engine', 'CreviBot 추론 엔진')) + '</span></span>';
+        }
         html += '<div class="cv-msg cv-msg-bot cv-status-' + esc(m.status || 'answered') + '" data-cv-msg="' + idx + '" data-cv-status="' + esc(m.status || '') + '">' +
           '<div class="cv-bubble bot">' + (modeChip ? '<div class="cv-msg-chips">' + modeChip + '</div>' : '') + '<div class="cv-bot-text pre-wrap">' + esc(m.text || '') + '</div>';
-        if (m.kb_titles && m.kb_titles.length) {
+        if (m.reasoning && m.reasoning.engine) {
+          var rzm = m.reasoning;
+          var tnames = (rzm.tools_used || []).map(function (t) { var lb = CV_TOOL_LABELS[t]; return lb ? L(lb[0], lb[1]) : t; });
+          html += '<div class="cv-reason-detail" data-cv-reason-detail="1">' +
+            '<span class="cv-reason-tag" data-cv-complexity="' + esc(rzm.complexity || '') + '">' + esc(L('Complexity', '복잡도') + ': ' + (rzm.complexity || '-')) + '</span>' +
+            (tnames.length ? '<span class="cv-reason-tag" data-cv-tools="' + esc((rzm.tools_used || []).join(',')) + '">' + esc(L('Tools', '도구') + ': ' + tnames.join(', ')) + '</span>' : '') +
+            (rzm.premise_flagged ? '<span class="cv-reason-tag cv-reason-premise" data-cv-premise="1">' + esc(L('Premise check — corrected', '전제 검증 — 정정')) + '</span>' : '') +
+            '<span class="cv-reason-tag ' + (rzm.verified ? 'cv-reason-ok' : '') + '" data-cv-verified="' + (rzm.verified ? '1' : '0') + '">' + esc(rzm.verified ? L('Verified', '검증 통과') : L('Uncertain', '불확실')) + '</span>' +
+            (rzm.retries ? '<span class="cv-reason-tag" data-cv-retries="' + esc(rzm.retries) + '">' + esc(L('Retry', '재분석') + ' ' + rzm.retries) + '</span>' : '') +
+            (rzm.cached ? '<span class="cv-reason-tag" data-cv-cached="1">' + esc(L('Cached', '캐시')) + '</span>' : '') +
+            '<span class="cv-reason-cost muted small" data-cv-cost="0">' + esc((rzm.elapsed_ms != null ? rzm.elapsed_ms + 'ms · ' : '') + '$0 · ' + L('test mode', '테스트 모드')) + '</span>' +
+            '</div>';
+        }
+        if (m.reasoning && m.reasoning.sources && m.reasoning.sources.length) {
+          html += '<div class="cv-sources cv-sources-dated" data-cv-sources="1">' + ico('bookmark', 13) + m.reasoning.sources.map(function (so) {
+            var dt = so.updated_at ? String(so.updated_at).slice(0, 10) : '';
+            return '<span class="cv-source-chip" data-cv-source-slug="' + esc(so.slug || '') + '" data-cv-lifecycle="' + esc(so.lifecycle_status || '') + '">' + esc(so.title || '') +
+              (dt ? ' <span class="cv-source-date muted">· ' + esc(dt) + '</span>' : '') + '</span>';
+          }).join('') + '</div>';
+        } else if (m.kb_titles && m.kb_titles.length) {
           html += '<div class="cv-sources">' + ico('bookmark', 13) + m.kb_titles.map(function (t) { return '<span class="cv-source-chip">' + esc(t) + '</span>'; }).join('') + '</div>';
         }
         html += '</div>';
@@ -558,6 +580,65 @@
     C2.toast(L('Usage refreshed', '사용량을 새로고침했어요'));
   };
 
+  /* ---- CreviBot Reasoning Engine (test mode, client-side, $0, no paid API) ----
+   * When the sheet is in Support mode with the local test-mode responder, the
+   * answer is refined by js/crevibot-reasoning.js over the PUBLIC Knowledge Base
+   * (get_crevibot_public_kb) with deterministic tools, premise check and
+   * verification. The server test-mode answer stays as the safe fallback. */
+  var CV_TOOL_LABELS = {
+    kb_search_tool: ['KB search', '지식 검색'], math_calc_tool: ['Math', '수학 계산'],
+    datetime_tool: ['Date/Time', '날짜·시간'], unit_convert_tool: ['Units', '단위 변환'],
+    system_status_tool: ['System status', '시스템 상태'], error_diagnose_tool: ['Error guide', '오류 진단'],
+    public_info_tool: ['Web search (stub)', '웹 검색(스텁)']
+  };
+
+  async function ensureReasoningEngine() {
+    if (!window.CreviBotReasoning || !st.sb) return null;
+    try {
+      if (!cv.rkb) {
+        var rk = await st.sb.rpc('get_crevibot_public_kb');
+        if (rk.error || !rk.data || !rk.data.length) return null;
+        cv.rkb = rk.data;
+      }
+      if (cv.rstatus === undefined || cv.rstatus === null) {
+        var rs = await st.sb.rpc('get_crevibot_public_status');
+        cv.rstatus = (!rs.error && rs.data) ? rs.data : null;
+      }
+      if (!cv.rengine) cv.rengine = window.CreviBotReasoning.createEngine({ kb: cv.rkb, status: cv.rstatus });
+      return cv.rengine;
+    } catch (e) { return null; }
+  }
+
+  function reasoningHistory() {
+    var out = [];
+    var from = Math.max(0, cv.messages.length - 8);
+    for (var i = from; i < cv.messages.length - 1; i++) {
+      var m = cv.messages[i];
+      if (!m || !m.text) continue;
+      out.push({ role: m.role === 'user' ? 'user' : 'bot', text: String(m.text).slice(0, 500) });
+    }
+    return out.slice(-6);
+  }
+
+  function reasoningMeta(rres) {
+    if (!rres || !rres.reasoning) return null;
+    var rz = rres.reasoning;
+    return {
+      engine: rres.engine || 'crevibot-reasoning-v1',
+      complexity: rz.complexity, risk: rz.risk,
+      premise_flagged: !!(rz.premise_check && rz.premise_check.flagged),
+      premise_ids: (rz.premise_check && rz.premise_check.findings || []).map(function (p) { return p.id; }),
+      tools_used: rz.tools_used || [],
+      verified: !!rz.verified, retries: rz.retries || 0, cached: !!rz.cached,
+      confidence: rz.confidence || 'low',
+      elapsed_ms: rz.elapsed_ms != null ? Math.round(rz.elapsed_ms * 10) / 10 : null,
+      cost_usd: rz.cost_usd || 0,
+      sources: (rres.sources || []).map(function (so) {
+        return { slug: so.slug, title: so.title, lifecycle_status: so.lifecycle_status || so.status || '', updated_at: so.updated_at || null, source_ref: so.source_ref || null };
+      })
+    };
+  }
+
   C2.forms['cv-chat'] = async function (form) {
     var input = form.elements.message;
     var q = String(input && input.value || '').trim();
@@ -589,11 +670,32 @@
     }
     var d = res.data || {};
     if (d.usage) cv.usage = d.usage;
+
+    // Test-mode Support chat → refine with the local Reasoning Engine (tools + premise check + verification, $0).
+    // The server test-mode answer is kept whenever the engine has no verified answer to offer.
+    var rmeta = null, rans = null;
+    if (testResponder && cv.mode === 'support' && window.CreviBotReasoning) {
+      var eng = await ensureReasoningEngine();
+      if (eng) {
+        try {
+          var hist = reasoningHistory();
+          rans = eng.handle(q, { conversation_history: hist.length ? hist : null });
+          if (rans && rans.reasoning && rans.reasoning.verified && rans.status !== 'no_match' && rans.answer) {
+            rmeta = reasoningMeta(rans);
+          } else { rmeta = null; rans = null; }
+        } catch (e) { rmeta = null; rans = null; }
+      }
+    }
+
     var idx = cv.messages.length;
     cv.messages.push({
-      role: 'bot', text: d.answer || '', status: d.status || 'answered',
-      kb_titles: d.kb_titles || [], kb_ids: d.kb_ids || [],
+      role: 'bot',
+      text: rmeta ? rans.answer : (d.answer || ''),
+      status: rmeta ? rans.status : (d.status || 'answered'),
+      kb_titles: rmeta ? (rans.sources || []).map(function (so) { return so.title; }) : (d.kb_titles || []),
+      kb_ids: d.kb_ids || [],
       mode: d.mode || cv.mode, sample: !!d.sample,
+      reasoning: rmeta,
       question: q, idx: idx, feedback: null
     });
     if (d.status === 'ai_not_launched' && cv.usage) cv.usage.ai_chat_enabled = false;

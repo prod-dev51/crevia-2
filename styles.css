@@ -2066,3 +2066,14 @@ html[data-theme="dark"] .safe-box strong { color: var(--accent); }
   .cv-dev-compose-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cv-dev-date { margin-left: 0; }
 }
+
+/* CreviBot Reasoning Engine badges (test mode) */
+.cv-chip-reason { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); color: var(--accent-ink); background: color-mix(in srgb, var(--accent-soft) 70%, transparent); }
+.cv-reason-detail { display: flex; flex-wrap: wrap; gap: .25rem; margin-top: .4rem; align-items: center; }
+.cv-reason-tag { padding: .06rem .42rem; border-radius: 999px; border: 1px solid var(--line); background: var(--chip); color: var(--text-2); font-size: .72rem; line-height: 1.5; white-space: normal; max-width: 100%; overflow-wrap: anywhere; }
+.cv-reason-ok { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); color: var(--accent-ink); }
+.cv-reason-premise { border-color: color-mix(in srgb, #d97706 45%, var(--line)); }
+.cv-reason-cost { flex-basis: 100%; }
+.cv-sources-dated { flex-wrap: wrap; }
+.cv-source-chip { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
+.cv-source-date { opacity: .75; }
