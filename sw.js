@@ -21,7 +21,7 @@
  * ========================================================================== */
 'use strict';
 
-var CACHE_NAME = 'crevia2-shell-v19';
+var CACHE_NAME = 'crevia2-shell-v21';
 
 /* Static shell assets — relative to this worker's scope (e.g. /crevia-2/). */
 var SHELL = [

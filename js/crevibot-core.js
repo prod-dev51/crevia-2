@@ -187,7 +187,7 @@
   /* ---- test-mode draft builder (mirror of ai_build_test_draft) ---- */
   var COMING_KEYWORDS = ['translate', 'translation', 'auto translate', 'auto-translate', '번역', '자동번역', 'dm', 'direct message', '쪽지', '디엠',
     'google play', 'app store', 'one store', '구글 플레이', '원스토어', '앱스토어', 'auto publish', 'auto-publish', 'autopost', '자동게시',
-    'twitter', '트위터', 'tweet', '트윗', 'paid plan', 'subscription', '유료', '구독'];
+    'twitter', '트위터', 'tweet', '트윗'];
 
   function buildDraft(kind, prompt, locale, entries) {
     var loc = lower(locale) === 'ko' ? 'ko' : 'en';

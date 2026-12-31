@@ -16,7 +16,7 @@
 
   var ANNOUNCEMENTS = [
     { date: 'Dec 30, 2026', title: 'Crevia 2.0 Phase 1 beta is live', body: 'Email, Google and GitHub sign-in, approval-gated access requests, personal blog setup, the admin console and Contact Support are open.' },
-    { date: 'Dec 30, 2026', title: 'Free for everyone', body: 'Crevia 2.0 is 100% free for all members — no paid tiers. Ads stay disabled until review approval, and never as forced video or full-screen ads.' },
+    { date: 'Dec 30, 2026', title: 'Free for everyone', body: 'Crevia 2.0 gives every member the same features for free. Ads stay off until review approval, and never as forced video or full-screen ads.' },
     { date: 'Coming next', title: 'Phase 2: posts & the unified home feed', body: 'Writing, photos, videos, comments, likes and the shared home feed are the next milestone.' }
   ];
 
@@ -427,9 +427,9 @@
 
       case 'privacy-ads':
         return { title: 'Privacy & ads', html:
-          '<div class="info-box soft"><strong>Free for all members · Ads disabled until review approval.</strong> Crevia 2.0 is 100% free — there are no paid tiers. Future ads only appear after an admin review approves them, and only in pre-defined non-intrusive slots (home feed inline, blog list inline, below post content, desktop sidebar). <strong>No forced video ads. No interstitials or full-screen ads.</strong></div>' +
+          '<div class="info-box soft"><strong>Every member gets the same features for free.</strong> Crevia 2.0 gives every member the same features for free, supported by ads. Ads only appear when the admin enables them, and only in pre-defined non-intrusive slots (home feed inline, blog list inline, below post content, desktop sidebar). <strong>No forced video ads. No interstitials or full-screen ads.</strong></div>' +
           '<dl class="kv stacked">' +
-            '<div><dt>Ads status</dt><dd>' + (C2.ads.isLive() ? C2.badge('Live', 'ok') : C2.badge('Disabled until review approval', 'neutral')) + '</dd></div>' +
+            '<div><dt>Ads status</dt><dd>' + (C2.ads.isLive() ? C2.badge('Live', 'ok') : C2.badge('Off — admin-controlled', 'neutral')) + '</dd></div>' +
             '<div><dt>Ad provider</dt><dd>' + (C2.ads.config() && C2.ads.config().ad_provider && C2.ads.config().ad_provider !== 'none' ? '<code>' + esc(C2.ads.config().ad_provider) + '</code>' : 'None selected') + '</dd></div>' +
             '<div><dt>Personalized ad preferences</dt><dd>' + C2.badge(t('common.comingSoon'), 'neutral') + '</dd></div>' +
           '</dl>' +
@@ -447,7 +447,7 @@
       case 'terms':
         return { title: 'Terms of Service', html:
           '<p class="help">Plain-language summary (placeholder until launch review):</p>' +
-          '<ul class="check-list"><li>Crevia 2.0 is an invite-only beta, free for all members. No paid tiers exist.</li><li>One account per person (up to 3 by shared-network exception) and one personal blog per account.</li><li>You keep ownership of what you write. Don’t post illegal, hateful or spam content.</li><li>Admins may suspend accounts or hide content that breaks the guidelines.</li><li>The service is provided “as is” during beta; features may change.</li></ul>' +
+          '<ul class="check-list"><li>Crevia 2.0 is an invite-only beta, and every member gets the same features for free.</li><li>One account per person (up to 3 by shared-network exception) and one personal blog per account.</li><li>You keep ownership of what you write. Don’t post illegal, hateful or spam content.</li><li>Admins may suspend accounts or hide content that breaks the guidelines.</li><li>The service is provided “as is” during beta; features may change.</li></ul>' +
           '<p class="help">Full Terms will be published before public launch.</p>' };
 
       case 'privacy-policy':
@@ -481,9 +481,8 @@
           '<dl class="kv stacked">' +
             '<div><dt>App</dt><dd>Crevia 2.0 Beta</dd></div>' +
             '<div><dt>Version</dt><dd><code>v' + esc(C2.VERSION) + '</code></dd></div>' +
-            '<div><dt>Plan</dt><dd>' + C2.badge('Free for all members', 'ok') + '</dd></div>' +
-            '<div><dt>Billing</dt><dd>' + C2.badge('Disabled', 'neutral') + ' <span class="muted small">Beta · Free Plan Only · Billing Disabled</span></dd></div>' +
-            '<div><dt>Ads</dt><dd>' + (C2.ads.isLive() ? C2.badge('Live', 'ok') : C2.badge('Disabled until review approval', 'neutral')) + '</dd></div>' +
+            '<div><dt>Plan</dt><dd>' + C2.badge('Same features for free', 'ok') + '</dd></div>' +
+            '<div><dt>Ads</dt><dd>' + (C2.ads.isLive() ? C2.badge('Live', 'ok') : C2.badge('Off — admin-controlled', 'neutral')) + '</dd></div>' +
             '<div><dt>Repository</dt><dd><a href="https://github.com/prod-dev51/crevia-2" target="_blank" rel="noopener noreferrer">prod-dev51/crevia-2</a></dd></div>' +
           '</dl>' +
           '<p class="help">Phase 1: auth, approval-gated access, personal blog setup, settings, admin console and Contact Support.</p>' +

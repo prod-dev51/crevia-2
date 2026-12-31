@@ -1349,7 +1349,7 @@
   ];
   var REQUIRED_APPROVAL = [
     ['Member sanctions', '회원 제재'], ['Role / permission changes', '권한 변경'], ['Data deletion', '데이터 삭제'],
-    ['Payment / billing', '결제'], ['Security setting changes', '보안 설정 변경']
+    ['Payments & subscriptions', '요금·구독'], ['Security setting changes', '보안 설정 변경']
   ];
   var DEV_KINDS = [
     ['bug_report', 'Bug report', '버그 신고'], ['feature_suggestion', 'Feature suggestion', '기능 제안'],
@@ -2647,7 +2647,7 @@
       '</div>';
 
     var note = '<div class="info-box soft cv-revenue-note" data-cv-revenue-attribution="developer">' + ico('lock', 16) + '<span><strong>' + esc(L('All ad revenue belongs to the platform operator (developer).', '모든 광고 수익은 플랫폼 운영자(개발자)에게 귀속됩니다.')) + '</strong> ' +
-      esc(L('No member revenue share, no member withdrawals, no paid subscriptions — members never receive a share of ad revenue (beneficiary check constraint = developer only).', '일반 회원 수익 배분·출금·유료 구독은 없습니다. 회원에게 광고 수익이 배분되지 않아요(수혜자 체크 제약 = 개발자 전용).')) + '</span></div>';
+      esc(L('No member revenue share, no member withdrawals, no subscriptions — members never receive a share of ad revenue (beneficiary check constraint = developer only).', '일반 회원 수익 배분·출금·구독은 없습니다. 회원에게 광고 수익이 배분되지 않아요(수혜자 체크 제약 = 개발자 전용).')) + '</span></div>';
 
     return '<div class="tab-panel cv-panel-revenue" data-cv-panel="revenue" data-cv-admin-revenue="1">' + note +
       '<div class="card cv-revenue-summary"><div class="card-head"><div><p class="eyebrow">' + esc(L('Revenue month (UTC)', '수익 기준 월 (UTC)')) + '</p><h2>' + esc(L('Developer revenue dashboard', '개발자 수익 대시보드')) + ' · ' + esc(d.month || '') + '</h2></div>' + C2.badge(L('Mock data · $0 ads', '모의 데이터 · 광고 $0'), 'info') + '</div>' + statGrid + '</div>' +

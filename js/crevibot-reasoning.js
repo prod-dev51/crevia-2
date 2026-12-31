@@ -281,8 +281,8 @@
           !/(폐지|없어|있나|available|still|discontinued)/i.test(s);
       },
       correction: {
-        en: 'Quick premise check: Crevia Plus (a paid plan) does not exist — it was discontinued before billing was ever turned on, so there is no payment page.',
-        ko: '전제부터 확인할게요: Crevia Plus(유료 플랜)는 없어요 — 결제를 켜기 전에 폐지돼서 결제 페이지 자체가 없어요.'
+        en: 'Quick premise check: Crevia Plus does not exist — it was discontinued, and Crevia has no subscriptions or checkout. Every member gets the same features for free.',
+        ko: '전제부터 확인할게요: Crevia Plus는 없어요 — 폐지됐고 Crevia에는 구독이나 결제 페이지가 없어요. 모든 회원이 같은 기능을 무료로 이용할 수 있어요.'
       }
     },
     {
@@ -345,8 +345,8 @@
           /(유료|plus|paid|전환|convert|결제|charge|카드|card)/i.test(s);
       },
       correction: {
-        en: 'Quick premise check: nothing converts to a paid plan — Crevia 2.0 is 100% free for everyone, supported by ads, with no billing and no card required.',
-        ko: '전제부터 확인할게요: 유료로 자동 전환되는 일은 없어요 — Crevia 2.0은 광고로 운영되는 전원 무료 서비스이고 결제·카드 등록이 없어요.'
+        en: 'Quick premise check: nothing converts to a subscription — Crevia is supported by ads, every member gets the same features for free, and no card is ever required.',
+        ko: '전제부터 확인할게요: 구독으로 자동 전환되는 일은 없어요 — Crevia는 광고로 운영되고 모든 회원이 같은 기능을 무료로 이용할 수 있으며 카드 등록은 필요 없어요.'
       }
     },
     {
@@ -868,13 +868,13 @@
   function systemStatusTool(question, status, locale) {
     var s = lower(question);
     if (/(광고|\bads?\b)[^?]*(어디|where)/i.test(s)) return { ok: false, tool: 'system_status_tool' }; // "where do ads appear" is a KB question
-    var triggers = /(시스템 상태|system status|\bai\s*chat\b.*\b(live|launched|on|off|enabled|꺼|켜)|\b(is|are)\b.*\b(ai\s*chat|chat)\b.*\b(live|on|off|available)\b|ai 채팅.*(라이브|출시|켜져|꺼져)|\bads?\b.*\b(live|on|off|showing|running|show)\b|광고.*(켜져|꺼져|송출|나와|보여|나오)|oauth.*(설정|configured|configured\?|켜)|\b(is|are)\b.*oauth.*\bconfigured\b|구글.*로그인.*(설정|가능해|돼\?|되\?)|베타 정원|\bbeta cap\b|how many beta|\bbilling\b.*\b(on|off|enabled)\b|결제.*(켜져|꺼져|켜\?|되나\?)|\bis\b.*\btest mode\b.*\b(on|off|enabled)\b|테스트 모드.*(켜져|꺼져)|현재 상태|current status)/i;
+    var triggers = /(시스템 상태|system status|\bai\s*chat\b.*\b(live|launched|on|off|enabled|꺼|켜)|\b(is|are)\b.*\b(ai\s*chat|chat)\b.*\b(live|on|off|available)\b|ai 채팅.*(라이브|출시|켜져|꺼져)|\bads?\b.*\b(live|on|off|showing|running|show)\b|광고.*(켜져|꺼져|송출|나와|보여|나오)|oauth.*(설정|configured|configured\?|켜)|\b(is|are)\b.*oauth.*\bconfigured\b|구글.*로그인.*(설정|가능해|돼\?|되\?)|베타 정원|\bbeta cap\b|how many beta|\bis\b.*\btest mode\b.*\b(on|off|enabled)\b|테스트 모드.*(켜져|꺼져)|현재 상태|current status)/i;
     if (!triggers.test(s)) return { ok: false, tool: 'system_status_tool' };
     if (!status || typeof status !== 'object') return { ok: false, tool: 'system_status_tool' };
     var st = status;
     var summary = pick(locale,
-      '현재 상태(읽기 전용): 테스트 모드 ' + (st.test_mode ? '켜짐' : '꺼짐') + '(유료 AI 미연결, $0) · 공개 AI 채팅 ' + (st.ai_chat_enabled ? '켜짐' : '꺼짐') + ' · 광고 ' + (st.ads_live ? '송출 중' : '꺼짐') + ' · 결제 ' + (st.billing_enabled ? '켜짐' : '꺼짐') + ' · OAuth(Google/GitHub) ' + (st.oauth_configured ? '설정됨' : '설정 안 됨(설정 필요)') + ' · 베타 정원 ' + (st.beta_cap != null ? st.beta_cap : 10) + '명 · 가입 ' + (st.signup_open ? '열림' : '닫힘') + '.',
-      'Current status (read-only): test mode ' + (st.test_mode ? 'ON' : 'OFF') + ' (no paid AI connected, $0) · public AI chat ' + (st.ai_chat_enabled ? 'ON' : 'OFF') + ' · ads ' + (st.ads_live ? 'live' : 'off') + ' · billing ' + (st.billing_enabled ? 'ON' : 'OFF') + ' · OAuth (Google/GitHub) ' + (st.oauth_configured ? 'configured' : 'not configured — Setup needed') + ' · beta cap ' + (st.beta_cap != null ? st.beta_cap : 10) + ' members · signup ' + (st.signup_open ? 'open' : 'closed') + '.');
+      '현재 상태(읽기 전용): 테스트 모드 ' + (st.test_mode ? '켜짐' : '꺼짐') + '(외부 AI API 미연결, $0) · 공개 AI 채팅 ' + (st.ai_chat_enabled ? '켜짐' : '꺼짐') + ' · 광고 ' + (st.ads_live ? '송출 중' : '꺼짐') + ' · 요금제·구독 없음 — 모든 회원 같은 기능 무료' + ' · OAuth(Google/GitHub) ' + (st.oauth_configured ? '설정됨' : '설정 안 됨(설정 필요)') + ' · 베타 정원 ' + (st.beta_cap != null ? st.beta_cap : 10) + '명 · 가입 ' + (st.signup_open ? '열림' : '닫힘') + '.',
+      'Current status (read-only): test mode ' + (st.test_mode ? 'ON' : 'OFF') + ' (no external AI API connected, $0) · public AI chat ' + (st.ai_chat_enabled ? 'ON' : 'OFF') + ' · ads ' + (st.ads_live ? 'live' : 'off') + ' · no subscriptions — every member gets the same features for free' + ' · OAuth (Google/GitHub) ' + (st.oauth_configured ? 'configured' : 'not configured — Setup needed') + ' · beta cap ' + (st.beta_cap != null ? st.beta_cap : 10) + ' members · signup ' + (st.signup_open ? 'open' : 'closed') + '.');
     return {
       ok: true, tool: 'system_status_tool', snapshot: st, kb_slug: 'system-status',
       answer: summary + pick(locale, ' (읽기 전용 스냅샷이에요 — 관리자 결정으로 바뀔 수 있어요.)', ' (This is a read-only snapshot and can change by admin decision.)')

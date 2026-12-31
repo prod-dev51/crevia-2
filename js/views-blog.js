@@ -465,7 +465,7 @@
           '<div class="card-head"><div><p class="eyebrow">What’s next</p><h2>Phase 2 is on the way</h2></div></div>' +
           '<p class="muted">Writing posts, photos, videos, comments, likes and the unified home feed arrive in Phase 2. Your blog, handle and public page are already wired for them.</p>' +
           '<h3 class="h4">Free for every member</h3>' + freePerksHtml() +
-          '<p class="help">Crevia 2.0 is free for everyone — no paid tiers, and ads stay off until review approval.</p>' +
+          '<p class="help">Crevia 2.0 gives every member the same features for free. Ads stay off until review approval.</p>' +
         '</div>' +
 
         (C2.country ? C2.country.previewHtml(p) : '') +

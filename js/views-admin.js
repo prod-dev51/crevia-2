@@ -32,8 +32,8 @@
     en: {
       eyebrow: 'Admin only · server-gated by is_admin()',
       title: 'Crevia Guardian',
-      status: 'Coming soon · Separate Future Phase',
-      lead: 'Crevia Guardian is a planned security layer for a separate future phase. Nothing is deployed today: no decoys exist, no paid AI APIs are connected, and no real member data is read or changed by any part of this plan.',
+      status: 'Signup auto-review live · rule-based (no real AI model)',
+      lead: 'Crevia Guardian now handles signup / blog-application review (024): server-side rule-based review under a locked admin policy, $0 cost, labelled honestly as rule_based. A separate mock AI advisory can be previewed when labelled (simulated, never applied). Honeypots/decoys are still a future phase — no decoys exist and no paid AI API is connected.',
       principlesSub: 'Planned blueprint',
       principlesTitle: 'Five operating principles',
       adminOnly: 'Admin-only view',
@@ -48,17 +48,17 @@
       p5t: 'Strict AI safety rule',
       p5d: 'No unlimited database write/delete privileges for AI. Any AI assistance stays read-only and suggestion-only.',
       statusTitle: 'Current phase status',
-      kPhase: 'Phase', vPhase: 'Coming soon · Separate future phase',
+      kPhase: 'Phase', vPhase: '024 signup review delegation · live (rule-based)',
       kDecoys: 'Decoys deployed', vDecoys: '0 — none',
-      kAI: 'Paid AI APIs', vAI: 'None',
-      kData: 'Real member data touched', vData: 'None',
+      kAI: 'Paid AI APIs / real LLM', vAI: 'None — rule-based + labelled mock advisory only ($0)',
+      kData: 'Real member data touched', vData: 'Signup requests & applicant profiles only (review)',
       kDoc: 'Architecture note', vDoc: 'docs/CREVIA_GUARDIAN_PLAN.md',
       guardTitle: 'Hard guardrails',
       guardrailsSub: 'Non-negotiable limits',
       chip1: 'Auto-generation rate limit',
       chip2: 'False-positive suppression',
       chip3: '100% isolated from real member data',
-      note: 'This view only documents the plan. There is no live honeypot deployment, no honeypot strings in the codebase, and no write path to real member data.',
+      note: 'Signup review uses only server-side rules and clearly labelled records. Honeypot deployment and paid AI are still not deployed.',
       captchaSub: 'CAPTCHA verification stats',
       captchaTitle: 'CAPTCHA events — last 30 days',
       captchaPassed: 'Success',
@@ -74,8 +74,8 @@
     ko: {
       eyebrow: '관리자 전용 · is_admin() 서버 검증',
       title: 'Crevia Guardian',
-      status: '준비 중 · 향후 별도 단계',
-      lead: 'Crevia Guardian은 향후 별도 단계로 예정된 보안 레이어예요. 지금은 아무것도 배포되지 않았어요 — 디코이도 없고, 유료 AI API도 연결돼 있지 않으며, 이 계획의 어떤 부분도 실제 회원 데이터를 읽거나 바꾸지 않아요.',
+      status: '가입 자동 심사 운영 중 · 규칙 기반(실제 AI 모델 미연결)',
+      lead: 'Crevia Guardian이 이제 가입·블로그 신청 심사를 맡아요(024): 잠긴 관리자 정책 아래 서버 측 규칙 기반 심사, 비용 $0, review_engine = rule_based로 솔직하게 표시해요. 모의 AI 권고는 라벨을 붙여 미리보기만 가능해요(시뮬레이션, 결정에 미적용). 허니팟·디코이는 여전히 향후 단계예요 — 디코이 없음, 유료 AI API 미연결.',
       principlesSub: '예정 설계안',
       principlesTitle: '다섯 가지 운영 원칙',
       adminOnly: '관리자 전용 화면',
@@ -90,17 +90,17 @@
       p5t: '엄격한 AI 안전 규칙',
       p5d: 'AI에게 무제한 DB 쓰기·삭제 권한을 주지 않아요. AI 보조는 읽기 전용 제안에만 머물러요.',
       statusTitle: '현재 단계 상태',
-      kPhase: '단계', vPhase: '준비 중 · 향후 별도 단계',
+      kPhase: '단계', vPhase: '024 가입 심사 위임 · 운영 중(규칙 기반)',
       kDecoys: '배포된 디코이', vDecoys: '0 — 없음',
-      kAI: '유료 AI API', vAI: '없음',
-      kData: '접촉하는 실제 회원 데이터', vData: '없음',
+      kAI: '유료 AI API / 실제 LLM', vAI: '없음 — 규칙 기반 + 라벨 붙은 모의 AI 권고만($0)',
+      kData: '접촉하는 실제 회원 데이터', vData: '가입 신청·신청자 프로필만(심사)',
       kDoc: '설계 메모', vDoc: 'docs/CREVIA_GUARDIAN_PLAN.md',
       guardTitle: '단단한 안전장치',
       guardrailsSub: '타협 없는 제한',
       chip1: '자동 생성 속도 제한',
       chip2: '오탐 억제',
       chip3: '실제 회원 데이터와 100% 격리',
-      note: '이 화면은 계획만 정리한 문서예요. 실제 허니팟 배포, 코드 안의 허니팟 문자열, 실제 회원 데이터 쓰기 경로는 어디에도 없어요.',
+      note: '가입 심사는 서버 측 규칙과 명확히 라벨을 붙인 기록만 사용해요. 허니팟 배포와 유료 AI는 아직 배포되지 않았어요.',
       captchaSub: 'CAPTCHA 검증 통계',
       captchaTitle: 'CAPTCHA 이벤트 — 최근 30일',
       captchaPassed: '성공',
@@ -115,6 +115,318 @@
     }
   };
 
+  /* ------------------------------------------- Guardian signup review console (024) */
+  var REVIEW_COPY = {
+    en: {
+      eyebrow: 'Crevia Guardian · signup review (024)',
+      title: 'Guardian 심사 · Signup auto-review',
+      lead: 'Server-side rule-based review runs on every new signup request. Engine labels are honest: Rule-based is live and applied; Mock AI is a simulated advisory only (applied = false, never changes a decision) and no real LLM is connected. Cost: $0.',
+      killTitle: 'Auto-review kill switch (pauses immediately)',
+      killHelp: 'OFF = new requests stay pending and wait for manual developer review. Takes effect for the very next signup — no deploy needed.',
+      on: 'ON — auto-review active', off: 'OFF — paused (manual review)',
+      policySub: 'Locked policy · admin only',
+      policyTitle: 'Policy & thresholds',
+      adminOnly: 'is_admin() only',
+      modeRuleOption: 'rule_based — server-side rules only (default)',
+      modeMockOption: 'rule_based + mock_ai_advisory — adds a labelled simulated advisory row (applied=false)',
+      modeHelp: 'Mock AI advisory is simulated (no model call, $0) and can never change a request status.',
+      foreignHold: 'hold — foreign country asks for additional verification (never rejects)',
+      foreignFlag: 'flag_only — record the signal only',
+      savePolicy: 'Save policy',
+      savePolicyHelp: 'Every change bumps policy_version and writes to admin_audit_logs. Guardrails below are locked in the database.',
+      lockedGuards: 'Locked guardrails',
+      guardVpn: 'vpn_action = hold — VPN/proxy never rejects',
+      guardCountry: 'country_only_never_reject = true',
+      guardIp: 'ip_only_never_reject = true',
+      statPending: 'Pending requests', statHeld: 'Held (extra verification)', statApproved: 'Approved', statRejected: 'Rejected',
+      statAuto24: 'Auto-approved (24h)', statHeld24: 'Held (24h)', statAppeals: 'Pending appeals',
+      statEngineRule: 'rule_based rows', statEngineMock: 'mock_ai advisory rows', statEngineAdmin: 'admin_override rows',
+      appealsSub: 'Applicant appeals', appealsTitle: 'Appeals inbox',
+      appealsEmpty: 'No appeals yet.',
+      appealAccept: 'Accept appeal', appealDecline: 'Decline appeal', appealDecisionLabel: 'New decision if accepted',
+      appealDecisionKeep: 'Keep current decision', appealResponseLabel: 'Response to the applicant (optional)',
+      appealResponsePh: 'Write a short answer for the applicant…', appealResponded: 'Admin response',
+      queueSub: 'Signup requests · review log', queueTitle: 'Requests & override',
+      queueEmpty: 'No signup requests yet.',
+      reasonEn: 'Reason (EN · shown to applicant)', reasonKo: 'Reason (KO · shown to applicant)',
+      reasonPh: 'Short, friendly explanation', allowShared: 'Allow shared / family network exception (p_ip_allow_shared_ip)',
+      btnApprove: 'Override → Approve', btnHold: 'Override → Hold', btnReject: 'Override → Reject',
+      approvedLocked: 'Approved — manage the member in Members (suspend/unsuspend).',
+      signals: 'Signals (internal · admin only)', risk: 'Risk score', policyVer: 'Policy v',
+      advisoryRow: 'Mock AI advisory row (simulated · NOT applied)', appealBadge: 'Appeal pending',
+      historySub: 'Append-only audit trail', historyTitle: 'Review history',
+      appendOnly: 'Append-only', appliedYes: 'Applied', appliedNo: 'Advisory — not applied',
+      toastPaused: 'Auto-review PAUSED — new requests now wait for manual review',
+      toastResumed: 'Auto-review ACTIVE — rule-based review resumes immediately',
+      toastPolicy: 'Policy saved', toastOverride: 'Review decision overridden', toastAppeal: 'Appeal resolved',
+      noReviewData: 'Guardian review overview is unavailable. Apply migration 024 and refresh.',
+      approvedDecision: 'Approved', heldDecision: 'Held', rejectedDecision: 'Rejected'
+    },
+    ko: {
+      eyebrow: 'Crevia Guardian · 가입 심사 (024)',
+      title: 'Guardian 심사 · 가입 자동 심사',
+      lead: '새 가입 신청마다 서버 측 규칙 기반 심사가 동작해요. 엔진 표시는 솔직하게 구분해요: 규칙 기반은 실제 적용되는 심사이고, 모의 AI는 시뮬레이션 권고일 뿐(적용=false, 결정을 바꾸지 않음)이며 실제 LLM은 연결되지 않았어요. 비용 $0.',
+      killTitle: '자동 심사 킬 스위치 (즉시 일시 중지)',
+      killHelp: 'OFF = 새 신청은 pending으로 남고 개발자가 직접 심사해요. 다음 가입부터 즉시 적용되며 배포가 필요 없어요.',
+      on: 'ON — 자동 심사 운영 중', off: 'OFF — 일시 중지(개발자 직접 심사)',
+      policySub: '잠긴 정책 · 관리자 전용',
+      policyTitle: '정책 및 기준값',
+      adminOnly: 'is_admin() 전용',
+      modeRuleOption: 'rule_based — 서버 측 규칙만 사용(기본값)',
+      modeMockOption: 'rule_based + mock_ai_advisory — 라벨 붙은 시뮬레이션 권고 행을 추가(적용=false)',
+      modeHelp: '모의 AI 권고는 시뮬레이션이며(모델 호출 없음, $0) 요청 상태를 절대 바꾸지 않아요.',
+      foreignHold: 'hold — 해외 접속은 추가 확인을 요청(절대 거절 안 함)',
+      foreignFlag: 'flag_only — 신호만 기록',
+      savePolicy: '정책 저장',
+      savePolicyHelp: '변경할 때마다 policy_version이 올라가고 admin_audit_logs에 기록돼요. 아래 안전장치는 DB에서 잠겨 있어요.',
+      lockedGuards: '잠긴 안전장치',
+      guardVpn: 'vpn_action = hold — VPN·프록시로 절대 거절 안 함',
+      guardCountry: 'country_only_never_reject = true',
+      guardIp: 'ip_only_never_reject = true',
+      statPending: '대기 요청', statHeld: '보류(추가 확인)', statApproved: '승인', statRejected: '반려',
+      statAuto24: '자동 승인(24시간)', statHeld24: '보류(24시간)', statAppeals: '대기 중 이의 신청',
+      statEngineRule: 'rule_based 기록', statEngineMock: 'mock_ai 권고 기록', statEngineAdmin: 'admin_override 기록',
+      appealsSub: '신청자 이의 신청', appealsTitle: '이의 신청 수신함',
+      appealsEmpty: '아직 이의 신청이 없어요.',
+      appealAccept: '이의 수용', appealDecline: '이의 기각', appealDecisionLabel: '수용 시 새 결정',
+      appealDecisionKeep: '현재 결정 유지', appealResponseLabel: '신청자에게 보낼 답변(선택)',
+      appealResponsePh: '신청자에게 짧게 답해 주세요…', appealResponded: '관리자 답변',
+      queueSub: '가입 신청 · 심사 기록', queueTitle: '신청 및 결정 수정',
+      queueEmpty: '아직 가입 신청이 없어요.',
+      reasonEn: '사유(영문 · 신청자에게 표시)', reasonKo: '사유(국문 · 신청자에게 표시)',
+      reasonPh: '짧고 친근한 설명', allowShared: '공유·가족 네트워크 예외 허용(p_ip_allow_shared_ip)',
+      btnApprove: '수정 → 승인', btnHold: '수정 → 보류', btnReject: '수정 → 반려',
+      approvedLocked: '승인됨 — 회원 관리는 Members 탭에서 하세요(정지/해제).',
+      signals: '신호(내부용 · 관리자 전용)', risk: '위험 점수', policyVer: '정책 v',
+      advisoryRow: '모의 AI 권고 행(시뮬레이션 · 적용 안 됨)', appealBadge: '이의 신청 대기',
+      historySub: '추가 전용 감사 기록', historyTitle: '심사 이력',
+      appendOnly: '추가 전용(Append-only)', appliedYes: '적용됨', appliedNo: '권고 — 적용 안 됨',
+      toastPaused: '자동 심사 일시 중지 — 새 신청은 개발자 직접 심사로 대기해요',
+      toastResumed: '자동 심사 운영 재개 — 규칙 기반 심사가 즉시 다시 동작해요',
+      toastPolicy: '정책을 저장했어요', toastOverride: '심사 결정을 수정했어요', toastAppeal: '이의 신청을 처리했어요',
+      noReviewData: 'Guardian 심사 개요를 불러올 수 없어요. 024 마이그레이션을 적용한 뒤 새로고침해 주세요.',
+      approvedDecision: '승인', heldDecision: '보류', rejectedDecision: '반려'
+    }
+  };
+
+  function reviewCopy() {
+    var lang = (window.C2_I18N && window.C2_I18N.current === 'ko') ? 'ko' : 'en';
+    return REVIEW_COPY[lang];
+  }
+  function decisionBadge(d) {
+    var c = reviewCopy();
+    var label = d === 'approved' ? c.approvedDecision : (d === 'held' ? c.heldDecision : (d === 'rejected' ? c.rejectedDecision : (d || '—')));
+    var kind = d === 'approved' ? 'ok' : (d === 'held' ? 'warn' : (d === 'rejected' ? 'danger' : 'neutral'));
+    return '<span class="badge badge-' + kind + '" data-review-decision="' + esc(d || '') + '">' + esc(label) + '</span>';
+  }
+  function engineBadge(engine, applied) {
+    var label, cls;
+    if (engine === 'admin_override') {
+      label = (reviewCopy().eyebrow.indexOf('가입') >= 0) ? '관리자 수정 · Admin override' : 'Admin override · 관리자 수정';
+      cls = 'badge-info';
+    } else if (engine === 'mock_ai') {
+      label = (reviewCopy().eyebrow.indexOf('가입') >= 0) ? '모의 AI(시뮬레이션) · Mock AI' : 'Mock AI (simulated) · 모의 AI';
+      cls = 'badge-warn';
+    } else {
+      label = (reviewCopy().eyebrow.indexOf('가입') >= 0) ? '규칙 기반 · Rule-based' : 'Rule-based · 규칙 기반';
+      cls = 'badge-ok';
+    }
+    if (engine === 'mock_ai' && applied === false) label += ' · ' + reviewCopy().appliedNo;
+    return '<span class="badge ' + cls + ' engine-badge" data-engine="' + esc(engine || 'rule_based') + '" data-applied="' + (applied === false ? 'false' : 'true') + '">' + esc(label) + '</span>';
+  }
+  function respondText(r) {
+    var ko = (window.C2_I18N && window.C2_I18N.current === 'ko');
+    if (!r) return '';
+    return ko ? (r.reason_ko || r.reason_en || '') : (r.reason_en || r.reason_ko || '');
+  }
+
+  function appealAdminCardHtml(a) {
+    var c = reviewCopy();
+    var id = esc(a.id);
+    var pending = a.status === 'pending';
+    var cls = a.status === 'pending' ? 'warn' : (a.status === 'accepted' ? 'ok' : 'danger');
+    var stLabel = a.status === 'pending' ? (c.eyebrow.indexOf('가입') >= 0 ? '검토 대기' : 'Pending') : (a.status === 'accepted' ? (c.eyebrow.indexOf('가입') >= 0 ? '수용됨' : 'Accepted') : (c.eyebrow.indexOf('가입') >= 0 ? '기각됨' : 'Declined'));
+    var controls = '';
+    if (pending) {
+      controls = '<div class="queue-controls appeal-admin-controls">' +
+        '<label class="field"><span class="label">' + esc(c.appealResponseLabel) + '</span>' +
+        '<textarea class="input" id="rev-appeal-resp-' + id + '" rows="2" maxlength="2000" placeholder="' + esc(c.appealResponsePh) + '"></textarea></label>' +
+        '<label class="field"><span class="label">' + esc(c.appealDecisionLabel) + '</span>' +
+        '<select class="input" id="rev-appeal-dec-' + id + '">' +
+          '<option value="approved">' + esc(c.approvedDecision) + '</option>' +
+          '<option value="held">' + esc(c.heldDecision) + '</option>' +
+          '<option value="rejected">' + esc(c.rejectedDecision) + '</option>' +
+        '</select></label>' +
+        '<div class="btn-row">' +
+          '<button type="button" class="btn primary small" data-action="guardian-appeal-resolve" data-id="' + id + '" data-status="accepted">' + esc(c.appealAccept) + '</button>' +
+          '<button type="button" class="btn danger-outline small" data-action="guardian-appeal-resolve" data-id="' + id + '" data-status="declined">' + esc(c.appealDecline) + '</button>' +
+        '</div></div>';
+    } else if (a.admin_response) {
+      controls = '<blockquote class="quote"><span class="quote-label">' + esc(c.appealResponded) + '</span><p class="pre-wrap">' + esc(a.admin_response) + '</p></blockquote>';
+    }
+    return '<article class="card appeal-admin-card" data-appeal-id="' + id + '" data-appeal-status="' + esc(a.status) + '">' +
+      '<header class="queue-head"><div><h3>' + (a.requested_handle ? '»' + esc(a.requested_handle) : '(no handle)') + ' <span class="muted">·</span> ' + esc(a.email || '') + '</h3>' +
+      '<p class="muted small">' + esc(c.queueSub) + ' · ' + C2.timeHtml(a.created_at) + '</p></div>' +
+      '<div class="queue-badges"><span class="badge badge-' + cls + '">' + esc(stLabel) + '</span> ' + C2.statusBadge(a.request_status) + '</div></header>' +
+      '<p class="pre-wrap queue-reason">' + esc(a.message) + '</p>' + controls + '</article>';
+  }
+
+  function reviewRequestCardHtml(r) {
+    var c = reviewCopy();
+    var id = esc(r.id);
+    var rev = r.review || null;
+    var adv = r.advisory || null;
+    var prof = r.profile || {};
+    var controls = '';
+    if (r.status === 'approved') {
+      controls = '<p class="help">' + esc(c.approvedLocked) + '</p>';
+    } else {
+      controls = '<div class="queue-controls review-override-controls">' +
+        '<div class="field-row">' +
+          '<label class="field grow"><span class="label">' + esc(c.reasonEn) + '</span><input class="input" id="rev-en-' + id + '" type="text" maxlength="400" placeholder="' + esc(c.reasonPh) + '"></label>' +
+          '<label class="field grow"><span class="label">' + esc(c.reasonKo) + '</span><input class="input" id="rev-ko-' + id + '" type="text" maxlength="400" placeholder="' + esc(c.reasonPh) + '"></label>' +
+        '</div>' +
+        (r.ip_over_account_limit ? '<label class="checkbox-row" for="rev-allow-' + id + '"><input type="checkbox" id="rev-allow-' + id + '"> <span>' + esc(c.allowShared) + '</span></label>' : '') +
+        '<div class="btn-row">' +
+          '<button type="button" class="btn primary small" data-action="guardian-override" data-id="' + id + '" data-decision="approved">' + esc(c.btnApprove) + '</button>' +
+          '<button type="button" class="btn small" data-action="guardian-override" data-id="' + id + '" data-decision="held">' + esc(c.btnHold) + '</button>' +
+          '<button type="button" class="btn danger-outline small" data-action="guardian-override" data-id="' + id + '" data-decision="rejected">' + esc(c.btnReject) + '</button>' +
+        '</div></div>';
+    }
+    var reviewLine = rev
+      ? '<div class="review-result-line">' + engineBadge(rev.review_engine, rev.applied) + ' ' + decisionBadge(rev.decision) +
+          ' <span class="muted small">' + esc(c.risk) + ': ' + esc(rev.risk_score) + ' · ' + esc(c.policyVer) + esc(rev.policy_version) + ' · ' + esc(rev.reason_code || '') + '</span>' +
+          '<p class="small pre-wrap">' + esc(respondText(rev)) + '</p>' +
+          (rev.signals ? '<details class="review-signals"><summary>' + esc(c.signals) + '</summary><pre class="mono small">' + esc(JSON.stringify(rev.signals, null, 1)) + '</pre></details>' : '') +
+        '</div>'
+      : '';
+    var advLine = adv
+      ? '<div class="review-advisory-line">' + engineBadge('mock_ai', false) + ' <span class="muted small">' + esc(c.advisoryRow) + '</span>' +
+          '<p class="small pre-wrap">' + esc(adv.ai_note || respondText(adv)) + '</p></div>'
+      : '';
+    var appealLine = r.appeal_pending ? ' <span class="badge badge-warn">' + esc(c.appealBadge) + '</span>' : '';
+    return '<article class="card queue-card review-request-card" data-review-request-id="' + id + '" data-request-status="' + esc(r.status) + '">' +
+      '<header class="queue-head"><div><h3>' + (r.requested_handle ? '»' + esc(r.requested_handle) : '(no handle)') + ' <span class="muted">·</span> ' + esc(r.display_name || '—') + '</h3>' +
+      '<p class="muted small">' + esc(r.email || '') + (prof.country_code ? ' · ' + esc(prof.country_code) + ' (' + esc(prof.country_status || '') + ')' : '') + ' · ' + esc(prof.language_code || '') + '</p></div>' +
+      '<div class="queue-badges">' + C2.statusBadge(r.status) + appealLine + (rev ? ' ' + decisionBadge(rev.decision) : '') + '</div></header>' +
+      (r.reason ? '<p class="pre-wrap queue-reason">' + esc(r.reason) + '</p>' : '') +
+      '<p class="ticket-meta">Submitted ' + C2.timeHtml(r.created_at) + (r.reviewed_at ? ' · reviewed ' + C2.timeHtml(r.reviewed_at) : '') + '</p>' +
+      reviewLine + advLine + controls + '</article>';
+  }
+
+  function guardianReviewAdminHtml() {
+    var c = reviewCopy();
+    var data = (st.admin.tabData && st.admin.tabData.review) || null;
+    if (!data || !data.policy) {
+      return '<div class="card guardian-review-admin" data-guardian-review-admin="1"><p class="empty">' + esc(c.noReviewData) + '</p></div>';
+    }
+    var pol = data.policy;
+    var stats = data.stats || {};
+    var lim = data.limits || {};
+    var requests = Array.isArray(data.requests) ? data.requests : [];
+    var reviews = Array.isArray(data.reviews) ? data.reviews : [];
+    var appeals = Array.isArray(data.appeals) ? data.appeals : [];
+    var ko = (window.C2_I18N && window.C2_I18N.current === 'ko');
+
+    var activeList = requests.filter(function (r) { return r.status === 'pending' || r.status === 'held' || r.status === 'rejected'; });
+    var approvedList = requests.filter(function (r) { return r.status === 'approved'; }).slice(0, Math.max(0, 30 - activeList.length));
+    var shown = activeList.concat(approvedList).slice(0, 40);
+
+    function statBox(label, val, key) {
+      return '<div class="stat"><span class="stat-label">' + esc(label) + '</span><strong class="stat-value" data-guardian-stat="' + esc(key) + '">' + esc(val) + '</strong></div>';
+    }
+    var modeLabel = engineBadge('rule_based', true) + ' ' + (pol.review_mode === 'mock_ai_advisory' ? engineBadge('mock_ai', false) : '');
+    var statsHtml = '<div class="stat-grid guardian-review-stats">' +
+      statBox(c.statPending, stats.pending != null ? stats.pending : 0, 'pending') +
+      statBox(c.statHeld, stats.held != null ? stats.held : 0, 'held') +
+      statBox(c.statApproved, stats.approved != null ? stats.approved : 0, 'approved') +
+      statBox(c.statRejected, stats.rejected != null ? stats.rejected : 0, 'rejected') +
+      statBox(c.statAuto24, stats.auto_approved_24h != null ? stats.auto_approved_24h : 0, 'auto_approved_24h') +
+      statBox(c.statHeld24, stats.held_24h != null ? stats.held_24h : 0, 'held_24h') +
+      statBox(c.statAppeals, stats.appeals_pending != null ? stats.appeals_pending : 0, 'appeals_pending') +
+      statBox(c.statEngineRule, (stats.reviews_by_engine && stats.reviews_by_engine.rule_based) || 0, 'engine_rule_based') +
+      statBox(c.statEngineMock, (stats.reviews_by_engine && stats.reviews_by_engine.mock_ai) || 0, 'engine_mock_ai') +
+      statBox(c.statEngineAdmin, (stats.reviews_by_engine && stats.reviews_by_engine.admin_override) || 0, 'engine_admin_override') +
+    '</div>';
+
+    var headCard = '<div class="card guardian-review-admin" data-guardian-review-admin="1" data-auto-review="' + (pol.auto_review_enabled ? 'on' : 'off') + '" data-review-mode="' + esc(pol.review_mode) + '" data-policy-version="' + esc(pol.policy_version) + '">' +
+      '<div class="card-head"><div><p class="eyebrow">' + esc(c.eyebrow) + '</p><h2>' + ico('shield-check', 20) + ' ' + esc(c.title) + '</h2></div>' +
+      '<div class="guardian-review-badges">' + modeLabel + ' ' + C2.badge('No real AI model · $0', 'info') + ' ' + C2.badge('policy v' + pol.policy_version, 'neutral') + '</div></div>' +
+      '<p class="muted small">' + esc(c.lead) + '</p>' +
+      '<div class="srow srow-toggle guardian-killswitch" data-guardian-killswitch="1">' +
+        '<span class="srow-main"><span class="srow-label">' + esc(c.killTitle) + '</span><span class="srow-sub">' + esc(c.killHelp) + '</span></span>' +
+        '<span class="srow-side"><span class="srow-value">' + esc(pol.auto_review_enabled ? c.on : c.off) + '</span>' +
+        '<button type="button" role="switch" class="switch" aria-checked="' + (pol.auto_review_enabled ? 'true' : 'false') + '" data-action="guardian-auto-toggle" aria-label="Guardian auto-review"><span class="switch-knob" aria-hidden="true"></span></button></span>' +
+      '</div>' +
+      '<dl class="kv">' +
+        '<div><dt>policy_version</dt><dd>v' + esc(pol.policy_version) + '</dd></div>' +
+        '<div><dt>review_mode</dt><dd><code>' + esc(pol.review_mode) + '</code></dd></div>' +
+        '<div><dt>active / max beta</dt><dd>' + esc(lim.active_human_members != null ? lim.active_human_members : '—') + ' / ' + esc(lim.max_beta_members != null ? lim.max_beta_members : '—') + '</dd></div>' +
+        '<div><dt>captcha_provider</dt><dd><code>' + esc(pol.captcha_provider) + '</code>' + (pol.captcha_provider === 'none' ? ' · not_configured' : '') + '</dd></div>' +
+        '<div><dt>updated_at</dt><dd>' + C2.timeHtml(pol.updated_at) + '</dd></div>' +
+      '</dl>' +
+    '</div>';
+
+    var policyForm = '<form class="card form guardian-policy-form" data-form="guardian-policy" novalidate>' +
+      '<div class="card-head"><div><p class="eyebrow">' + esc(c.policySub) + '</p><h2>' + esc(c.policyTitle) + '</h2></div>' + C2.badge(c.adminOnly, 'info') + '</div>' +
+      '<label class="field"><span class="label">review_mode</span><select class="input" name="review_mode">' +
+        '<option value="rule_based"' + (pol.review_mode === 'rule_based' ? ' selected' : '') + '>' + esc(c.modeRuleOption) + '</option>' +
+        '<option value="mock_ai_advisory"' + (pol.review_mode === 'mock_ai_advisory' ? ' selected' : '') + '>' + esc(c.modeMockOption) + '</option>' +
+      '</select><span class="help">' + esc(c.modeHelp) + '</span></label>' +
+      '<div class="field-row">' +
+        '<label class="field grow"><span class="label">max_auto_approve_per_hour</span><input class="input" type="number" name="max_auto_approve_per_hour" min="0" max="500" step="1" value="' + esc(pol.max_auto_approve_per_hour) + '"></label>' +
+        '<label class="field grow"><span class="label">ip_burst_hold_threshold</span><input class="input" type="number" name="ip_burst_hold_threshold" min="1" max="100" step="1" value="' + esc(pol.ip_burst_hold_threshold) + '"></label>' +
+      '</div>' +
+      '<div class="field-row">' +
+        '<label class="field grow"><span class="label">foreign_country_action</span><select class="input" name="foreign_country_action">' +
+          '<option value="hold"' + (pol.foreign_country_action === 'hold' ? ' selected' : '') + '>' + esc(c.foreignHold) + '</option>' +
+          '<option value="flag_only"' + (pol.foreign_country_action === 'flag_only' ? ' selected' : '') + '>' + esc(c.foreignFlag) + '</option>' +
+        '</select></label>' +
+        '<label class="field"><span class="label">home_country_code</span><input class="input" type="text" name="home_country_code" maxlength="2" value="' + esc(pol.home_country_code) + '"></label>' +
+        '<label class="field grow"><span class="label">captcha_provider</span><select class="input" name="captcha_provider">' +
+          ['none', 'hcaptcha', 'turnstile', 'recaptcha_v2'].map(function (x) { return '<option value="' + x + '"' + (pol.captcha_provider === x ? ' selected' : '') + '>' + x + (x === 'none' ? ' (not_configured)' : '') + '</option>'; }).join('') +
+        '</select></label>' +
+      '</div>' +
+      '<label class="field"><span class="label">notes</span><input class="input" type="text" name="notes" maxlength="1000" value="' + esc(pol.notes || '') + '"></label>' +
+      '<div class="guardian-locked-guards"><span class="label">' + esc(c.lockedGuards) + '</span> ' +
+        '<span class="badge badge-ok" data-locked-guard="vpn_action">' + esc(c.guardVpn) + '</span> ' +
+        '<span class="badge badge-ok" data-locked-guard="country_only_never_reject">' + esc(c.guardCountry) + '</span> ' +
+        '<span class="badge badge-ok" data-locked-guard="ip_only_never_reject">' + esc(c.guardIp) + '</span></div>' +
+      '<div class="btn-row"><button class="btn primary" type="submit">' + esc(c.savePolicy) + '</button><span class="help">' + esc(c.savePolicyHelp) + '</span></div>' +
+    '</form>';
+
+    var appealsCard = '<div class="card" data-guardian-appeals="1">' +
+      '<div class="card-head"><div><p class="eyebrow">' + esc(c.appealsSub) + '</p><h2>' + esc(c.appealsTitle) + ' <span class="muted small">(' + appeals.length + ')</span></h2></div>' + C2.badge('pending: ' + esc(stats.appeals_pending != null ? stats.appeals_pending : 0), 'warn') + '</div>' +
+      (appeals.length ? appeals.map(appealAdminCardHtml).join('') : '<p class="empty">' + esc(c.appealsEmpty) + '</p>') +
+    '</div>';
+
+    var queueCard = '<div class="card" data-guardian-requests="1">' +
+      '<div class="card-head"><div><p class="eyebrow">' + esc(c.queueSub) + '</p><h2>' + esc(c.queueTitle) + ' <span class="muted small">(' + shown.length + ')</span></h2></div>' + C2.badge(c.adminOnly, 'info') + '</div>' +
+      (shown.length ? shown.map(reviewRequestCardHtml).join('') : '<p class="empty">' + esc(c.queueEmpty) + '</p>') +
+    '</div>';
+
+    var historyRows = reviews.map(function (rv) {
+      return '<tr data-review-id="' + esc(rv.id) + '" data-engine="' + esc(rv.review_engine) + '" data-applied="' + (rv.applied ? 'true' : 'false') + '">' +
+        '<td class="nowrap">' + C2.timeHtml(rv.created_at) + '</td>' +
+        '<td>' + engineBadge(rv.review_engine, rv.applied) + '</td>' +
+        '<td>' + decisionBadge(rv.decision) + '</td>' +
+        '<td>' + esc(rv.applied ? c.appliedYes : c.appliedNo) + '</td>' +
+        '<td>' + esc(rv.risk_score) + '</td>' +
+        '<td><code class="small">' + esc(rv.reason_code || '') + '</code></td>' +
+        '<td class="small">' + esc(respondText(rv)) + '</td>' +
+        '<td>v' + esc(rv.policy_version) + '</td>' +
+      '</tr>';
+    }).join('');
+    var historyCard = '<div class="card" data-guardian-history="1">' +
+      '<div class="card-head"><div><p class="eyebrow">' + esc(c.historySub) + '</p><h2>' + esc(c.historyTitle) + ' <span class="muted small">(' + reviews.length + ')</span></h2></div>' + C2.badge(c.appendOnly, 'neutral') + '</div>' +
+      (reviews.length
+        ? '<div class="table-wrap"><table class="audit-table review-history-table"><thead><tr><th>Time</th><th>Engine</th><th>Decision</th><th>Applied</th><th>Risk</th><th>Reason code</th><th>Reason</th><th>Policy</th></tr></thead><tbody>' + historyRows + '</tbody></table></div>'
+        : '<p class="empty">—</p>') +
+    '</div>';
+
+    return '<div class="guardian-review-admin-wrap" data-guardian-review-wrap="1">' + headCard + statsHtml + policyForm + appealsCard + queueCard + historyCard + '</div>';
+  }
+
   function guardianHtml() {
     var lang = (window.C2_I18N && window.C2_I18N.current === 'ko') ? 'ko' : 'en';
     var g = GUARDIAN_COPY[lang];
@@ -127,6 +439,7 @@
     var cp = { passed: Number((cap && cap.passed) || 0), failed: Number((cap && cap.failed) || 0), locked: Number((cap && cap.locked_out) || 0) };
     var hasEv = !!(cap && cap.has_events);
     return '<div class="tab-panel guardian-panel" data-guardian-page="1">' +
+      guardianReviewAdminHtml() +
       '<div class="card guardian-hero">' +
         '<div class="guardian-hero-main">' +
           '<img class="guardian-mascot" src="assets/mascots/crevia-guardian.svg" width="84" height="84" alt="" aria-hidden="true" draggable="false">' +
@@ -233,10 +546,12 @@
         if (au.error) throw au.error;
         tabData = au.data || [];
       } else if (tab === 'guardian') {
-        // Admin-only RPC (also checks is_admin() server-side). Honest zeros when empty.
+        // Admin-only RPCs (also check is_admin() server-side). Honest zeros when empty.
         var gs = await sb.rpc('get_captcha_stats', { p_days: 30 });
         if (gs.error) throw gs.error;
-        tabData = { captcha: gs.data || null };
+        var gro = await sb.rpc('admin_get_guardian_review_overview');
+        if (gro.error) throw gro.error;
+        tabData = { captcha: gs.data || null, review: gro.data || null };
       }
       if (seq !== st.renderSeq) return;
 
@@ -274,7 +589,7 @@
         meterHtml(gRatio, 0.8, 0.9, 'Global storage ' + gPct + '%') +
         '<span class="stat-sub">80% warn (' + esc(C2.fmtBytes(u.global_warn_threshold_bytes)) + ') · 90% upload lock (' + esc(C2.fmtBytes(u.global_block_threshold_bytes)) + ') · ' + (u.uploads_locked ? C2.badge('Uploads LOCKED', 'danger') : C2.badge('Uploads open', 'ok')) + '</span></div>' +
       '<div class="stat"><span class="stat-label">Billing</span><strong class="stat-value stat-lock">' + ico('lock', 16) + ' ' + (u.billing_enabled ? 'Enabled' : 'Disabled') + '</strong><span class="stat-sub">' + (u.billing_enabled ? 'Review billing settings' : 'Locked in Phase 1 · free for everyone') + '</span></div>' +
-      '<div class="stat"><span class="stat-label">Plan model</span><strong class="stat-value">100% Free</strong><span class="stat-sub">No paid tiers · ads off until approved</span></div>' +
+      '<div class="stat"><span class="stat-label">Plan model</span><strong class="stat-value">Same features for all</strong><span class="stat-sub">Free for every member · ad-supported</span></div>' +
       '</div>';
   }
 
@@ -286,7 +601,7 @@
     var tabs = TABS.map(function (x) {
       var n = '';
       if (x[0] === 'queue' && counts.pending) n = ' <span class="tab-count">' + counts.pending + '</span>';
-      var soon = x[0] === 'guardian' ? ' <span class="tab-soon">' + esc(tr('common.comingSoon', 'Coming soon')) + '</span>' : '';
+      var soon = '';
       var label = x[0] === 'country' ? tr('country.admin.tab', x[1]) : x[1];
       return '<a class="admin-tab' + (x[0] === tab ? ' active' : '') + (x[0] === 'guardian' ? ' admin-tab-guardian' : '') + '" href="#/admin/' + x[0] + '"' + (x[0] === tab ? ' aria-current="page"' : '') + ' data-admin-tab="' + x[0] + '">' + (x[0] === 'guardian' ? ico('shield-check', 16) : '') + (x[0] === 'country' ? ico('globe', 16) : '') + '<span>' + esc(label) + n + soon + '</span></a>';
     }).join('');
@@ -340,6 +655,7 @@
         '<button type="button" class="btn danger-outline" data-action="queue-reject" data-id="' + id + '">Reject</button></div></div>';
     } else {
       controls = '<div class="queue-reviewed">' +
+        (r.status === 'held' ? '<p class="small">' + C2.badge('Held by Crevia Guardian (rule-based) — extra verification needed', 'warn') + ' <a class="inline-link" href="#/admin/guardian">Manage in Guardian 심사 ' + ico('arrow-right', 14) + '</a></p>' : '') +
         (r.admin_note ? '<blockquote class="quote"><span class="quote-label">Admin note</span><p class="pre-wrap">' + esc(r.admin_note) + '</p></blockquote>' : '') +
         (r.ip_exception_approved ? '<p class="small">' + C2.badge('Shared-network exception approved', 'info') + (r.ip_exception_note ? ' <span class="muted">' + esc(r.ip_exception_note) + '</span>' : '') + '</p>' : '') +
         '</div>';
@@ -356,11 +672,11 @@
   function queueHtml() {
     var data = Array.isArray(st.admin.tabData) ? st.admin.tabData : [];
     var filter = st.admin.queueFilter || 'pending';
-    var counts = { pending: 0, approved: 0, rejected: 0, all: data.length };
+    var counts = { pending: 0, held: 0, approved: 0, rejected: 0, all: data.length };
     data.forEach(function (r) { if (counts[r.status] != null) counts[r.status]++; });
     var list = filter === 'all' ? data : data.filter(function (r) { return r.status === filter; });
-    var chips = ['pending', 'approved', 'rejected', 'all'].map(function (f) {
-      var label = f === 'all' ? 'All' : f.charAt(0).toUpperCase() + f.slice(1);
+    var chips = ['pending', 'held', 'approved', 'rejected', 'all'].map(function (f) {
+      var label = f === 'all' ? 'All' : (f === 'held' ? 'Held' : f.charAt(0).toUpperCase() + f.slice(1));
       return '<button type="button" class="chip' + (filter === f ? ' active' : '') + '" data-action="queue-filter" data-filter="' + f + '" aria-pressed="' + (filter === f) + '">' + label + ' <span class="chip-count">' + counts[f] + '</span></button>';
     }).join('');
     return '<div class="tab-panel">' +
@@ -456,7 +772,7 @@
     }).join('');
 
     return '<div class="tab-panel">' +
-      '<div class="info-box soft"><strong>Members &amp; blogs:</strong> every member gets the same free baseline (50 MB storage, 20 MB max video, themes, basic analytics). Crevia 2.0 has no paid tiers. Suspending hides the member’s blog and is recorded in <code>admin_audit_logs</code>.</div>' +
+      '<div class="info-box soft"><strong>Members &amp; blogs:</strong> every member gets the same features for free (50 MB storage, 20 MB max video, themes, basic analytics). Suspending hides the member’s blog and is recorded in <code>admin_audit_logs</code>.</div>' +
       '<div class="member-list">' + (rows || '<div class="card empty-card"><p class="empty">No members yet.</p></div>') + '</div>' +
     '</div>';
   }
@@ -615,6 +931,103 @@
     C2.toast(tr('country.admin.reviewed', 'Request reviewed — member notified'));
     await C2.render();
   }
+  /* ------------------------------------------- Guardian review admin actions (024) */
+  C2.actions['guardian-auto-toggle'] = async function (el) {
+    var c = reviewCopy();
+    var on = el.getAttribute('aria-checked') !== 'true';
+    el.disabled = true;
+    var res = await st.sb.rpc('admin_update_guardian_review_policy', { p_patch: { auto_review_enabled: on } });
+    el.disabled = false;
+    if (res.error) {
+      st.admin.flash = { text: C2.rpcErrMsg(res.error.message) };
+      await C2.rerenderKeepScroll();
+      return;
+    }
+    st.admin.flash = null;
+    C2.toast(on ? c.toastResumed : c.toastPaused);
+    try { await C2.refreshGuardianPublic(); } catch (e) { /* ignore */ }
+    await C2.render();
+  };
+
+  C2.forms['guardian-policy'] = async function (form) {
+    var c = reviewCopy();
+    var maxHour = parseInt(form.elements.max_auto_approve_per_hour.value, 10);
+    var burst = parseInt(form.elements.ip_burst_hold_threshold.value, 10);
+    var patch = {
+      review_mode: form.elements.review_mode.value,
+      max_auto_approve_per_hour: maxHour,
+      ip_burst_hold_threshold: burst,
+      foreign_country_action: form.elements.foreign_country_action.value,
+      home_country_code: String(form.elements.home_country_code.value || '').trim().toUpperCase(),
+      captcha_provider: form.elements.captcha_provider.value,
+      notes: String(form.elements.notes.value || '').trim()
+    };
+    if (!isFinite(maxHour) || maxHour < 0 || maxHour > 500) { C2.toast('max_auto_approve_per_hour must be 0–500.', 'danger'); return; }
+    if (!isFinite(burst) || burst < 1 || burst > 100) { C2.toast('ip_burst_hold_threshold must be 1–100.', 'danger'); return; }
+    if (!/^[A-Z]{2}$/.test(patch.home_country_code)) { C2.toast('home_country_code must be 2 uppercase letters (e.g. KR).', 'danger'); return; }
+    var btn = form.querySelector('button[type=submit]');
+    btn.disabled = true;
+    var res = await st.sb.rpc('admin_update_guardian_review_policy', { p_patch: patch });
+    btn.disabled = false;
+    if (res.error) {
+      st.admin.flash = { text: C2.rpcErrMsg(res.error.message) };
+      await C2.rerenderKeepScroll();
+      return;
+    }
+    st.admin.flash = null;
+    C2.toast(c.toastPolicy + ' · v' + ((res.data && res.data.policy && res.data.policy.policy_version) || '?'));
+    try { await C2.refreshGuardianPublic(); } catch (e) { /* ignore */ }
+    await C2.render();
+  };
+
+  C2.actions['guardian-override'] = async function (el) {
+    var c = reviewCopy();
+    var id = el.dataset.id;
+    var decision = el.dataset.decision;
+    var enEl = document.getElementById('rev-en-' + id);
+    var koEl = document.getElementById('rev-ko-' + id);
+    var allowEl = document.getElementById('rev-allow-' + id);
+    var reasonEn = enEl ? String(enEl.value || '').trim() : '';
+    var reasonKo = koEl ? String(koEl.value || '').trim() : '';
+    var allow = !!(allowEl && allowEl.checked);
+    el.disabled = true;
+    var args = { p_request_id: id, p_decision: decision, p_reason_ko: reasonKo || null, p_reason_en: reasonEn || null };
+    if (decision === 'approved') args.p_allow_shared_ip = allow;
+    var res = await st.sb.rpc('admin_override_signup_review', args);
+    el.disabled = false;
+    if (res.error) {
+      st.admin.flash = { text: C2.rpcErrMsg(res.error.message) };
+      await C2.rerenderKeepScroll();
+      return;
+    }
+    st.admin.flash = null;
+    C2.toast(c.toastOverride + ' → ' + decision);
+    await C2.render();
+  };
+
+  C2.actions['guardian-appeal-resolve'] = async function (el) {
+    var c = reviewCopy();
+    var id = el.dataset.id;
+    var status = el.dataset.status;
+    var respEl = document.getElementById('rev-appeal-resp-' + id);
+    var decEl = document.getElementById('rev-appeal-dec-' + id);
+    var resp = respEl ? String(respEl.value || '').trim() : '';
+    var dec = (status === 'accepted' && decEl) ? (decEl.value || 'approved') : null;
+    el.disabled = true;
+    var res = await st.sb.rpc('admin_resolve_signup_appeal', {
+      p_appeal_id: id, p_status: status, p_admin_response: resp || null, p_new_decision: dec
+    });
+    el.disabled = false;
+    if (res.error) {
+      st.admin.flash = { text: C2.rpcErrMsg(res.error.message) };
+      await C2.rerenderKeepScroll();
+      return;
+    }
+    st.admin.flash = null;
+    C2.toast(c.toastAppeal + ' → ' + status);
+    await C2.render();
+  };
+
   C2.actions['country-approve'] = async function (el) { await reviewCountryRequest(el, 'approved'); };
   C2.actions['country-reject'] = async function (el) { await reviewCountryRequest(el, 'rejected'); };
 
@@ -653,7 +1066,7 @@
             '<span class="help">Active beta members allowed at once (default 10). Current: ' + esc(st.admin.usage.active_beta_members) + ' active.</span></label>' +
           '<label class="field grow"><span class="label">Per-account quota (MB) <code>per_account_quota_bytes</code></span>' +
             '<input class="input" type="number" name="per_account_quota_mb" id="set-quota-mb" min="1" max="4096" step="1" required value="' + esc(mb) + '">' +
-            '<span class="help">Fallback default in platform_settings. The Free plan row in <code>plans</code> stays authoritative (50 MB).</span></label>' +
+            '<span class="help">Fallback default in platform_settings. The default plan row in <code>plans</code> stays authoritative (50 MB).</span></label>' +
         '</div>' +
         '<label class="checkbox-row" for="set-uploads-locked"><input type="checkbox" id="set-uploads-locked" name="uploads_locked"' + (s.uploads_locked ? ' checked' : '') + '> <span><strong>Lock all new uploads</strong> <code>uploads_locked</code> — kill switch for every attachment upload.</span></label>' +
         '<hr class="rule">' +

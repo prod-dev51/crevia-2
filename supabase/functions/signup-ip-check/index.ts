@@ -187,15 +187,63 @@ Deno.serve(async (req: Request) => {
   }
 
   const result = (rpcData ?? {}) as Record<string, unknown>;
-  // Only the user's own request metadata is returned — never the ip_hash.
+  const requestId = result.request_id ?? null;
+
+  // 7. Crevia Guardian signup review (024) — server-side RULE-BASED review under the
+  //    locked guardian_review_policy, executed through the service-role client.
+  //    · Normal verified applications are auto-approved (respecting max_beta_members).
+  //    · Uncertain ones are put on hold (held) for extra verification / developer review.
+  //    · IP / VPN / country alone can NEVER reject — they may only hold.
+  //    · If the admin paused auto-review (kill switch), the request stays pending.
+  //    · No real AI model is called ($0). A mock_ai advisory row (if enabled) is
+  //      recorded separately with applied=false and never changes the decision.
+  let guardian: Record<string, unknown> = { reviewed: false, available: false };
+  let requestStatus = String(result.status ?? 'pending');
+  if (requestId) {
+    try {
+      const { data: evalData, error: evalError } = await admin.rpc('guardian_evaluate_signup_request', {
+        p_request_id: requestId,
+      });
+      if (evalError) {
+        // Honest fallback: the request stays pending for manual developer review.
+        console.error('signup-ip-check: guardian_evaluate_signup_request failed', evalError.code ?? '', evalError.message ?? '');
+        guardian = { reviewed: false, available: false, error: 'review_unavailable' };
+      } else {
+        const ev = (evalData ?? {}) as Record<string, unknown>;
+        requestStatus = String(ev.request_status ?? requestStatus);
+        guardian = {
+          reviewed: true,
+          available: true,
+          paused: Boolean(ev.paused),
+          already_decided: Boolean(ev.already_decided),
+          decision: ev.decision ?? null,
+          review_engine: ev.review_engine ?? null,
+          applied: Boolean(ev.applied),
+          reason_code: ev.reason_code ?? null,
+          reason_ko: ev.reason_ko ?? null,
+          reason_en: ev.reason_en ?? null,
+          policy_version: ev.policy_version ?? null,
+          review_mode: ev.review_mode ?? null,
+          auto_review_enabled: ev.auto_review_enabled ?? null,
+          advisory_logged: Boolean(ev.advisory_id),
+        };
+      }
+    } catch (e) {
+      console.error('signup-ip-check: guardian review exception', e instanceof Error ? e.message : String(e));
+      guardian = { reviewed: false, available: false, error: 'review_unavailable' };
+    }
+  }
+
+  // Only the user's own request metadata is returned — never the ip_hash or internal signals.
   return json({
     ok: true,
-    request_id: result.request_id ?? null,
-    status: result.status ?? 'pending',
+    request_id: requestId,
+    status: requestStatus,
     ip_duplicate_flag: Boolean(result.ip_duplicate_flag),
     ip_related_request_count: result.ip_related_request_count ?? 0,
     ip_over_account_limit: Boolean(result.ip_over_account_limit),
     max_accounts_per_person: result.max_accounts_per_person ?? null,
     user_id: userId,
+    guardian,
   }, 200, cors);
 });

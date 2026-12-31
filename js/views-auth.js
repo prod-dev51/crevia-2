@@ -91,6 +91,7 @@
     var s4;
     if (approved) s4 = 'done';
     else if (reqStatus === 'pending') s4 = 'current';
+    else if (reqStatus === 'held') s4 = 'held';
     else if (reqStatus === 'rejected') s4 = 'failed';
     else s4 = 'todo';
 
@@ -106,15 +107,15 @@
         stateText: s3 === 'done' ? T('access.state.done') : (s3 === 'failed' ? T('access.state.action') : (s3 === 'current' ? T('access.state.action') : T('access.state.todo'))) },
       { n: 4, state: s4,
         title: T('access.step4.title'),
-        desc: s4 === 'done' ? T('access.step4.descDone') : (s4 === 'current' ? T('access.step4.descWaiting') : (s4 === 'failed' ? T('access.step4.descRejected') : T('access.step4.descTodo'))),
-        stateText: s4 === 'done' ? T('access.state.done') : (s4 === 'current' ? T('access.state.waiting') : (s4 === 'failed' ? T('access.state.rejected') : T('access.state.todo'))) }
+        desc: s4 === 'done' ? T('access.step4.descDone') : (s4 === 'current' ? T('access.step4.descWaiting') : (s4 === 'held' ? T('access.step4.descHeld') : (s4 === 'failed' ? T('access.step4.descRejected') : T('access.step4.descTodo')))),
+        stateText: s4 === 'done' ? T('access.state.done') : (s4 === 'current' ? T('access.state.waiting') : (s4 === 'held' ? T('access.state.held') : (s4 === 'failed' ? T('access.state.rejected') : T('access.state.todo')))) }
     ];
   }
 
   function stepperHtml() {
     var steps = signupSteps();
     var items = steps.map(function (s) {
-      var dot = s.state === 'done' ? '✓' : (s.state === 'failed' ? '✕' : String(s.n));
+      var dot = s.state === 'done' ? '✓' : (s.state === 'failed' ? '✕' : (s.state === 'held' ? '!' : String(s.n)));
       return '<li class="signup-step" data-step="' + s.n + '" data-state="' + s.state + '"' + (s.state === 'current' ? ' aria-current="step"' : '') + '>' +
         '<span class="step-dot" aria-hidden="true">' + dot + '</span>' +
         '<span class="step-body">' +
@@ -132,7 +133,11 @@
   function stateKey() {
     var p = st.profile || {};
     var req = latestRequest();
-    return [p.status || '', p.handle || '', req ? req.id : '', req ? req.status : '', emailVerified() ? '1' : '0'].join('|');
+    var gr = st.guardianReview || {};
+    var rev = gr.review || {};
+    var appeals = (Array.isArray(gr.appeals) ? gr.appeals : []).map(function (a) { return String(a.id || '') + ':' + String(a.status || ''); }).join(',');
+    return [p.status || '', p.handle || '', req ? req.id : '', req ? req.status : '', emailVerified() ? '1' : '0',
+      rev.decision || '', rev.review_engine || '', appeals].join('|');
   }
 
   /** Re-read the real signup state from the server (signup_requests, profiles, auth user). */
@@ -156,6 +161,7 @@
         if (!st.profile) st.profile = pf.data;
         else { st.profile.status = pf.data.status; st.profile.handle = pf.data.handle; st.profile.display_name = pf.data.display_name; }
       }
+      if (C2.refreshMyGuardianReview) { try { await C2.refreshMyGuardianReview(); } catch (e0) { /* keep previous summary */ } }
       st.signupCheckedAt = Date.now();
       return latestRequest();
     } catch (e) {
@@ -199,6 +205,125 @@
     return T('access.policyLine', { seats: seats, quota: C2.fmtMb(quota) });
   }
 
+  /* ------------------------------------------- Crevia Guardian review helpers (024) */
+  function isKo() { return !!(window.C2_I18N && window.C2_I18N.current === 'ko'); }
+  function guardianMode() { return C2.guardianMode ? C2.guardianMode() : 'unavailable'; }
+  function guardianModeLabel() {
+    var m = guardianMode();
+    if (m === 'paused') return T('guardian.modePaused');
+    if (m === 'mock_ai_advisory') return T('guardian.modeMock');
+    if (m === 'rule_based') return T('guardian.modeRule');
+    return T('guardian.modeUnavailable');
+  }
+  function guardianModeBadgeHtml() {
+    var m = guardianMode();
+    var cls = (m === 'paused' || m === 'unavailable') ? 'badge-warn' : 'badge-ok';
+    return '<span class="badge ' + cls + ' guardian-mode-badge" data-guardian-mode-badge="' + esc(m) + '">' + esc(guardianModeLabel()) + '</span>';
+  }
+  function guardianHeroNoteHtml() {
+    var m = guardianMode();
+    var key = m === 'paused' ? 'guardian.heroNotePaused'
+      : (m === 'mock_ai_advisory' ? 'guardian.heroNoteMock'
+      : (m === 'rule_based' ? 'guardian.heroNoteRule' : 'guardian.heroNoteUnavailable'));
+    return '<p class="hero-guardian-note" data-guardian-mode="' + esc(m) + '" role="note">' +
+      C2.icon('shield-check', 15) + '<span>' + esc(T(key)) + '</span>' +
+      ' <span class="hero-guardian-ai" data-guardian-ai="disconnected">' + esc(T('guardian.aiDisconnected')) + '</span></p>';
+  }
+  function reviewInfoBoxHtml() {
+    var m = guardianMode();
+    var extra;
+    if (m === 'paused') extra = T('access.reviewPaused');
+    else if (m === 'mock_ai_advisory') extra = T('access.reviewHonestMock');
+    else if (m === 'rule_based') extra = T('access.reviewHonestRule');
+    else extra = T('access.reviewUnavailable');
+    return '<div class="info-box guardian-review-info" data-guardian-review-info="1" data-guardian-mode="' + esc(m) + '">' +
+      '<div class="guardian-review-info-head"><strong>' + C2.icon('shield-check', 16) + ' ' + esc(T('access.reviewTitle')) + '</strong>' + guardianModeBadgeHtml() + '</div>' +
+      '<p class="small">' + esc(T('access.reviewChecks')) + '</p>' +
+      '<p class="small"><strong>' + esc(T('access.reviewNoIpReject')) + '</strong></p>' +
+      '<p class="small">' + esc(T('access.reviewAppealNote')) + '</p>' +
+      '<p class="help">' + esc(extra) + '</p></div>';
+  }
+  function reviewModeLineHtml() {
+    return '<p class="help guardian-mode-line" data-guardian-mode="' + esc(guardianMode()) + '">' + guardianModeBadgeHtml() +
+      ' <span>' + esc(T('guardian.aiDisconnected')) + '</span></p>';
+  }
+  function reviewLangText(rev) {
+    if (!rev) return '';
+    return isKo() ? (rev.reason_ko || rev.reason_en || '') : (rev.reason_en || rev.reason_ko || '');
+  }
+  function decisionLabel(d) {
+    if (d === 'approved') return T('guardian.decision.approved');
+    if (d === 'held') return T('guardian.decision.held');
+    if (d === 'rejected') return T('guardian.decision.rejected');
+    return d || '—';
+  }
+  function decisionBadgeCls(d) { return d === 'approved' ? 'badge-ok' : (d === 'held' ? 'badge-warn' : (d === 'rejected' ? 'badge-danger' : 'badge-neutral')); }
+  function reviewSummaryHtml(req) {
+    // Reads get_my_guardian_review() — only applicant-safe summary fields (never signals/risk/IP).
+    var gr = st.guardianReview;
+    if (!gr || !gr.request || !req || String(gr.request.id) !== String(req.id)) return '';
+    var rev = gr.review, adv = gr.advisory;
+    var html = '';
+    if (rev) {
+      html += '<div class="review-summary" data-guardian-review-summary="1" data-decision="' + esc(rev.decision) + '" data-engine="' + esc(rev.review_engine) + '">' +
+        '<p class="review-summary-title">' + C2.icon('shield-check', 16) + ' ' + esc(T('guardian.reviewSummaryTitle')) + '</p>' +
+        '<dl class="kv">' +
+          '<div><dt>' + esc(T('guardian.decisionLabel')) + '</dt><dd><span class="badge ' + decisionBadgeCls(rev.decision) + '" data-guardian-decision="' + esc(rev.decision) + '">' + esc(decisionLabel(rev.decision)) + '</span></dd></div>' +
+          '<div><dt>' + esc(T('guardian.engineLabel')) + '</dt><dd>' + C2.guardianEngineBadge(rev.review_engine, true) + '</dd></div>' +
+          '<div><dt>' + esc(T('guardian.policyVersion')) + '</dt><dd>v' + esc(rev.policy_version) + '</dd></div>' +
+          '<div><dt>' + esc(T('guardian.reviewedAt')) + '</dt><dd>' + C2.timeHtml(rev.created_at) + '</dd></div>' +
+        '</dl>' +
+        (reviewLangText(rev) ? '<blockquote class="quote review-reason"><span class="quote-label">' + esc(req.status === 'held' ? T('held.reasonLabel') : T('guardian.decisionLabel')) + '</span><p class="pre-wrap">' + esc(reviewLangText(rev)) + '</p></blockquote>' : '') +
+      '</div>';
+    }
+    if (adv) {
+      html += '<div class="info-box review-advisory" data-guardian-advisory="1">' +
+        '<strong>' + esc(T('guardian.advisoryTitle')) + '</strong> ' + C2.guardianEngineBadge('mock_ai', false) +
+        '<p class="small pre-wrap">' + esc(reviewLangText(adv)) + '</p>' +
+        '<p class="help">' + esc(T('guardian.advisoryHelp')) + '</p></div>';
+    }
+    return html;
+  }
+  function appealsFor(reqId) {
+    var gr = st.guardianReview;
+    if (!gr || !gr.request || String(gr.request.id) !== String(reqId)) return [];
+    return Array.isArray(gr.appeals) ? gr.appeals : [];
+  }
+  function appealStatusLabel(s) {
+    if (s === 'pending') return T('guardian.appealPending');
+    if (s === 'accepted') return T('guardian.appealAccepted');
+    if (s === 'declined') return T('guardian.appealDeclined');
+    return s;
+  }
+  function appealSectionHtml(req) {
+    if (!req || (req.status !== 'held' && req.status !== 'rejected')) return '';
+    var list = appealsFor(req.id);
+    var hasPending = list.some(function (a) { return a.status === 'pending'; });
+    var items = list.map(function (a) {
+      var cls = a.status === 'pending' ? 'badge-warn' : (a.status === 'accepted' ? 'badge-ok' : 'badge-danger');
+      return '<li class="appeal-item" data-appeal-id="' + esc(a.id) + '" data-appeal-status="' + esc(a.status) + '">' +
+        '<div class="appeal-item-head"><span class="badge ' + cls + '">' + esc(appealStatusLabel(a.status)) + '</span> <span class="muted small">' + C2.timeHtml(a.created_at) + '</span></div>' +
+        '<p class="pre-wrap small">' + esc(a.message) + '</p>' +
+        (a.admin_response ? '<blockquote class="quote"><span class="quote-label">' + esc(T('guardian.appealAdminResponse')) + '</span><p class="pre-wrap">' + esc(a.admin_response) + '</p></blockquote>' : '') +
+      '</li>';
+    }).join('');
+    var err = st.appealError ? '<p class="field-error" role="alert" data-appeal-error="1">' + esc(st.appealError) + '</p>' : '';
+    var form;
+    if (!hasPending) {
+      form = '<form class="form appeal-form" data-form="signup-appeal" data-request-id="' + esc(req.id) + '" novalidate>' +
+        '<label class="field"><span class="label">' + esc(T('guardian.appealTitle')) + '</span>' +
+        '<textarea class="input" name="message" id="appeal-msg-' + esc(req.id) + '" rows="3" minlength="10" maxlength="2000" required placeholder="' + esc(T('guardian.appealPlaceholder')) + '"></textarea>' +
+        '<span class="help">' + esc(T('guardian.appealHelp')) + '</span></label>' + err +
+        '<div class="btn-row"><button class="btn primary small" type="submit">' + esc(T('guardian.appealSubmit')) + '</button></div></form>';
+    } else {
+      form = '<p class="info-box soft appeal-pending-note" data-appeal-pending-note="1">' + C2.icon('hourglass', 15) + ' ' + esc(T('guardian.appealPending')) + '</p>';
+    }
+    return '<div class="card appeal-card" data-appeal-section="1">' +
+      '<div class="card-head"><div><p class="eyebrow">' + esc(T('guardian.appealTitle')) + '</p><h2 class="h3">' + esc(T('guardian.appealTitle')) + '</h2></div></div>' +
+      (list.length ? '<div class="appeal-history"><p class="label">' + esc(T('guardian.appealHistory')) + '</p><ul class="appeal-list">' + items + '</ul></div>' : '') +
+      form + '</div>';
+  }
+
   /* ------------------------------------------------------------------- auth */
 
   function authHero() {
@@ -212,6 +337,7 @@
         '<li><span class="dot" aria-hidden="true"></span>' + esc(T('auth.heroP3')) + '</li>' +
         '<li><span class="dot" aria-hidden="true"></span>' + esc(T('auth.heroP4')) + '</li>' +
       '</ul>' +
+      guardianHeroNoteHtml() +
     '</div>';
   }
 
@@ -275,8 +401,9 @@
       '</form>';
     }
 
+    var limitsLine = mode === 'forgot' ? '' : '<p class="auth-limits" data-account-limits="1">' + C2.icon('users', 14) + ' <span>' + esc(T('auth.accountLimits')) + '</span></p>';
     C2.setMain('<section class="auth-wrap">' + authHero() +
-      '<div class="auth-card card">' + (mode === 'forgot' ? '<h2 class="auth-card-title">' + esc(T('auth.resetTitle')) + '</h2>' : tabs) + body +
+      '<div class="auth-card card">' + (mode === 'forgot' ? '<h2 class="auth-card-title">' + esc(T('auth.resetTitle')) + '</h2>' : tabs) + limitsLine + body +
       '<p class="auth-foot">' + esc(T('auth.footNote')) + '</p></div></section>');
     if (window.C2_CAPTCHA && C2_CAPTCHA.mount) { try { C2_CAPTCHA.mount(); } catch (e) { /* never break auth */ } }
   };
@@ -567,6 +694,7 @@
           '<button type="button" class="btn primary" data-action="goto-support">' + esc(T('pending.btnSupport')) + '</button>' +
           '<button type="button" class="btn" data-action="refresh-context">' + esc(T('pending.btnRefresh')) + '</button>' +
         '</div>' +
+        reviewModeLineHtml() +
         '<p class="help">' + esc(T('pending.help')) + '</p>' +
         '<p class="help step-auto-note">' + esc(T('pending.autoNote')) + '</p>' +
       '</div>' +
@@ -578,7 +706,13 @@
     var p = st.profile;
     var req = g.request || null;
 
-    // Duplicate-submit guard: the server already has a pending/approved request.
+    // Duplicate-submit guard: the server already has a pending/held/approved request.
+    if (req && req.status === 'held') {
+      clearDraft();
+      st.requestDraft = null;
+      C2.views.held({ request: req });
+      return;
+    }
     if (req && req.status === 'pending') {
       clearDraft();
       st.requestDraft = null;
@@ -631,6 +765,8 @@
         '<p class="lede">' + T('access.signedInAs', { email: esc((p && p.email) || (st.user && st.user.email) || '') }) + '</p>' +
         errBlock +
         safeBlock +
+        '<p class="auth-limits access-limits" data-account-limits="1">' + C2.icon('users', 14) + ' <span>' + esc(T('auth.accountLimits')) + '</span></p>' +
+        reviewInfoBoxHtml() +
         '<form class="form" data-form="request-access" novalidate autocomplete="off">' +
           '<div class="field-row">' +
             '<label class="field grow"><span class="label">' + esc(T('access.desiredHandle')) + '</span>' +
@@ -707,7 +843,7 @@
     try {
       // 0) Duplicate-submit guard against the real server state.
       var dup = await st.sb.from('signup_requests').select(REQ_COLS)
-        .eq('user_id', st.user.id).in('status', ['pending', 'approved'])
+        .eq('user_id', st.user.id).in('status', ['pending', 'held', 'approved'])
         .order('created_at', { ascending: false }).limit(1);
       if (!dup.error && dup.data && dup.data.length) {
         st.requestError = null;
@@ -716,7 +852,9 @@
         try { await C2.loadContext(); } catch (e2) { /* the confirmed row is enough */ }
         st.signupCheckedAt = Date.now();
         C2.toast(T('access.dupToast'));
-        if (dup.data[0].status === 'approved') C2.go('/'); else C2.go('/pending');
+        if (dup.data[0].status === 'approved') C2.go('/');
+        else if (dup.data[0].status === 'held') C2.go('/held');
+        else C2.go('/pending');
         resetBtn();
         await C2.render();
         return;
@@ -736,7 +874,7 @@
       // 2) Success is shown ONLY after the signup_requests row is read back from the server.
       btn.textContent = T('access.btnCheckingSave');
       var check = await st.sb.from('signup_requests').select(REQ_COLS)
-        .eq('user_id', st.user.id).eq('status', 'pending')
+        .eq('user_id', st.user.id).in('status', ['pending', 'held', 'approved'])
         .order('created_at', { ascending: false }).limit(1).maybeSingle();
       var wantId = out.data && out.data.request_id ? String(out.data.request_id) : null;
       var saved = !check.error && check.data && (!wantId || String(check.data.id) === wantId);
@@ -756,9 +894,13 @@
       }
       try { await C2.loadContext(); } catch (e3) { /* row already confirmed from server */ }
       st.signupCheckedAt = Date.now();
-      C2.toast(T('access.successToast'));
+      var finalStatus = (out.data && out.data.status) || (check.data && check.data.status) || 'pending';
+      C2.toast(finalStatus === 'approved' ? T('access.approvedToast')
+        : (finalStatus === 'held' ? T('access.heldToast') : T('access.successToast')));
       resetBtn();
-      C2.go('/pending');
+      if (finalStatus === 'approved') C2.go('/');
+      else if (finalStatus === 'held') C2.go('/held');
+      else C2.go('/pending');
       await C2.render();
     } catch (e) {
       st.requestError = { code: 'network_error', text: C2.signupErrMsg(e && e.name === 'TypeError' ? 'network_error' : 'server_error') };
@@ -776,19 +918,99 @@
     scheduleRecheck();
   };
 
+  C2.views.held = function (g) {
+    var req = g.request || latestRequest() || {};
+    var flashOk = clearSupportFlash();
+    var rev = st.guardianReview && st.guardianReview.review && st.guardianReview.request
+      && String(st.guardianReview.request.id) === String(req.id) ? st.guardianReview.review : null;
+    var html = '<section class="status-page stack">' +
+      '<div class="card status-card">' +
+        '<div class="status-head"><span class="status-icon" aria-hidden="true">' + C2.icon('shield-check', 22) + '</span><div><p class="eyebrow">' + esc(T('held.eyebrow')) + '</p><h1>' + esc(T('held.title')) + '</h1></div>' + C2.badge(T('held.badge'), 'warn') + '</div>' +
+        stepperHtml() +
+        '<p class="lede">' + esc(T('held.lede')) + '</p>' +
+        reviewSummaryHtml(req) +
+        (!rev && req.admin_note ? '<blockquote class="quote"><span class="quote-label">' + esc(T('held.reasonLabel')) + '</span><p class="pre-wrap">' + esc(req.admin_note) + '</p></blockquote>' : '') +
+        '<dl class="kv">' +
+          '<div><dt>' + esc(T('held.kvHandle')) + '</dt><dd>' + (req.requested_handle ? '»' + esc(req.requested_handle) : '—') + '</dd></div>' +
+          '<div><dt>' + esc(T('held.kvSubmitted')) + '</dt><dd>' + C2.timeHtml(req.created_at) + '</dd></div>' +
+          '<div><dt>' + esc(T('held.kvReviewed')) + '</dt><dd>' + C2.timeHtml(req.reviewed_at) + '</dd></div>' +
+          '<div><dt>' + esc(T('held.kvEngine')) + '</dt><dd>' + (rev ? C2.guardianEngineBadge(rev.review_engine, true) : '—') + '</dd></div>' +
+        '</dl>' +
+        '<div class="info-box soft"><strong>' + C2.icon('shield-check', 15) + ' ' + esc(T('held.policyGuard')) + '</strong></div>' +
+        reviewModeLineHtml() +
+        '<div class="btn-row">' +
+          '<button type="button" class="btn primary" data-action="goto-support">' + esc(T('pending.btnSupport')) + '</button>' +
+          '<button type="button" class="btn" data-action="refresh-context">' + esc(T('pending.btnRefresh')) + '</button>' +
+        '</div>' +
+        '<p class="help step-auto-note">' + esc(T('pending.autoNote')) + '</p>' +
+      '</div>' +
+      appealSectionHtml(req) +
+      C2.supportSectionHtml({ flashOk: flashOk }) +
+    '</section>';
+    C2.setMain(html);
+    scheduleRecheck();
+  };
+
+  C2.forms['signup-appeal'] = async function (form) {
+    if (st.appealSubmitting) return;
+    var reqId = form.dataset.requestId;
+    var msg = String((form.elements.message && form.elements.message.value) || '').trim();
+    if (msg.length < 10 || msg.length > 2000) {
+      st.appealError = T('guardian.appealErrLength');
+      await C2.rerenderKeepScroll();
+      return;
+    }
+    var btn = form.querySelector('button[type=submit]');
+    st.appealSubmitting = true;
+    st.appealError = null;
+    if (btn) { btn.disabled = true; btn.textContent = T('guardian.appealSubmitting'); }
+    try {
+      var res = await st.sb.rpc('submit_signup_appeal', { p_request_id: reqId, p_message: msg });
+      if (res.error) {
+        var m = String(res.error.message || '');
+        var text;
+        if (/appeal_already_pending/i.test(m)) text = T('guardian.appealErrPending');
+        else if (/appeal_not_allowed/i.test(m)) text = T('guardian.appealErrNotAllowed');
+        else if (/appeal_message_length/i.test(m)) text = T('guardian.appealErrLength');
+        else text = T('guardian.appealErrGeneric', { msg: C2.rpcErrMsg(m) });
+        st.appealError = text;
+        st.appealSubmitting = false;
+        if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = T('guardian.appealSubmit'); }
+        await C2.rerenderKeepScroll();
+        return;
+      }
+      st.appealSubmitting = false;
+      st.appealError = null;
+      C2.toast(T('guardian.appealSent'));
+      try { await C2.refreshMyGuardianReview(); } catch (e) { /* ignore */ }
+      st.signupCheckedAt = 0;
+      try { await C2.recheckSignupState(); } catch (e2) { /* ignore */ }
+      await C2.render();
+    } catch (e) {
+      st.appealSubmitting = false;
+      st.appealError = T('guardian.appealErrGeneric', { msg: String((e && e.message) || e) });
+      await C2.rerenderKeepScroll();
+    }
+  };
+
   C2.views.rejected = function (g) {
     var req = g.request || latestRequest() || {};
     var flashOk = clearSupportFlash();
+    var rev = st.guardianReview && st.guardianReview.review && st.guardianReview.request
+      && String(st.guardianReview.request.id) === String(req.id) ? st.guardianReview.review : null;
     var html = '<section class="status-page stack">' +
       '<div class="card status-card">' +
         '<div class="status-head"><span class="status-icon" aria-hidden="true">' + C2.icon('inbox', 22) + '</span><div><p class="eyebrow">' + esc(T('rejected.eyebrow')) + '</p><h1>' + esc(T('rejected.title')) + '</h1></div>' + C2.statusBadge('rejected') + '</div>' +
         stepperHtml() +
         '<p class="lede">' + esc(T('rejected.lede')) + '</p>' +
-        (req.admin_note ? '<blockquote class="quote"><span class="quote-label">' + esc(T('rejected.noteLabel')) + '</span><p class="pre-wrap">' + esc(req.admin_note) + '</p></blockquote>' : '<div class="info-box soft">' + esc(T('rejected.noNote')) + '</div>') +
+        reviewSummaryHtml(req) +
+        (!rev && req.admin_note ? '<blockquote class="quote"><span class="quote-label">' + esc(T('rejected.noteLabel')) + '</span><p class="pre-wrap">' + esc(req.admin_note) + '</p></blockquote>' : '') +
+        (!rev && !req.admin_note ? '<div class="info-box soft">' + esc(T('rejected.noNote')) + '</div>' : '') +
         '<dl class="kv">' +
           '<div><dt>' + esc(T('rejected.kvHandle')) + '</dt><dd>' + (req.requested_handle ? '»' + esc(req.requested_handle) : '—') + '</dd></div>' +
           '<div><dt>' + esc(T('rejected.kvSubmitted')) + '</dt><dd>' + C2.timeHtml(req.created_at) + '</dd></div>' +
           '<div><dt>' + esc(T('rejected.kvReviewed')) + '</dt><dd>' + C2.timeHtml(req.reviewed_at) + '</dd></div>' +
+          (rev ? '<div><dt>' + esc(T('held.kvEngine')) + '</dt><dd>' + C2.guardianEngineBadge(rev.review_engine, true) + '</dd></div>' : '') +
         '</dl>' +
         '<div class="btn-row">' +
           '<button type="button" class="btn primary" data-action="goto-support">' + esc(T('pending.btnSupport')) + '</button>' +
@@ -797,6 +1019,7 @@
         '</div>' +
         '<p class="help">' + esc(T('rejected.help')) + '</p>' +
       '</div>' +
+      appealSectionHtml(req) +
       C2.supportSectionHtml({ flashOk: flashOk }) +
     '</section>';
     C2.setMain(html);

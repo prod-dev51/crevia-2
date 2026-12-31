@@ -67,6 +67,8 @@
     _countryCheckedFor: null,
     _countryCheckResult: null,
     requests: [],
+    guardianPublic: null,
+    guardianReview: null,
     blog: null,
     isAdmin: false,
     entitlements: null,
@@ -97,6 +99,8 @@
     wizardAvatarPreview: null,
     requestError: null,
     requestNotice: null,
+    appealError: null,
+    appealSubmitting: false,
     supportFlash: null,
     settings: { sheet: null, supportPreset: null, pushMsg: null, resetMsg: null, deleteMsg: null, securityMsg: null },
     myStats: null,
@@ -240,7 +244,7 @@
 
   C2.statusBadge = function (status) {
     var map = {
-      pending: ['Pending review', 'warn'], approved: ['Approved', 'ok'], rejected: ['Rejected', 'danger'], withdrawn: ['Withdrawn', 'neutral'],
+      pending: ['Pending review', 'warn'], held: ['On hold', 'warn'], approved: ['Approved', 'ok'], rejected: ['Rejected', 'danger'], withdrawn: ['Withdrawn', 'neutral'],
       active: ['Active', 'ok'], suspended: ['Suspended', 'danger'], banned: ['Banned', 'danger'], deleted: ['Deleted', 'neutral'],
       open: ['Open', 'warn'], in_progress: ['In progress', 'info'], resolved: ['Resolved', 'ok'], closed: ['Closed', 'neutral'],
       draft: ['Draft', 'neutral'], published: ['Published', 'ok'], archived: ['Archived', 'neutral'], hidden: ['Hidden', 'neutral'],
@@ -406,6 +410,24 @@
     if (l.indexOf('invalid_message') >= 0) return 'Please enter a message (1–5000 characters).';
     if (l.indexOf('not_authenticated') >= 0) return 'Your session expired. Please sign in again.';
     if (l.indexOf('row-level security') >= 0 || l.indexOf('permission denied') >= 0) return 'The server blocked that action (RLS: insufficient permission).';
+    if (l.indexOf('appeal_already_pending') >= 0) return 'This request already has an appeal under review.';
+    if (l.indexOf('appeal_message_length') >= 0) return 'Please write the appeal between 10 and 2000 characters.';
+    if (l.indexOf('appeal_not_allowed') >= 0) return 'Appeals are available only for held or rejected requests.';
+    if (l.indexOf('not_request_owner') >= 0) return 'You can only appeal your own request.';
+    if (l.indexOf('appeal_not_found') >= 0) return 'Appeal not found.';
+    if (l.indexOf('appeal_not_pending') >= 0) return 'This appeal was already resolved.';
+    if (l.indexOf('invalid_appeal_status') >= 0) return 'Invalid appeal status.';
+    if (l.indexOf('invalid_decision') >= 0) return 'Invalid review decision.';
+    if (l.indexOf('invalid_patch') >= 0) return 'Invalid policy update.';
+    if (l.indexOf('policy_field_not_allowed') >= 0) return 'That policy field cannot be changed.';
+    if (l.indexOf('policy_guardrail_immutable') >= 0) return 'Hard policy guardrail: IP/VPN/country can only hold, never reject — this setting is locked.';
+    if (l.indexOf('invalid_policy_value') >= 0) return 'Invalid policy value.';
+    if (l.indexOf('policy_version_cannot_decrease') >= 0) return 'Policy version cannot decrease.';
+    if (l.indexOf('already_approved_use_member_controls') >= 0) return 'This request is already approved. Use Members to suspend or manage the account.';
+    if (l.indexOf('admin_or_service_role_only') >= 0) return 'Only the server or an admin can run the review.';
+    if (l.indexOf('guardian_review_append_only') >= 0) return 'The review log is append-only and cannot be edited.';
+    if (l.indexOf('appeal_response_too_long') >= 0) return 'The admin response must be 2000 characters or fewer.';
+    if (l.indexOf('signup_request_not_found') >= 0) return 'Signup request not found.';
     var ck = ['invalid_country_code','invalid_reason','country_request_already_pending','country_request_rate_limited','country_request_not_found','country_request_not_pending','invalid_decision','invalid_country_status','country_code_required','service_role_only','admin_only'];
     for (var i = 0; i < ck.length; i++) {
       if (l.indexOf(ck[i]) >= 0) {
@@ -519,14 +541,63 @@
     } catch (e) { return { google: null, github: null }; }
   };
 
+  /* ------------------------------------------- Crevia Guardian signup review (024) */
+  C2.guardianPublicInfo = function () {
+    var st = C2.state;
+    var gi = (st.guardianReview && st.guardianReview.public_info) || st.guardianPublic || null;
+    return gi && gi.available !== false ? gi : null;
+  };
+  /** 'rule_based' | 'mock_ai_advisory' | 'paused' | 'unavailable' */
+  C2.guardianMode = function () {
+    var gi = C2.guardianPublicInfo();
+    if (!gi) return 'unavailable';
+    if (!gi.auto_review_enabled) return 'paused';
+    return gi.review_mode === 'mock_ai_advisory' ? 'mock_ai_advisory' : 'rule_based';
+  };
+  /** Honest engine badge (rule_based vs mock_ai advisory vs admin override). */
+  C2.guardianEngineBadge = function (engine, applied) {
+    var label, cls;
+    if (engine === 'admin_override') { label = C2.t('guardian.engine.admin_override'); cls = 'badge-info'; }
+    else if (engine === 'mock_ai') { label = C2.t('guardian.engine.mock_ai'); cls = 'badge-warn'; }
+    else { label = C2.t('guardian.engine.rule_based'); cls = 'badge-ok'; }
+    var extra = (engine === 'mock_ai' && applied === false) ? ' · advisory · not applied' : '';
+    return '<span class="badge ' + cls + ' engine-badge" data-engine="' + esc(engine || 'rule_based') + '">' + esc(label + extra) + '</span>';
+  };
+  C2.refreshGuardianPublic = async function () {
+    var st = C2.state;
+    if (!st.sb) return null;
+    try {
+      var r = await st.sb.rpc('get_guardian_review_public_info');
+      if (!r.error && r.data && r.data.available !== false) {
+        st.guardianPublic = r.data;
+        return r.data;
+      }
+    } catch (e) { /* mode info stays unavailable — honest fallback text is shown */ }
+    return null;
+  };
+  C2.refreshMyGuardianReview = async function () {
+    var st = C2.state;
+    if (!st.sb || !st.session) return null;
+    try {
+      var r = await st.sb.rpc('get_my_guardian_review', { p_request_id: null });
+      if (!r.error && r.data && r.data.ok) {
+        st.guardianReview = r.data;
+        if (r.data.public_info) st.guardianPublic = r.data.public_info;
+        return r.data;
+      }
+    } catch (e) { /* keep previous */ }
+    return null;
+  };
+
   C2.resetContext = function () {
     var st = C2.state;
-    st.session = null; st.user = null; st.profile = null; st.requests = []; st.blog = null;
+    st.session = null; st.user = null; st.profile = null; st.requests = []; st.guardianReview = null; st.blog = null;
     st.isAdmin = false; st.entitlements = null; st.usage = null; st.tickets = [];
     st.adConfig = null;
     st.contextUserId = null; st.suspendedNote = null; st.wizardDraft = null; st.wizardError = null;
     st.wizardFile = null; st.wizardFileError = null; st.wizardAvatarPreview = null;
     st.requestError = null; st.requestNotice = null; st.requestDraft = null; st.requestSubmitting = false;
+    st.appealError = null; st.appealSubmitting = false;
     st.signupCheckedAt = 0;
     try { sessionStorage.removeItem('crevia2_req_draft'); } catch (e) { /* ignore */ }
     st.admin.memberPanel = null; st.admin.flash = null;
@@ -604,7 +675,8 @@
       sb.from('notifications').select('id').eq('recipient_id', uid).eq('is_read', false).limit(50),
       st.countrySupported
         ? sb.from('country_change_requests').select('id,current_country_code,requested_country_code,reason,status,admin_note,reviewed_at,created_at').eq('user_id', uid).order('created_at', { ascending: false }).limit(20)
-        : Promise.resolve({ data: [], error: null })
+        : Promise.resolve({ data: [], error: null }),
+      sb.rpc('get_my_guardian_review', { p_request_id: null })
     ]);
     st.profile = profRes.data || null;
     st.requests = rest[0].data || [];
@@ -619,6 +691,8 @@
     st.myStats = (!rest[9].error && rest[9].data) ? rest[9].data : null;
     st.unreadCount = (rest[10].data || []).length;
     st.countryRequests = (!rest[11].error && rest[11].data) ? rest[11].data : [];
+    st.guardianReview = (!rest[12].error && rest[12].data && rest[12].data.ok) ? rest[12].data : null;
+    if (st.guardianReview && st.guardianReview.public_info) st.guardianPublic = st.guardianReview.public_info;
     st.contextUserId = uid;
     if (st.profile) {
       C2.mergePrefs(st.profile.user_preferences);
@@ -643,6 +717,7 @@
       return { kind: st.isAdmin ? 'admin-noblog' : 'active-noblog', request: req };
     }
     if (req && req.status === 'pending') return { kind: 'pending', request: req };
+    if (req && req.status === 'held') return { kind: 'held', request: req };
     if (req && req.status === 'rejected') return { kind: 'rejected', request: req };
     if (req && req.status === 'approved') return { kind: 'active-noblog', request: req };
     return { kind: 'request', request: req };
@@ -653,6 +728,7 @@
   var GATE_ALLOWED = {
     'suspended': ['/suspended', '/settings'].concat(PUBLIC_TABS),
     'pending': ['/pending', '/settings'].concat(PUBLIC_TABS),
+    'held': ['/held', '/settings'].concat(PUBLIC_TABS),
     'rejected': ['/rejected', '/request', '/settings'].concat(PUBLIC_TABS),
     'request': ['/request', '/settings'].concat(PUBLIC_TABS),
     'active-noblog': ['/create-blog', '/settings'].concat(PUBLIC_TABS),
@@ -661,7 +737,7 @@
     'no-profile': ['/settings'].concat(PUBLIC_TABS)
   };
   var GATE_DEFAULT = {
-    'suspended': '/suspended', 'pending': '/pending', 'rejected': '/rejected', 'request': '/request',
+    'suspended': '/suspended', 'pending': '/pending', 'held': '/held', 'rejected': '/rejected', 'request': '/request',
     'active-noblog': '/create-blog', 'admin-noblog': '/home', 'active': '/home', 'no-profile': '/settings'
   };
 
@@ -774,6 +850,7 @@
 
     switch (path) {
       case '/pending': return C2.views.pending(g);
+      case '/held': return C2.views.held(g);
       case '/rejected': return C2.views.rejected(g);
       case '/suspended': return C2.views.suspended(g);
       case '/request': return C2.views.requestAccess(g);
@@ -1303,6 +1380,7 @@
       st.session = (res.data && res.data.session) || null;
       st.user = st.session ? st.session.user : null;
       await C2.consumeRedirectParams();
+      await C2.refreshGuardianPublic();
       if (st.recovery && st.session) {
         // after PKCE code exchange for a recovery link
         if (location.hash !== '#/reset-password') location.hash = '/reset-password';
