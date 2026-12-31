@@ -21,7 +21,7 @@
  * ========================================================================== */
 'use strict';
 
-var CACHE_NAME = 'crevia2-shell-v14';
+var CACHE_NAME = 'crevia2-shell-v15';
 
 /* Static shell assets — relative to this worker's scope (e.g. /crevia-2/). */
 var SHELL = [
@@ -72,6 +72,7 @@ var SHELL = [
   'assets/avatars/bee-bluegray.svg',
   'assets/icons/icon-192.png',
   'assets/icons/icon-512.png',
+  'assets/icons/icon-192-maskable.png',
   'assets/icons/icon-512-maskable.png',
   'assets/icons/apple-touch-icon-180.png',
   'assets/icons/favicon-32.png'
