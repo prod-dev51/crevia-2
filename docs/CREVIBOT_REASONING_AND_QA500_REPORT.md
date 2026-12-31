@@ -227,3 +227,17 @@
 | `sw.js` | 캐시 `crevia2-shell-v8` |
 | `qa/questions_500.json` · `qa/gen_questions_500.py` · `qa/run_qa_500.py` · `qa/kb_snapshot_013.json` · `qa/last_report_500.json` | QA 674문항·생성기·실행기·스냅샷·실측 리포트 |
 | `docs/CREVIBOT_REASONING_AND_QA500_REPORT.md` | 이 문서 |
+
+---
+
+## 9. 라이브 UI 검증 (배포 후 · 2026-12-31)
+- 커밋 `278de1e` → Pages `built` → 커밋 `c1b33c2`(대화 맥락 오탐 수정) → Pages `built` 확인, 라이브 `index.html`·`sw.js`(v8)·`js/crevibot-reasoning.js`·`js/crevibot.js`·`styles.css`가 커밋과 SHA-256 일치
+- `work/crevia-2-ops/reasoning/live_ui_reasoning_check.py` — 라이브 GitHub Pages에서 **임시 활성 회원 1명**(생성→검증→삭제, 실제 회원 `shdk1021@gmail.com` 미접속)으로 CreviBot 시트 Support 모드 실사용:
+  - KO 모바일 라이트: "예약 발행은 어떻게 해?" → `CreviBot 추론 엔진` 칩 · 도구 `kb_search_tool` · 검증 통과 · 출처 `예약 발행 · 2026-12-31`(live) · `$0`
+  - "Crevia Plus 유료 결제 어디서 해?" → **전제 검증 — 정정** 배지, "Plus는 없어요 — 결제 페이지 자체가 없어요", 출처 lifecycle `deprecated`
+  - "12 * 8은?" → 도구 `math_calc_tool`, "12*8 = 96", 검증 통과, 이전 턴 전제(Plus) 미전파
+  - "What is the weather in Seoul?" → `no_match`(지어내지 않음, 추론 배지 없음 · 서버 테스트 답변 유지)
+  - EN 데스크톱 다크: "How do I schedule a post?" → 이유 있는 답 + 추론 배지, 후속 "What about pinning a post?" → 대화 맥락(`conversation_history`)으로 고정 글 답변
+  - 콘솔 에러 0 · HTTP 4xx/5xx 0 · 가로 오버플로 0 · DB 카운트 검증 전/후 동일(`auth_users 2 · profiles 2 · blogs 1`) → **ALL_OK True / CLEANUP_OK True**
+- 결과 JSON: `work/crevia-2-ops/reasoning/live_ui_result.json` · 스크린샷: `/workspace/browser/crevia2_reasoning/`
+- Crevia 1.0 `https://prod-dev51.github.io/crevia/` HTTP 200 (무수정)
