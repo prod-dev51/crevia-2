@@ -2282,3 +2282,4 @@ html[data-theme="dark"] .gd-crosslink-a .ico { color: #e6c453; }
   .cv-autonomy-actions { grid-template-columns: 1fr; }
   .cv-autonomy-queue .btn-row, .cv-revenue-reports .btn-row { flex-wrap: wrap; }
 }
+.cv-panel-autonomy .audit-table th, .cv-panel-revenue .audit-table th { white-space: nowrap; }
