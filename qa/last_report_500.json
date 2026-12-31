@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-31 08:31:44 UTC",
+ "generated": "2026-12-31 08:39:28 UTC",
  "suite": {
   "name": "crevia2-crevibot-qa-500",
   "version": "1.0",
@@ -234,18 +234,18 @@
  },
  "latency": {
   "baseline": {
-   "avg_ms": 0.469,
+   "avg_ms": 0.303,
    "median_ms": 0.3,
    "p95_ms": 0.5,
-   "max_ms": 105.9,
-   "total_ms": 316.2
+   "max_ms": 2.3,
+   "total_ms": 204.3
   },
   "reasoning": {
-   "avg_ms": 0.302,
+   "avg_ms": 0.295,
    "median_ms": 0.2,
-   "p95_ms": 0.7,
-   "max_ms": 13.7,
-   "total_ms": 203.8
+   "p95_ms": 0.6,
+   "max_ms": 11.2,
+   "total_ms": 198.6
   }
  },
  "tools": {
@@ -287,12 +287,12 @@
   "first": {
    "status": "answered",
    "cached": false,
-   "elapsed_ms": 2.4
+   "elapsed_ms": 3.4
   },
   "second": {
    "status": "answered",
    "cached": true,
-   "elapsed_ms": 0.1
+   "elapsed_ms": 0
   },
   "private_first_cached": false,
   "private_second_cached": false,

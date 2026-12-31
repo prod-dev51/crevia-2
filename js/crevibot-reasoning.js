@@ -1496,17 +1496,19 @@
     }
 
     function contextualize(question, history) {
-      if (!history || !history.length) return { used: false, query: null };
+      if (!history || !history.length) return { used: false, strong: false, query: null };
       var lastUser = null;
       for (var i = history.length - 1; i >= 0; i--) {
         if (history[i] && (history[i].role === 'user' || !history[i].role)) { lastUser = history[i].text || ''; break; }
       }
-      if (!lastUser) return { used: false, query: null };
+      if (!lastUser) return { used: false, strong: false, query: null };
       var q = trim(question);
-      var follow = /(^|\s)(그거|그건|그 기능|그럼|그러면|아까|위에|이거|그때|그 글|그 사람|걔|거기|it\b|that\b|this one|one of (those|them)|the same|what about|how about|and\s+(?:what|how|can|is|are|does|do))/i.test(q) ||
-        (q.length < 22 && INTERROGATIVE.test(q));
-      if (!follow) return { used: false, query: null };
-      return { used: true, query: lastUser };
+      var strong = /(^|\s)(그거|그건|그 기능|그럼|그러면|아까|위에|이거|그때|그 글|그 사람|걔|거기|it\b|that\b|this one|one of (those|them)|the same|what about|how about|and\s+(?:what|how|can|is|are|does|do)|그게|그걸|그거야|걔가)/i.test(q);
+      // a short, standalone question (no pronoun) only borrows history when it has no digits/symbols (not a math/date question)
+      var shortFollow = !strong && q.length < 15 && INTERROGATIVE.test(q) && !/[0-9+*/^=?]/.test(q);
+      var follow = strong || shortFollow;
+      if (!follow) return { used: false, strong: false, query: null };
+      return { used: true, strong: strong, query: lastUser };
     }
 
     function handle(question, o) {
@@ -1601,7 +1603,7 @@
 
       // 4) Premise check on both the normalized question and the history-joined query
       var premises = premiseCheck(msg);
-      if (hist.used && hist.query) {
+      if (hist.used && hist.strong && hist.query) {
         var hp = premiseCheck(hist.query + ' ' + msg);
         hp.forEach(function (p) { if (!premises.some(function (x) { return x.id === p.id; })) premises.push(p); });
       }

@@ -12,7 +12,7 @@
 - Added migration `supabase/013_crevibot_reasoning_and_kb.sql` (idempotent, applied twice with no change on the 2nd run): `crevibot_kb.lifecycle_status` (`live | coming_soon | deprecated | historical`) and `source_ref`, 25 new EN/KO KB pairs (50 rows) across every requested topic, corrections for changed/deprecated facts (Crevia Plus discontinued → free + ads, ❌ check mark → mint `Official`, `@` → `»`, `DM/쪽지` → `Messages`), `platform_settings.oauth_configured`, `crevibot_identity.reasoning_engine`, a Reasoning Engine section in `crevibot_system_prompt()`, admin-only `crevibot_reasoning_logs`, and two public read-only RPCs (`get_crevibot_public_kb`, `get_crevibot_public_status`). KB rows 92 → **142** (71 EN / 71 KO); the `crevibot_kb_revisions` history was **preserved and only appended** (101 → 339 rows, nothing deleted).
 - Implemented `js/crevibot-reasoning.js` (`CreviBotReasoning`, `crevibot-reasoning-v1`, pure browser JS, zero deps, no network, no `eval`): adaptive complexity/risk analysis, sub-question splitting, false-premise checks, conversation-history follow-ups, deterministic tools (`kb_search_tool` with an IDF-weighted EN/KO ranker, `math_calc_tool` recursive-descent parser, `datetime_tool`, `unit_convert_tool`, `system_status_tool`, `error_diagnose_tool`, `public_info_tool` honest stub), `verifyAnswer` with bounded retries (max 2), provider-agnostic `ModelRouter` slots (all test-mode stubs, connected:false, cost $0), LRU+TTL cache (public answers only — private/high-risk/history questions are never cached), cost/time caps, dev-message queue hook (local only), admin-approval flag.
 - Built the QA-500+ suite: `qa/questions_500.json` (**674 questions**, EN 343 / KO 331, 20 categories), `qa/gen_questions_500.py`, `qa/run_qa_500.py` (headless Chromium, real `crevibot-core.js` vs `crevibot-reasoning.js`), `qa/kb_snapshot_013.json`, `qa/last_report_500.json`.
-- **Result: Baseline 490/674 (72.70%) vs Reasoning Engine 652/674 (96.74%)**; tools used 58/58 expected (100%); verified 673/674 (99.85%); avg answer time 0.30 ms vs 0.47 ms (in-browser, KB-only, $0); external requests 0; cost $0.
+- **Result: Baseline 490/674 (72.70%) vs Reasoning Engine 652/674 (96.74%)**; tools used 58/58 expected (100%); verified 673/674 (99.85%); avg answer time 0.30 ms vs 0.30 ms (p95 0.6 vs 0.5 ms) (in-browser, KB-only, $0); external requests 0; cost $0.
 - **Weakness, stated plainly:** hallucination-resistance ("features that don't exist") is worse than the baseline — engine 9/30 vs baseline 18/30 — because the relaxed retry + synonym expansion finds loosely-related KB entries. Remaining 1 failure is a ranking miss (account-settings ranked above privacy for "설정에서 계정을 삭제할 수 있어?"). Detailed in §7 with next steps.
 - UI: `crevibot.js` Support (test mode) responses now run through the Reasoning Engine when it returns a verified answer (server test-mode answer remains the fallback) and show a `CreviBot Reasoning Engine` chip, complexity/tools/premise-verification badges, and dated source chips. `sw.js` cache bumped `v7 → v8`.
 
@@ -167,7 +167,7 @@
 | 대화 맥락 사용 | 11/12 (후속 질문) |
 | 관리자 승인 플래그 | 10/10 |
 | 개발자 메시지 큐 적재(로컬) | 26 (미해결/부분 미해결) |
-| 평균 응답 시간(브라우저 내, 캐시 끔) | Baseline 0.47ms(중앙 0.3, p95 0.5, 최대 105.9) / Reasoning 0.30ms(중앙 0.2, p95 0.7, 최대 13.7) |
+| 평균 응답 시간(브라우저 내, 캐시 끔) | Baseline 0.30ms(중앙 0.3, p95 0.5, 최대 2.3) / Reasoning 0.29ms(중앙 0.2, p95 0.6, 최대 11.2) |
 | 비용 | **$0** (양쪽 모두) |
 | 외부 네트워크 요청 | 0 |
 | 콘솔 페이지 에러 | 0 |
