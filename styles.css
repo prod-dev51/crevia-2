@@ -1900,3 +1900,35 @@ button.content-lang-chip.is-active { background: var(--accent-soft); color: var(
 .cv-id-label { font-size: .68rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
 .cv-prompt-text { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .78rem; line-height: 1.5; }
 .cv-identity-card { border-color: var(--accent); }
+
+/* =============================================================================
+ * Signup progress stepper (4 steps: account → email → request → approval)
+ * + account-safe note. Uses the shared light/dark CSS variables.
+ * ========================================================================== */
+.signup-progress { margin: .55rem 0 .8rem; }
+.signup-progress-title { font-size: .74rem; font-weight: 750; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); margin: 0 0 .35rem; }
+.signup-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; }
+.signup-step { display: flex; align-items: flex-start; gap: .6rem; padding: .55rem .7rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2); }
+.signup-step .step-dot { flex: 0 0 auto; width: 1.6rem; height: 1.6rem; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-size: .78rem; font-weight: 800; line-height: 1; border: 1px solid var(--line-strong); background: var(--surface); color: var(--muted); }
+.signup-step .step-body { display: flex; flex-direction: column; gap: .12rem; min-width: 0; }
+.signup-step .step-title { display: flex; align-items: center; gap: .45rem; flex-wrap: wrap; font-size: .9rem; font-weight: 750; color: var(--text); }
+.signup-step .step-state { font-size: .68rem; font-weight: 750; padding: .06rem .45rem; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); white-space: nowrap; }
+.signup-step .step-desc { font-size: .82rem; color: var(--text-2); }
+.signup-step[data-state="done"] { border-color: color-mix(in srgb, var(--ok) 35%, var(--line)); background: var(--ok-soft); }
+.signup-step[data-state="done"] .step-dot { background: var(--ok); border-color: var(--ok); color: var(--surface); }
+.signup-step[data-state="done"] .step-state { border-color: color-mix(in srgb, var(--ok) 35%, transparent); color: var(--ok); }
+.signup-step[data-state="current"] { border-color: var(--accent); background: var(--accent-soft); }
+.signup-step[data-state="current"] .step-dot { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.signup-step[data-state="current"] .step-state { border-color: var(--accent); color: var(--accent-ink); }
+.signup-step[data-state="failed"] { border-color: var(--danger-line); background: var(--danger-soft); }
+.signup-step[data-state="failed"] .step-dot { background: var(--danger); border-color: var(--danger); color: var(--surface); }
+.signup-step[data-state="failed"] .step-state { border-color: var(--danger-line); color: var(--danger); }
+.safe-box strong { display: inline-flex; align-items: center; gap: .3rem; color: var(--accent-ink); }
+html[data-theme="dark"] .safe-box strong { color: var(--accent); }
+.alert .alert-hint { display: inline-block; margin-top: .25rem; font-size: .82rem; opacity: .92; }
+.step-auto-note { margin-top: .2rem; }
+@media (max-width: 480px) {
+  .signup-step { padding: .5rem .55rem; }
+  .signup-step .step-title { gap: .3rem; }
+  .signup-step .step-state { font-size: .64rem; }
+}

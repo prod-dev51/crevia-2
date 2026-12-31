@@ -87,6 +87,7 @@ function errorCode(message: string): { code: string; status: number } {
   if (m.includes('already_has_blog')) return { code: 'already_has_blog', status: 409 };
   if (m.includes('signup_request_already_pending')) return { code: 'signup_request_already_pending', status: 409 };
   if (m.includes('handle_taken')) return { code: 'handle_taken', status: 409 };
+  if (m.includes('handle_reserved')) return { code: 'handle_reserved', status: 409 };
   if (m.includes('invalid_handle')) return { code: 'invalid_handle', status: 400 };
   if (m.includes('signup_closed')) return { code: 'signup_closed', status: 403 };
   if (m.includes('ip_hash_required')) return { code: 'ip_hash_required', status: 400 };
@@ -159,6 +160,8 @@ Deno.serve(async (req: Request) => {
     p_window_seconds: RATE_WINDOW_SECONDS,
   });
   if (rlError) {
+    // Server-side diagnostics only (error code/message — never the IP or any secret).
+    console.error('signup-ip-check: record_ip_rate_limit failed', rlError.code ?? '', rlError.message ?? '');
     return json({ error: 'rate_limit_unavailable' }, 503, cors);
   }
   if (rl && (rl as { blocked?: boolean }).blocked) {

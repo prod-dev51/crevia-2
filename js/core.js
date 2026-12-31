@@ -178,7 +178,7 @@
       admin: ['Admin', 'info'], user: ['Member', 'neutral']
     };
     var m = map[status] || [String(status || 'unknown'), 'neutral'];
-    return C2.badge(m[0], m[1]);
+    return C2.badge(C2.t('status.' + status, m[0]), m[1]);
   };
 
   C2.initials = function (name) {
@@ -308,15 +308,15 @@
 
   C2.authErrMsg = function (msg) {
     var m = String(msg || '').toLowerCase();
-    if (m.indexOf('invalid login credentials') >= 0) return 'Email or password is incorrect.';
-    if (m.indexOf('email not confirmed') >= 0) return 'Please verify your email first — check your inbox for the verification link.';
-    if (m.indexOf('already registered') >= 0 || m.indexOf('user_already_exists') >= 0) return 'That email is already registered. Try signing in instead.';
-    if (m.indexOf('password should be at least') >= 0 || m.indexOf('weak_password') >= 0) return 'Password must be at least 8 characters.';
-    if (m.indexOf('rate limit') >= 0 || m.indexOf('too many') >= 0) return 'Too many attempts — please wait a minute and try again.';
-    if (m.indexOf('invalid email') >= 0 || m.indexOf('unable to validate email') >= 0) return 'Please enter a valid email address.';
-    if (m.indexOf('provider is not enabled') >= 0 || m.indexOf('unsupported provider') >= 0) return 'This sign-in provider is not enabled on the project yet.';
-    if (m.indexOf('auth session missing') >= 0) return 'Your session has expired. Please sign in again.';
-    return msg || 'Something went wrong. Please try again.';
+    if (m.indexOf('invalid login credentials') >= 0) return t('auth.error.invalidCredentials', 'Email or password is incorrect.');
+    if (m.indexOf('email not confirmed') >= 0) return t('auth.error.emailNotConfirmed', 'Please verify your email first — check your inbox for the verification link.');
+    if (m.indexOf('already registered') >= 0 || m.indexOf('user_already_exists') >= 0) return t('auth.error.alreadyRegistered', 'That email is already registered. Try signing in instead.');
+    if (m.indexOf('password should be at least') >= 0 || m.indexOf('weak_password') >= 0) return t('auth.error.weakPassword', 'Password must be at least 8 characters.');
+    if (m.indexOf('rate limit') >= 0 || m.indexOf('too many') >= 0) return t('auth.error.rateLimited', 'Too many attempts — please wait a minute and try again.');
+    if (m.indexOf('invalid email') >= 0 || m.indexOf('unable to validate email') >= 0) return t('auth.error.invalidEmail', 'Please enter a valid email address.');
+    if (m.indexOf('provider is not enabled') >= 0 || m.indexOf('unsupported provider') >= 0) return t('auth.error.providerNotEnabled', 'This sign-in provider is not enabled on the project yet.');
+    if (m.indexOf('auth session missing') >= 0) return t('auth.error.sessionExpired', 'Your session has expired. Please sign in again.');
+    return msg || t('auth.error.generic', 'Something went wrong. Please try again.');
   };
 
   C2.rpcErrMsg = function (msg) {
@@ -358,23 +358,35 @@
     return m || 'Something went wrong.';
   };
 
+  // Friendly member-facing text for every signup/approval error code (EN / KO via i18n).
+  // Raw developer codes are never shown in the UI (only kept as a data-error-code attribute).
   C2.signupErrMsg = function (code, payload) {
     var c = String(code || '');
-    if (c === 'handle_taken') return 'That handle is already taken — try another.';
-    if (c === 'invalid_handle') return 'Handles are 3–24 characters: lowercase letters, numbers, and underscores only.';
-    if (c === 'signup_closed') return 'Beta signups are currently closed. Please use Contact Support to ask the admin.';
-    if (c === 'signup_request_already_pending') return 'You already have a pending request.';
-    if (c === 'already_has_blog') return 'This account already has a blog.';
-    if (c === 'account_suspended') return 'This account cannot submit requests right now.';
-    if (c === 'rate_limited') {
-      var mins = payload && payload.retry_after_seconds ? Math.max(1, Math.ceil(payload.retry_after_seconds / 60)) : null;
-      return 'Too many requests from this network — try again' + (mins ? ' in about ' + mins + ' min' : ' later') + '.';
+    var mins = payload && payload.retry_after_seconds ? Math.max(1, Math.ceil(payload.retry_after_seconds / 60)) : null;
+    switch (c) {
+      case 'handle_taken': return t('signup.error.handle_taken', 'That handle is already taken — please try another one.');
+      case 'handle_reserved': return t('signup.error.handle_reserved', 'That handle is reserved by Crevia. Please pick another one.');
+      case 'invalid_handle': return t('signup.error.invalid_handle', 'Handles are 3–24 characters using lowercase letters, numbers and underscores only.');
+      case 'signup_closed': return t('signup.error.signup_closed', 'Beta signups are paused right now. Please use Contact Support to ask the admin.');
+      case 'signup_request_already_pending': return t('signup.error.signup_request_already_pending', 'You already have a request waiting for review.');
+      case 'already_has_blog': return t('signup.error.already_has_blog', 'This account already has a blog.');
+      case 'account_suspended': return t('signup.error.account_suspended', 'This account can’t send requests right now.');
+      case 'rate_limited':
+        return mins
+          ? t('signup.error.rate_limitedMins', 'Too many requests from this network — please try again in about {mins} min.', { mins: mins })
+          : t('signup.error.rate_limited', 'Too many requests from this network. Please try again a little later.');
+      case 'rate_limit_unavailable': return t('signup.error.rate_limit_unavailable', 'The signup check service is briefly unavailable. Your account is safe — please try sending the approval request again in a moment.');
+      case 'server_not_configured': return t('signup.error.server_not_configured', 'The signup service is not fully set up yet. Please contact the admin.');
+      case 'ip_unavailable': return t('signup.error.ip_unavailable', 'We couldn’t read your connection address for the abuse check. Please try again.');
+      case 'edge_unreachable':
+      case 'network_error': return t('signup.error.network', 'Couldn’t reach the signup service. Check your connection and try again.');
+      case 'not_authenticated': return t('signup.error.not_authenticated', 'Your sign-in has expired. Please sign in again.');
+      case 'profile_not_found': return t('signup.error.profile_not_found', 'We couldn’t load your account. Please refresh and try again.');
+      case 'save_unconfirmed': return t('signup.error.save_unconfirmed', 'We couldn’t confirm that your request was saved. Please check again in a moment — your entries are kept.');
+      case 'server_error':
+      case 'server': return t('signup.error.server', 'The signup service had a temporary problem. Please try again in a moment.');
+      default: return t('signup.error.generic', 'We couldn’t send your approval request. Please try again in a moment.');
     }
-    if (c === 'server_not_configured') return 'The signup service is deployed but not configured yet (IP_HASH_SECRET missing). Please contact the admin.';
-    if (c === 'ip_unavailable') return 'Could not read your network address for the abuse check. Please try again.';
-    if (c === 'edge_unreachable' || c === 'network_error') return 'Could not reach the signup service. Check your connection and try again.';
-    if (c === 'server_error') return 'The signup service hit a server error. Please try again or use Contact Support.';
-    return 'Signup request failed: ' + c;
   };
 
   /* ----------------------------------------------------------- app URL / nav */
@@ -444,7 +456,9 @@
     st.isAdmin = false; st.entitlements = null; st.usage = null; st.tickets = [];
     st.adConfig = null;
     st.contextUserId = null; st.suspendedNote = null; st.wizardDraft = null; st.wizardError = null;
-    st.requestError = null; st.requestNotice = null;
+    st.requestError = null; st.requestNotice = null; st.requestDraft = null; st.requestSubmitting = false;
+    st.signupCheckedAt = 0;
+    try { sessionStorage.removeItem('crevia2_req_draft'); } catch (e) { /* ignore */ }
     st.admin.memberPanel = null; st.admin.flash = null;
     st.settings.sheet = null;
     st.blogPanel = null; st.blogData = null;
@@ -764,11 +778,11 @@
 
   C2.ticketHtml = function (tk) {
     var reply = tk.admin_reply
-      ? '<div class="ticket-reply"><p class="ticket-reply-label">Admin reply · ' + C2.timeHtml(tk.replied_at) + '</p><p class="pre-wrap">' + esc(tk.admin_reply) + '</p></div>'
+      ? '<div class="ticket-reply"><p class="ticket-reply-label">' + esc(t('support.adminReply', 'Admin reply')) + ' · ' + C2.timeHtml(tk.replied_at) + '</p><p class="pre-wrap">' + esc(tk.admin_reply) + '</p></div>'
       : '';
     return '<article class="ticket" data-ticket-id="' + esc(tk.id) + '">' +
-      '<header class="ticket-head"><h4>' + esc(tk.subject) + '</h4><span class="ticket-badges">' + C2.statusBadge(tk.status) + ' ' + C2.badge(tk.category, 'neutral') + '</span></header>' +
-      '<p class="ticket-meta">Sent ' + C2.timeHtml(tk.created_at) + '</p>' +
+      '<header class="ticket-head"><h4>' + esc(tk.subject) + '</h4><span class="ticket-badges">' + C2.statusBadge(tk.status) + ' ' + C2.badge(t('support.cat.' + tk.category, tk.category), 'neutral') + '</span></header>' +
+      '<p class="ticket-meta">' + esc(t('support.sent', 'Sent')) + ' ' + C2.timeHtml(tk.created_at) + '</p>' +
       '<p class="pre-wrap ticket-msg">' + esc(tk.message) + '</p>' + reply + '</article>';
   };
 
@@ -778,25 +792,25 @@
     var preset = st.settings.supportPreset || {};
     var category = opts.category || preset.category || 'general';
     var subject = opts.subject != null ? opts.subject : (preset.subject || '');
-    var cats = [['general', 'General'], ['account', 'Account'], ['bug', 'Bug'], ['feature', 'Feature request'], ['billing', 'Billing'], ['abuse', 'Abuse'], ['other', 'Other']];
+    var cats = ['general', 'account', 'bug', 'feature', 'billing', 'abuse', 'other'];
     var options = cats.map(function (c) {
-      return '<option value="' + c[0] + '"' + (c[0] === category ? ' selected' : '') + '>' + esc(c[1]) + '</option>';
+      return '<option value="' + c + '"' + (c === category ? ' selected' : '') + '>' + esc(t('support.cat.' + c, c)) + '</option>';
     }).join('');
     var tickets = st.tickets || [];
     return '<section class="card support-card" id="support-section" aria-labelledby="support-title">' +
-      '<div class="card-head"><div><p class="eyebrow">Contact Support</p><h2 id="support-title">Send a message to the admin</h2></div>' + C2.badge('Admin inbox', 'info') + '</div>' +
-      '<p class="muted small">Works in every account state — pending, rejected and suspended members can reach the admin here.</p>' +
+      '<div class="card-head"><div><p class="eyebrow">' + esc(t('support.eyebrow', 'Contact Support')) + '</p><h2 id="support-title">' + esc(t('support.title', 'Send a message to the admin')) + '</h2></div>' + C2.badge(t('support.badge', 'Admin inbox'), 'info') + '</div>' +
+      '<p class="muted small">' + esc(t('support.intro', 'Works in every account state — pending, rejected and suspended members can reach the admin here.')) + '</p>' +
       C2.alertHtml('ok', opts.flashOk) + C2.alertHtml('danger', opts.flashErr) +
       '<form data-form="support-ticket" class="form" novalidate>' +
         '<div class="field-row">' +
-          '<label class="field field-cat"><span class="label">Category</span><select class="input" name="category" id="support-category">' + options + '</select></label>' +
-          '<label class="field grow"><span class="label">Subject</span><input class="input" name="subject" id="support-subject" type="text" maxlength="200" required value="' + esc(subject) + '" placeholder="Short summary"></label>' +
+          '<label class="field field-cat"><span class="label">' + esc(t('support.category', 'Category')) + '</span><select class="input" name="category" id="support-category">' + options + '</select></label>' +
+          '<label class="field grow"><span class="label">' + esc(t('support.subject', 'Subject')) + '</span><input class="input" name="subject" id="support-subject" type="text" maxlength="200" required value="' + esc(subject) + '" placeholder="' + esc(t('support.subjectPh', 'Short summary')) + '"></label>' +
         '</div>' +
-        '<label class="field"><span class="label">Message</span><textarea class="input" name="message" id="support-message" rows="4" maxlength="5000" required placeholder="How can we help?"></textarea></label>' +
-        '<div class="btn-row"><button class="btn primary" type="submit">Send to admin</button><span class="help">The admin notification inbox is notified immediately. Replies appear below.</span></div>' +
+        '<label class="field"><span class="label">' + esc(t('support.message', 'Message')) + '</span><textarea class="input" name="message" id="support-message" rows="4" maxlength="5000" required placeholder="' + esc(t('support.messagePh', 'How can we help?')) + '"></textarea></label>' +
+        '<div class="btn-row"><button class="btn primary" type="submit">' + esc(t('support.send', 'Send to admin')) + '</button><span class="help">' + esc(t('support.sendHint', 'The admin notification inbox is notified immediately. Replies appear below.')) + '</span></div>' +
       '</form>' +
-      '<div class="ticket-history"><h3>Your tickets <span class="count-pill">' + tickets.length + '</span></h3>' +
-        (tickets.length ? tickets.map(C2.ticketHtml).join('') : '<p class="empty">No tickets yet.</p>') +
+      '<div class="ticket-history"><h3>' + esc(t('support.yourTickets', 'Your tickets')) + ' <span class="count-pill">' + tickets.length + '</span></h3>' +
+        (tickets.length ? tickets.map(C2.ticketHtml).join('') : '<p class="empty">' + esc(t('support.empty', 'No tickets yet.')) + '</p>') +
       '</div>' +
     '</section>';
   };
@@ -1014,16 +1028,17 @@
   C2.actions['refresh-context'] = async function () {
     try {
       await C2.loadContext();
-      C2.toast('Status refreshed');
+      C2.state.signupCheckedAt = Date.now();
+      C2.toast(t('access.statusRefreshed', 'Status refreshed'));
       await C2.render();
-    } catch (e) { C2.toast('Could not refresh: ' + (e.message || e), 'danger'); }
+    } catch (e) { C2.toast(t('access.statusRefreshFailed', 'Could not refresh: {msg}', { msg: (e.message || e) }), 'danger'); }
   };
 
   C2.actions['signout'] = async function () {
     var st = C2.state;
     try { await st.sb.auth.signOut(); } catch (e) { /* ignore network errors */ }
     C2.resetContext();
-    C2.toast('Signed out');
+    C2.toast(t('auth.signedOutToast', 'Signed out'));
     C2.redirectTo('/');
     await C2.render();
   };
@@ -1034,12 +1049,12 @@
     var category = form.elements.category.value || 'general';
     var message = (form.elements.message.value || '').trim();
     var flash = document.getElementById('support-flash');
-    if (subject.length < 1) { C2.toast('Please add a subject', 'danger'); form.elements.subject.focus(); return; }
-    if (message.length < 1) { C2.toast('Please write a message', 'danger'); form.elements.message.focus(); return; }
+    if (subject.length < 1) { C2.toast(t('support.errSubject', 'Please add a subject'), 'danger'); form.elements.subject.focus(); return; }
+    if (message.length < 1) { C2.toast(t('support.errMessage', 'Please write a message'), 'danger'); form.elements.message.focus(); return; }
     var btn = form.querySelector('button[type=submit]');
-    if (btn) { btn.disabled = true; btn.textContent = 'Sending…'; }
+    if (btn) { btn.disabled = true; btn.textContent = t('support.sending', 'Sending…'); }
     var res = await C2.submitSupportTicket(subject, category, message);
-    if (btn) { btn.disabled = false; btn.textContent = 'Send to admin'; }
+    if (btn) { btn.disabled = false; btn.textContent = t('support.send', 'Send to admin'); }
     if (res.error) {
       var msg = C2.rpcErrMsg(res.error.message || '');
       if (/row-level security|permission denied/i.test(String(res.error.message || ''))) {
@@ -1051,8 +1066,8 @@
     }
     await C2.reloadMyTickets();
     st.settings.supportPreset = null;
-    st.supportFlash = 'Ticket sent — the admin inbox has been notified.';
-    C2.toast('Ticket sent to the admin inbox');
+    st.supportFlash = t('support.sentFlash', 'Ticket sent — the admin inbox has been notified.');
+    C2.toast(t('support.sentToast', 'Ticket sent to the admin inbox'));
     await C2.rerenderKeepScroll();
   };
 
@@ -1147,7 +1162,7 @@
     }
     if (!params.has('code') && !next && !hasLang) return;
     if (next === 'reset-password') { st.recovery = true; }
-    if (next === 'verified') { st.verifyNotice = 'Your email is verified. Welcome to Crevia 2.0!'; }
+    if (next === 'verified') { st.verifyNotice = t('auth.verifyWelcomeToast', 'Your email is verified. Welcome to Crevia 2.0!'); }
     try { history.replaceState(null, '', location.pathname + (location.hash || '#/')); } catch (e) { /* ignore */ }
     if (next === 'reset-password') {
       if (location.hash !== '#/reset-password') location.hash = '/reset-password';
