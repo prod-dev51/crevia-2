@@ -1172,13 +1172,34 @@
       var badgeHtml = isVerifiedAccount ? officialBadge() : '';
       var chipHtml = isOfficial ? '<span class="cv-official-chip" data-official-chip="1">' + ico(isGuardian ? 'shield-check' : 'bot', 14) + '<span>' + esc(t('guardian.officialChip', 'Official AI-operated')) + '</span></span>' : '';
 
-      var cover = isGuardian
+      var cover = isGuardian && !blog.cover_url
         ? '<div class="blog-cover public-cover gd-cover" aria-hidden="true"></div>'
-        : ((C2.blog && C2.blog.coverHtml) ? C2.blog.coverHtml(blog.cover_url || '', 'mint') : '<div class="blog-cover public-cover" aria-hidden="true"></div>');
+        : ((C2.blog && C2.blog.coverHtml) ? C2.blog.coverHtml(blog.cover_url || '', (blog.theme_bg || 'mint')) : '<div class="blog-cover public-cover" aria-hidden="true"></div>');
+      // 021: the AI's own theme (background · accent) and layout apply to the official blog only when changed from the default (mint · feed).
+      var spThemeBg = (blog.theme_bg || 'mint');
+      var spThemeAc = (blog.theme_accent || 'mint');
+      var spThemeClass = (spThemeBg !== 'mint' || spThemeAc !== 'mint') ? (' blog-bg-' + esc(spThemeBg) + ' blog-accent-' + esc(spThemeAc)) : '';
+      var spViewMode = (blog.default_view_mode === 'list' || blog.default_view_mode === 'album') ? blog.default_view_mode : 'feed';
       var cardOpts = { handle: handle, ownerId: prof.id, isOwner: false, canBookmark: !!(st.session && st.profile && st.profile.status === 'active') };
       var pinnedSection = (C2.composer && C2.composer.pinnedSectionHtml) ? C2.composer.pinnedSectionHtml(pinned, cardOpts) : '';
-      var postsSection = (C2.blog && C2.blog.postsHtml) ? C2.blog.postsHtml(feed, 'feed', cardOpts) : '';
+      var postsSection = (C2.blog && C2.blog.postsHtml) ? C2.blog.postsHtml(feed, spViewMode, cardOpts) : '';
       if (!feed.length) postsSection = '';
+
+      // 021: optional public history fold — only when public_history_enabled = true; one-language summaries only.
+      var pubHist = [];
+      if (isOfficial) {
+        try {
+          var phR = await st.sb.rpc('get_ai_profile_history_public', { p_ai_key: roleKey, p_limit: 5 });
+          if (!phR.error && phR.data && phR.data.enabled && Array.isArray(phR.data.entries)) pubHist = phR.data.entries;
+        } catch (e) { pubHist = []; }
+        if (seq !== st.renderSeq) return;
+      }
+      var histHtml = '';
+      if (pubHist.length) {
+        histHtml = '<details class="card cv-official-history cv-sp-history-fold" data-official-history="1"><summary>' + ico('history', 15) + ' ' + esc(L('Recent profile history', '최근 프로필 기록')) + '</summary><ul class="cv-sp-history-list">' + pubHist.map(function (e) {
+          return '<li data-history-field="' + esc(e.field) + '"><span>' + esc(isKo() ? (e.summary_ko || e.summary_en || '') : (e.summary_en || e.summary_ko || '')) + '</span> <span class="cv-sp-history-date">' + esc(C2.fmtDate(e.at)) + '</span></li>';
+        }).join('') + '</ul></details>';
+      }
 
       var scheduledHtml = '';
       if (st.isAdmin && st.cvOfficial && st.cvOfficial.scheduled.length) {
@@ -1222,8 +1243,8 @@
         (isGuardian ? '' : '<button type="button" class="btn small" data-action="crevibot-open">' + ico('bot', 15) + '<span>' + esc(L('Ask CreviBot', 'CreviBot에게 묻기')) + '</span></button>') +
         '</div>';
 
-      var html = '<section class="stack blog-page cv-official-page' + (isGuardian ? ' gd-page cv-guardian-page' : '') + '" data-official-page="1" data-official-role="' + esc(role || 'none') + '">' +
-        header + crossLinks + pinnedSection + postsSection + scheduledHtml + empty + footButtons +
+      var html = '<section class="stack blog-page cv-official-page' + (isGuardian ? ' gd-page cv-guardian-page' : '') + spThemeClass + '" data-official-page="1" data-official-role="' + esc(role || 'none') + '" data-sp-theme="' + esc(spThemeBg + '/' + spThemeAc) + '" data-sp-view="' + esc(spViewMode) + '">' +
+        header + crossLinks + histHtml + pinnedSection + postsSection + scheduledHtml + empty + footButtons +
       '</section>';
       C2.setMain(html);
 
@@ -1303,10 +1324,11 @@
     ['qa', 'QA Report', 'shield-check'],
     ['autonomy', 'Autonomy', 'activity', '자율 실행'],
     ['life', 'Life & Room', 'home', '자율 생활'],
+    ['selfprofile', 'Self Profile', 'square-pen', 'AI 자기 관리'],
     ['revenue', 'Revenue', 'chart-line', '수익 관리']
   ];
 
-  var cva = C2.crevibotAdmin = { sub: 'overview', data: null, kb: [], kbEdit: null, kbHistory: null, queue: [], feedback: null, qa: [], flash: null, error: null, loadedSub: null, identity: null, systemPrompt: '', rewarded: null, aiProfiles: null, translation: null, autonomy: null, revenue: null,
+  var cva = C2.crevibotAdmin = { sub: 'overview', data: null, kb: [], kbEdit: null, kbHistory: null, queue: [], feedback: null, qa: [], flash: null, error: null, loadedSub: null, identity: null, systemPrompt: '', rewarded: null, aiProfiles: null, translation: null, autonomy: null, revenue: null, selfProfile: null,
     resident: { topics: [], creatives: [], exportInfo: null, loaded: false, dev: { messages: [], summary: {}, replyTo: null }, actionLogs: [] } };
 
   var AUTO_TOPICS = [
@@ -1431,6 +1453,10 @@
       var rvr = await sb.rpc('admin_revenue_dashboard', { p_month: null });
       if (rvr.error) throw rvr.error;
       cva.revenue = rvr.data || null;
+    } else if (sub === 'selfprofile') {
+      var spr = await sb.rpc('admin_ai_profile_overview');
+      if (spr.error) throw spr.error;
+      cva.selfProfile = spr.data || null;
     } else if (sub === 'life') {
       if (C2.crevibotLifeAdmin && C2.crevibotLifeAdmin.load) await C2.crevibotLifeAdmin.load();
     }
@@ -1566,6 +1592,7 @@
     else if (cva.sub === 'autonomy') body = autonomyHtml();
     else if (cva.sub === 'life') body = (C2.crevibotLifeAdmin && C2.crevibotLifeAdmin.html) ? C2.crevibotLifeAdmin.html() : '';
     else if (cva.sub === 'revenue') body = revenueHtml();
+    else if (cva.sub === 'selfprofile') body = selfProfileHtml();
     else if (cva.sub === 'kb') body = kbHtml();
     else if (cva.sub === 'feedback') body = feedbackHtml();
     else if (cva.sub === 'queue') body = queueHtml();
@@ -2292,12 +2319,18 @@
     ['contact_developer', 'Contact the developer', '개발자에게 연락'],
     ['explore_interest', 'Explore interests', '관심사 탐색'],
     ['plan_activity', 'Plan an activity', '활동 계획 세우기'],
-    ['rest_skip', 'Rest (skip this tick)', '휴식 (이번 턴 건너뛰기)']
+    ['rest_skip', 'Rest (skip this tick)', '휴식 (이번 턴 건너뛰기)'],
+    ['review_profile', 'Review own profile (keep or propose)', '내 프로필 점검 (유지 또는 제안)'],
+    ['propose_profile_change', 'Propose a profile change (approval)', '프로필 변경 제안 (승인 필요)'],
+    ['keep_design', 'Keep the current design', '기존 디자인 유지']
   ];
 
   function autonomyActionLabel(k) {
-    for (var i = 0; i < AUTONOMY_ACTIONS.length; i++) if (AUTONOMY_ACTIONS[i][0] === k) return isKo() ? AUTONOMY_ACTIONS[i][2] : AUTONOMY_ACTIONS[i][1];
-    return k || '—';
+    var raw = String(k || '');
+    var base = raw.split(':')[0];
+    var arg = raw.indexOf(':') >= 0 ? raw.slice(raw.indexOf(':') + 1) : '';
+    for (var i = 0; i < AUTONOMY_ACTIONS.length; i++) if (AUTONOMY_ACTIONS[i][0] === base) return (isKo() ? AUTONOMY_ACTIONS[i][2] : AUTONOMY_ACTIONS[i][1]) + (arg ? ' · ' + arg : '');
+    return raw || '—';
   }
 
   function autonomyTriggerLabel(tr) {
@@ -2405,7 +2438,7 @@
         '<label class="field grow"><span class="label">' + esc(L('Daily activity tokens', '일일 활동 토큰')) + ' <code>daily_activity_tokens</code></span><input class="input" type="number" name="daily_activity_tokens" min="0" max="10000000" step="1000" value="' + esc(c.daily_activity_tokens) + '"></label>' +
       '</div>' +
       '<p class="help">' + esc(L('This activity budget is completely separate from the member chat usage limits (member_daily_tokens etc.). Over budget → paid activity stops automatically (blocked_budget).', '이 활동 예산은 회원용 채팅 사용량 한도(member_daily_tokens 등)와 완전히 별개예요. 예산을 넘으면 유료 활동은 자동으로 멈춰요(blocked_budget).')) + '</p>' +
-      '<fieldset class="fieldset cv-autonomy-actions"><legend>' + esc(L('Allowed actions (choose from 10)', '허용 행동 (10종 중 선택)')) + '</legend>' + actionChecks + '</fieldset>' +
+      '<fieldset class="fieldset cv-autonomy-actions"><legend>' + esc(L('Allowed actions (choose from ' + AUTONOMY_ACTIONS.length + ')', '허용 행동 (' + AUTONOMY_ACTIONS.length + '종 중 선택)')) + '</legend>' + actionChecks + '</fieldset>' +
       '<div class="btn-row"><button type="submit" class="btn primary" data-autonomy-save="' + esc(aiKey) + '">' + esc(L('Save settings', '설정 저장')) + '</button>' +
       '<span class="help">' + esc(L('admin_autonomy_update_config() · is_admin() only · audited', 'admin_autonomy_update_config() · is_admin() 전용 · 감사 기록')) + '</span></div>' +
     '</form>';
@@ -2612,6 +2645,357 @@
       '<div class="card cv-revenue-summary"><div class="card-head"><div><p class="eyebrow">' + esc(L('Revenue month (UTC)', '수익 기준 월 (UTC)')) + '</p><h2>' + esc(L('Developer revenue dashboard', '개발자 수익 대시보드')) + ' · ' + esc(d.month || '') + '</h2></div>' + C2.badge(L('Mock data · $0 ads', '모의 데이터 · 광고 $0'), 'info') + '</div>' + statGrid + '</div>' +
       ownerCard + econCard + basisCard + budgetForm + reportsCard + entriesCard + '</div>';
   }
+
+  /* ===========================================================================
+   * 021 · Official AI self-profile management (CreviBot · Guardian) — admin tab
+   *   admin_ai_profile_overview / update_permissions / apply_change /
+   *   suggest_change / decide_suggestion / revert_change   (all is_admin only)
+   *   Mock test mode only: $0 · no paid AI / image API · nothing generated by AI.
+   * =========================================================================== */
+
+  var SELF_PROFILE_FIELDS = [
+    ['bio', 'Self-introduction (bio)', '자기소개 (bio)'],
+    ['blog_name', 'Blog name', '블로그 이름'],
+    ['avatar', 'Profile photo', '프로필 사진'],
+    ['cover', 'Cover image', '커버 이미지'],
+    ['theme', 'Background & theme', '배경 · 테마'],
+    ['categories', 'Categories', '카테고리'],
+    ['pin_posts', 'Pinned posts', '게시글 고정'],
+    ['layout', 'Blog layout', '블로그 레이아웃']
+  ];
+
+  var SP_MOCK_VALUES = {
+    bio: { en: '(mock proposal) A short, fresh self-introduction.', ko: '(모의 제안) 짧고 새로운 자기소개예요.' },
+    blog_name: { name: 'Mock Test Blog' },
+    avatar: { default_avatar_key: 'bee-honey' },
+    cover: { cover_url: 'preset:honey' },
+    theme: { theme_bg: 'cream', theme_accent: 'sage' },
+    categories: { add: [{ name_en: 'Mock Notes', name_ko: '모의 메모' }] },
+    pin_posts: { pinned: [] },
+    layout: { default_view_mode: 'list' }
+  };
+
+  function spFieldLabel(f) {
+    var k = String(f || '');
+    if (k === 'keep_current') return L('Keep current design', '기존 디자인 유지');
+    for (var i = 0; i < SELF_PROFILE_FIELDS.length; i++) if (SELF_PROFILE_FIELDS[i][0] === k) return isKo() ? SELF_PROFILE_FIELDS[i][2] : SELF_PROFILE_FIELDS[i][1];
+    return k || '—';
+  }
+
+  function spStatusMeta(s) {
+    var map = {
+      applied: [L('Applied', '반영됨'), 'ok'],
+      pending_approval: [L('Pending approval', '승인 대기'), 'warn'],
+      rejected: [L('Rejected', '반려됨'), 'neutral'],
+      reverted: [L('Reverted', '되돌림'), 'neutral'],
+      skipped_no_need: [L('Skipped — no change', '생략 — 변경 없음'), 'neutral'],
+      duplicate_ignored: [L('Duplicate ignored', '중복 차단'), 'neutral'],
+      cooldown_blocked: [L('Cooldown blocked', '쿨다운 차단'), 'warn'],
+      blocked_immutable: [L('Immutable — blocked', '불변 필드 — 차단'), 'danger'],
+      blocked_budget: [L('Budget blocked', '예산 차단'), 'warn'],
+      blocked_kill_switch: [L('Kill switch blocked', '킬 스위치 차단'), 'danger'],
+      blocked_disabled: [L('Disabled — blocked', '비활성 — 차단'), 'neutral'],
+      blocked_permission: [L('Permission blocked', '권한 차단'), 'danger'],
+      blocked_monthly_limit: [L('Monthly limit blocked', '월 한도 차단'), 'warn'],
+      invalid_value: [L('Invalid value', '값 오류'), 'danger']
+    };
+    return map[s] || [String(s || '—'), 'neutral'];
+  }
+
+  function spSourceLabel(s) {
+    if (s === 'self_ai') return L('AI proposal (mock)', 'AI 제안 (모의)');
+    if (s === 'admin_approved_suggestion') return L('Approved AI proposal', 'AI 제안 승인');
+    if (s === 'admin_manual') return L('Admin action', '관리자 작업');
+    if (s === 'mock_test') return L('Mock test', '모의 테스트');
+    return String(s || '—');
+  }
+
+  function spValText(v) {
+    if (v === null || v === undefined) return '—';
+    var s;
+    if (typeof v === 'string') s = v;
+    else { try { s = JSON.stringify(v); } catch (e) { s = String(v); } }
+    return s.length > 120 ? s.slice(0, 117) + '…' : s;
+  }
+
+  function spOldNew(oldV, newV) {
+    return '<span class="cv-sp-value" data-sp-old="1">' + esc(spValText(oldV)) + '</span>' +
+      '<span class="cv-sp-arrow" aria-hidden="true">→</span>' +
+      '<span class="cv-sp-value" data-sp-new="1">' + esc(spValText(newV)) + '</span>';
+  }
+
+  function spRowActions(h) {
+    var f = String(h.field || '');
+    if (h.status === 'pending_approval') {
+      return '<span class="cv-sp-row-actions">' +
+        '<button type="button" class="btn small primary" data-action="cv-selfprofile-decide" data-id="' + esc(h.id) + '" data-decision="approve" data-sp-approve="' + esc(h.id) + '">' + ico('check', 13) + '<span>' + esc(L('Approve', '승인')) + '</span></button>' +
+        '<button type="button" class="btn small danger" data-action="cv-selfprofile-decide" data-id="' + esc(h.id) + '" data-decision="reject" data-sp-reject="' + esc(h.id) + '">' + ico('x', 13) + '<span>' + esc(L('Reject', '반려')) + '</span></button></span>';
+    }
+    if (h.status === 'applied' && !h.revert_of && SELF_PROFILE_FIELDS.some(function (x) { return x[0] === f; })) {
+      return '<span class="cv-sp-row-actions"><button type="button" class="btn small" data-action="cv-selfprofile-revert" data-id="' + esc(h.id) + '" data-sp-revert="' + esc(h.id) + '">' + ico('refresh-cw', 13) + '<span>' + esc(L('Revert', '되돌리기')) + '</span></button></span>';
+    }
+    return '—';
+  }
+
+  function selfProfileAiCard(ai) {
+    var key = ai.ai_key;
+    var p = ai.permissions || {};
+    var prof = ai.profile || {};
+    var b = ai.budget || {};
+    var c = ai.counts || {};
+    var isGd = key === 'guardian';
+    var allowed = Array.isArray(p.allowed_fields) ? p.allowed_fields : [];
+    var imm = Array.isArray(p.immutable_fields) ? p.immutable_fields : [];
+    var eff = Number(p.effective_month_count || 0);
+    var maxm = Number(p.max_changes_per_month || 8);
+    var nextMap = ai.next_allowed_at || {};
+
+    var fieldChecks = SELF_PROFILE_FIELDS.map(function (f) {
+      var on = allowed.indexOf(f[0]) >= 0 ? ' checked' : '';
+      return '<label class="cv-sp-check"><input type="checkbox" name="allowed_field" value="' + esc(f[0]) + '"' + on + '> <span>' + esc(isKo() ? f[2] : f[1]) + ' <code>' + esc(f[0]) + '</code></span></label>';
+    }).join('');
+
+    var stats = '<div class="stat-grid">' +
+      cvStat('data-sp-stat="month"', L('Changes this month', '이번 달 변경'), fmtNum(eff) + ' / ' + fmtNum(maxm), L('UTC month ', 'UTC 기준 ') + esc(p.count_month || '')) +
+      cvStat('data-sp-stat="pending"', L('Pending suggestions', '대기 제안'), fmtNum(c.pending || 0), L('approval needed', '승인 필요')) +
+      cvStat('data-sp-stat="image-budget"', L('Image budget left', '남은 이미지 예산'), cvUsd(b.remaining_image_usd, 2), L('spent ', '지출 ') + cvUsd(p.spent_image_usd, 4)) +
+      cvStat('data-sp-stat="activity-budget"', L('Activity budget left', '남은 활동 예산'), cvUsd(b.remaining_activity_usd, 2), L('monthly ', '월간 ') + cvUsd(b.monthly_activity_budget_usd, 2)) +
+      cvStat('data-sp-stat="history"', L('History · memory', '이력 · 기억'), fmtNum(c.history_total || 0) + ' · ' + fmtNum((ai.memory || []).length), L('long-term memory log', '장기 기억 기록')) +
+      '</div>';
+
+    var nextChips = SELF_PROFILE_FIELDS.map(function (f) {
+      var nx = nextMap[f[0]];
+      if (!nx) return '';
+      return '<span class="cv-sp-mini" data-sp-next="' + esc(f[0]) + '">' + esc(spFieldLabel(f[0])) + ': ' + esc(C2.fmtDate(nx)) + '</span>';
+    }).filter(Boolean).join(' · ');
+    var nextLine = nextChips
+      ? '<p class="cv-sp-mini" data-sp-next-line="1">' + ico('clock', 12) + ' ' + esc(L('Next allowed change per field (cooldown): ', '항목별 다음 변경 가능 시각 (쿨다운): ')) + nextChips + '</p>'
+      : '<p class="cv-sp-mini" data-sp-next-line="1">' + ico('clock', 12) + ' ' + esc(L('No cooldown active — every allowed field can change now.', '쿨다운 없음 — 허용된 항목은 지금 바꿀 수 있어요.')) + '</p>';
+
+    var configForm = '<form class="form cv-sp-form" data-form="cv-selfprofile-config" data-sp-form="' + esc(key) + '" novalidate>' +
+      '<input type="hidden" name="ai_key" value="' + esc(key) + '">' +
+      '<div class="card-head"><div><p class="eyebrow">' + esc(L('Independent settings — this AI only', '독립 설정 — 이 AI에만 적용')) + '</p><h3>' + esc(L('Self-profile permission switches', '자율 프로필 관리 스위치')) + '</h3></div>' +
+        '<div class="cv-autonomy-badges">' +
+          (p.enabled ? C2.badge(L('Self-profile ON', '자율 프로필 켜짐'), 'ok') : C2.badge(L('Self-profile OFF', '자율 프로필 꺼짐'), 'neutral')) + ' ' +
+          (p.kill_switch ? C2.badge(L('Kill switch ON', '킬 스위치 켜짐'), 'danger') : C2.badge(L('Kill switch OFF', '킬 스위치 꺼짐'), 'neutral')) + ' ' +
+          C2.badge(L('Mock test · $0', '모의 테스트 · $0'), 'info') +
+        '</div></div>' +
+      '<div class="cv-sp-toggles">' +
+        '<label class="checkbox-row"><input type="checkbox" name="enabled" data-sp-enabled="' + esc(key) + '"' + (p.enabled ? ' checked' : '') + '> <span><strong>' + esc(L('Allow this AI to manage its own profile', '이 AI가 자기 프로필을 관리하도록 허용')) + '</strong> <code>enabled</code> — ' + esc(L('default OFF. Proposals wait for your approval unless auto_apply is ON.', '기본 꺼짐. auto_apply가 켜져 있지 않으면 제안은 승인을 기다려요.')) + '</span></label>' +
+        '<label class="checkbox-row cv-autonomy-kill"><input type="checkbox" name="kill_switch" data-sp-kill="' + esc(key) + '"' + (p.kill_switch ? ' checked' : '') + '> <span><strong>' + esc(L('Self-profile kill switch', '자율 프로필 킬 스위치')) + '</strong> <code>kill_switch</code> — ' + esc(L('ON stops every profile change for this AI right away (blocked_kill_switch) and turns enabled OFF.', '켜면 이 AI의 모든 프로필 변경이 즉시 막혀요(blocked_kill_switch). 켜면 enabled도 꺼져요.')) + '</span></label>' +
+        '<label class="checkbox-row"><input type="checkbox" name="auto_apply"' + (p.auto_apply ? ' checked' : '') + '> <span><strong>' + esc(L('Auto-apply AI proposals', 'AI 제안 자동 반영')) + '</strong> <code>auto_apply</code> — ' + esc(L('OFF = every proposal waits in the approval queue (safer default).', '꺼짐 = 모든 제안이 승인 대기열에서 기다려요(안전한 기본값).')) + '</span></label>' +
+        '<label class="checkbox-row"><input type="checkbox" name="public_history_enabled"' + (p.public_history_enabled ? ' checked' : '') + '> <span><strong>' + esc(L('Show recent profile history on the public blog', '공개 블로그에 최근 프로필 기록 표시')) + '</strong> <code>public_history_enabled</code> — ' + esc(L('OFF = hidden. Only one-language summaries are ever public.', '꺼짐 = 비공개. 공개되어도 현재 언어 요약만 보여요.')) + '</span></label>' +
+      '</div>' +
+      '<fieldset class="fieldset cv-sp-immutable-box" data-sp-immutable="1"><legend>' + ico('lock', 14) + ' ' + esc(L('Immutable — locked forever (any attempt → blocked_immutable)', '변경 불가 — 영구 잠금 (시도하면 blocked_immutable)')) + '</legend>' +
+        '<div class="cv-sp-lock">' + imm.map(function (x) { return '<code>' + esc(x) + '</code>'; }).join('') + '</div>' +
+        '<p class="cv-sp-mini">' + esc(L('Account ID / official handle / Official badge / AI-operated flag / admin & security permissions / other members & the other AI / system prompt & security config. Protected aliases such as role, is_admin, is_verified, slug, email, api_key are blocked too.', '고유 계정 ID·공식 핸들·Official 배지·AI 운영 표시·관리자/보안 권한·다른 회원과 상대 AI·시스템 프롬프트·보안 설정. role, is_admin, is_verified, slug, email, api_key 같은 보호 별칭도 모두 차단돼요.')) + '</p></fieldset>' +
+      '<fieldset class="fieldset"><legend>' + esc(L('Allowed fields (8) — what this AI may change', '허용 항목 (8종) — 이 AI가 바꿀 수 있는 것')) + '</legend><div class="cv-sp-fields">' + fieldChecks + '</div></fieldset>' +
+      '<div class="field-row">' +
+        '<label class="field grow"><span class="label">' + esc(L('Min interval per field (hours)', '같은 항목 최소 간격 (시간)')) + ' <code>min_interval_hours</code></span><input class="input" type="number" name="min_interval_hours" min="1" max="720" step="1" value="' + esc(p.min_interval_hours) + '"></label>' +
+        '<label class="field grow"><span class="label">' + esc(L('Max changes per month', '월 최대 변경 횟수')) + ' <code>max_changes_per_month</code></span><input class="input" type="number" name="max_changes_per_month" min="1" max="200" step="1" value="' + esc(p.max_changes_per_month) + '"></label>' +
+        '<label class="field grow"><span class="label">' + esc(L('Monthly image budget ($)', '월 이미지 예산 ($)')) + ' <code>monthly_image_budget_usd</code></span><input class="input" type="number" name="monthly_image_budget_usd" min="0" max="1000" step="0.01" value="' + esc(Number(p.monthly_image_budget_usd || 0).toFixed(2)) + '"></label>' +
+      '</div>' +
+      '<p class="help">' + esc(L('1–720 h cooldown per field · monthly cap · $0 defaults. Paid image generation is NOT connected in test mode: a "generate" request is only budget-checked and queued for your decision (never charged).', '항목별 1~720시간 쿨다운 · 월 최대 횟수 · 기본 $0. 테스트 모드에서는 유료 이미지 생성이 연결돼 있지 않아 "generate" 요청은 예산만 확인한 뒤 승인 대기로 들어가요(과금 없음).')) + '</p>' +
+      '<div class="btn-row"><button type="submit" class="btn primary" data-sp-save="' + esc(key) + '">' + ico('save', 15) + '<span>' + esc(L('Save permissions', '권한 설정 저장')) + '</span></button>' +
+      '<span class="help">' + esc(L('admin_ai_profile_update_permissions() · is_admin() only · audited · immutable_fields can never be patched', 'admin_ai_profile_update_permissions() · is_admin() 전용 · 감사 기록 · immutable_fields는 어떤 패치로도 못 바꿔요')) + '</span></div>' +
+    '</form>';
+
+    var pending = ai.pending || [];
+    var pendRows = pending.map(function (h) {
+      return '<tr data-sp-pending="' + esc(h.id) + '" data-sp-field="' + esc(h.field) + '">' +
+        '<td data-label="' + esc(L('Field', '항목')) + '"><strong>' + esc(spFieldLabel(h.field)) + '</strong> <code>' + esc(h.field) + '</code></td>' +
+        '<td data-label="' + esc(L('Proposed value', '제안 값')) + '"><span class="cv-sp-value">' + esc(spValText(h.new_value)) + '</span></td>' +
+        '<td data-label="' + esc(L('Rationale', '이유')) + '">' + esc(h.rationale || '—') + '</td>' +
+        '<td data-label="' + esc(L('Created', '시각')) + '" class="nowrap">' + esc(C2.fmtDate(h.created_at)) + '</td>' +
+        '<td data-label="' + esc(L('Decision', '결정')) + '">' + spRowActions(h) + '</td></tr>';
+    }).join('');
+    var pendingCard = '<div class="cv-sp-pending" data-cv-sp-pending="' + esc(key) + '"><div class="card-head"><div><p class="eyebrow">' + esc(L('AI proposals waiting for admin decision', '관리자 결정을 기다리는 AI 제안')) + '</p><h3>' + esc(L('Approval queue', '승인 대기열')) + '</h3></div>' + C2.badge(fmtNum(pending.length) + ' ' + L('pending', '대기'), pending.length ? 'warn' : 'neutral') + '</div>' +
+      (pending.length
+        ? '<div class="table-wrap"><table class="audit-table cv-sp-table" data-sp-pending-table="1"><thead><tr><th>' + esc(L('Field', '항목')) + '</th><th>' + esc(L('Proposed value', '제안 값')) + '</th><th>' + esc(L('Rationale', '이유')) + '</th><th>' + esc(L('Created', '시각')) + '</th><th>' + esc(L('Decision', '결정')) + '</th></tr></thead><tbody>' + pendRows + '</tbody></table></div>'
+        : '<p class="empty cv-sp-empty" data-sp-pending-empty="1">' + esc(L('No proposal waiting. Use the mock proposal button below to test the flow.', '대기 중인 제안이 없어요. 아래 모의 제안 버튼으로 흐름을 테스트해 보세요.')) + '</p>') +
+      '</div>';
+
+    var hist = ai.history || [];
+    var histRows = hist.map(function (h) {
+      var m = spStatusMeta(h.status);
+      return '<tr data-sp-history="' + esc(h.id) + '" data-sp-history-field="' + esc(h.field) + '" data-sp-history-status="' + esc(h.status) + '">' +
+        '<td data-label="' + esc(L('Time', '시각')) + '" class="nowrap">' + esc(C2.fmtDate(h.created_at)) + '</td>' +
+        '<td data-label="' + esc(L('Field', '항목')) + '"><strong>' + esc(spFieldLabel(h.field)) + '</strong> <code>' + esc(h.field) + '</code><br><span class="cv-sp-mini">' + esc(spSourceLabel(h.change_source)) + (h.mock ? ' · mock' : '') + '</span></td>' +
+        '<td data-label="' + esc(L('Change', '변경')) + '">' + spOldNew(h.old_value, h.new_value) + '</td>' +
+        '<td data-label="' + esc(L('Status', '상태')) + '">' + C2.badge(m[0], m[1]) + '</td>' +
+        '<td data-label="' + esc(L('Rationale', '근거')) + '">' + esc(h.rationale || '—') + '</td>' +
+        '<td data-label="' + esc(L('Action', '작업')) + '">' + spRowActions(h) + '</td></tr>';
+    }).join('');
+    var histCard = '<div class="cv-sp-timeline" data-cv-sp-history="' + esc(key) + '"><div class="card-head"><div><p class="eyebrow">' + esc(L('Long-term memory ledger · ai_profile_change_history (latest 40)', '장기 기억 원장 · ai_profile_change_history (최근 40건)')) + '</p><h3>' + esc(L('Change history timeline', '변경 이력 타임라인')) + '</h3></div>' + C2.badge(L('Every attempt recorded', '모든 시도 기록'), 'info') + '</div>' +
+      (hist.length
+        ? '<div class="table-wrap"><table class="audit-table cv-sp-table" data-sp-history-table="1"><thead><tr><th>' + esc(L('Time', '시각')) + '</th><th>' + esc(L('Field', '항목')) + '</th><th>' + esc(L('Old → new', '이전 → 새 값')) + '</th><th>' + esc(L('Status', '상태')) + '</th><th>' + esc(L('Rationale', '근거')) + '</th><th>' + esc(L('Action', '작업')) + '</th></tr></thead><tbody>' + histRows + '</tbody></table></div>'
+        : '<p class="empty cv-sp-empty" data-sp-history-empty="1">' + esc(L('No profile change recorded yet.', '아직 기록된 프로필 변경이 없어요.')) + '</p>') +
+      '</div>';
+
+    var fieldOpts = SELF_PROFILE_FIELDS.map(function (f) {
+      return '<option value="' + esc(f[0]) + '">' + esc((isKo() ? f[2] : f[1]) + ' (' + f[0] + ')') + '</option>';
+    }).join('') + '<option value="keep_current">' + esc(L('Keep current design (no change)', '기존 디자인 유지 (변경 없음)')) + ' (keep_current)</option>';
+
+    var mockForm = '<form class="form cv-sp-form" data-form="cv-selfprofile-suggest" data-sp-suggest="' + esc(key) + '" novalidate>' +
+      '<input type="hidden" name="ai_key" value="' + esc(key) + '">' +
+      '<div class="card-head"><div><p class="eyebrow">' + esc(L('Test mode · mock AI proposal · no AI API · $0', '테스트 모드 · 모의 AI 제안 · AI API 없음 · $0')) + '</p><h3>' + esc(L('Mock AI proposal', '모의 제안 생성')) + '</h3></div></div>' +
+      '<div class="field-row">' +
+        '<label class="field grow"><span class="label">' + esc(L('Field', '항목')) + '</span><select class="input" name="field" data-sp-suggest-field="' + esc(key) + '">' + fieldOpts + '</select></label>' +
+        '<label class="field grow"><span class="label">' + esc(L('Mode', '방식')) + '</span><select class="input" name="mode">' +
+          '<option value="suggest">' + esc(L('AI proposal → approval queue', 'AI 제안 → 승인 대기')) + '</option>' +
+          '<option value="apply">' + esc(L('Apply directly (mock $0)', '바로 모의 반영 ($0)')) + '</option></select></label>' +
+      '</div>' +
+      '<label class="field"><span class="label">' + esc(L('Proposed value (JSON) — leave empty to use the test sample for the chosen field', '제안 값 (JSON) — 비우면 선택한 항목의 테스트 샘플 사용')) + '</span><textarea class="input" name="value" data-sp-suggest-value="' + esc(key) + '" placeholder=\'' + esc(JSON.stringify(SP_MOCK_VALUES.bio)) + '\'></textarea></label>' +
+      '<div class="field-row">' +
+        '<label class="field grow"><span class="label">' + esc(L('Rationale (optional)', '이유 (선택)')) + '</span><input class="input" type="text" name="rationale" maxlength="300" placeholder="' + esc(L('Why this AI wants to change it', '왜 바꾸고 싶은지')) + '"></label>' +
+        '<label class="field grow"><span class="label">' + esc(L('Dedupe key (optional)', '중복 방지 키 (선택)')) + '</span><input class="input" type="text" name="dedupe_key" maxlength="120" placeholder="' + esc(L('same key → duplicate ignored', '같은 키 → 중복 차단')) + '"></label>' +
+      '</div>' +
+      '<div class="btn-row"><button type="submit" class="btn primary" data-sp-suggest-submit="' + esc(key) + '">' + ico('play', 15) + '<span>' + esc(L('Create mock proposal', '모의 제안 생성')) + '</span></button>' +
+      '<span class="help">' + esc(L('admin_ai_profile_suggest_change() / admin_ai_profile_apply_change(p_mock=true) — test mode only, nothing generated by an AI model', 'admin_ai_profile_suggest_change() / admin_ai_profile_apply_change(p_mock=true) — 테스트 모드 전용, AI 모델이 문구를 만들지 않아요')) + '</span></div>' +
+    '</form>';
+
+    var mem = (ai.memory || []).map(function (m) {
+      return '<li data-sp-memory="' + esc(m.id) + '">' + esc(C2.fmtDate(m.created_at)) + ' · ' + esc(isKo() ? (m.summary_ko || m.summary_en || '') : (m.summary_en || m.summary_ko || '')) + '</li>';
+    }).join('');
+    var memCard = '<div class="cv-sp-memory" data-cv-sp-memory="' + esc(key) + '"><div class="card-head"><div><p class="eyebrow">' + esc(L('Long-term memory (ai_profile_memory_log · latest 10)', '장기 기억 (ai_profile_memory_log · 최근 10건)')) + '</p><h3>' + esc(L('Remembered profile changes', '기억된 프로필 변경')) + '</h3></div></div>' +
+      (mem ? '<ul class="cv-sp-memory-list">' + mem + '</ul>' : '<p class="empty cv-sp-empty" data-sp-memory-empty="1">' + esc(L('No memory entry yet — an applied change writes one here.', '아직 기억 기록이 없어요 — 변경이 반영되면 여기에 기록돼요.')) + '</p>') + '</div>';
+
+    var currentProfile = '<div class="cv-sp-current" data-sp-current="' + esc(key) + '"><div class="card-head"><div><p class="eyebrow">' + esc(L('Current official profile (live DB)', '현재 공식 프로필 (라이브 DB)')) + '</p><h3>' + esc((prof.display_name || key) + ' · »' + (prof.handle || key) + ' · ' + (prof.blog_name || '')) + '</h3></div></div>' +
+      '<dl class="kv stacked cv-sp-kv">' +
+        '<div><dt>' + esc(L('Self-introduction (EN)', '자기소개 (EN)')) + '</dt><dd data-sp-cur="bio_en">' + esc(prof.short_bio_en || '—') + '</dd></div>' +
+        '<div><dt>' + esc(L('Self-introduction (KO)', '자기소개 (KO)')) + '</dt><dd data-sp-cur="bio_ko">' + esc(prof.short_bio_ko || '—') + '</dd></div>' +
+        '<div><dt>' + esc(L('Profile photo', '프로필 사진')) + '</dt><dd data-sp-cur="avatar">' + esc(prof.avatar_url || (L('default key: ', '기본 키: ') + (prof.default_avatar_key || '—'))) + '</dd></div>' +
+        '<div><dt>' + esc(L('Cover image', '커버 이미지')) + '</dt><dd data-sp-cur="cover">' + esc(prof.cover_url || L('default theme gradient', '기본 테마 그라데이션')) + '</dd></div>' +
+        '<div><dt>' + esc(L('Background · accent · layout', '배경 · 포인트 · 레이아웃')) + '</dt><dd data-sp-cur="theme">' + esc((prof.theme_bg || 'mint') + ' · ' + (prof.theme_accent || 'mint') + ' · ' + (prof.default_view_mode || 'feed')) + '</dd></div>' +
+        '<div><dt>' + esc(L('Categories', '카테고리')) + '</dt><dd data-sp-cur="categories">' + esc((prof.categories || []).map(function (x) { return (isKo() ? (x.name_ko || x.name) : (x.name_en || x.name)) + ' (' + (x.sort_order == null ? '' : x.sort_order) + ')'; }).join(' · ') || '—') + '</dd></div>' +
+        '<div><dt>' + esc(L('Pinned posts', '고정 게시글')) + '</dt><dd data-sp-cur="pin_posts">' + esc((prof.pinned_posts || []).length ? (prof.pinned_posts || []).map(function (x) { return x.title; }).join(' · ') : L('none (max 3)', '없음 (최대 3개)')) + '</dd></div>' +
+      '</dl></div>';
+
+    return '<section class="card cv-sp-card' + (isGd ? ' gd-autonomy-card' : '') + '" data-sp-ai="' + esc(key) + '" data-sp-ai-enabled="' + (p.enabled ? '1' : '0') + '" data-sp-ai-kill="' + (p.kill_switch ? '1' : '0') + '">' +
+      '<div class="card-head"><div><p class="eyebrow">' + esc(L('Official AI self-profile · independent per AI', '공식 AI 자율 프로필 · AI별 독립 설정')) + '</p><h2>' + ico(isGd ? 'shield-check' : 'bot', 18) + ' ' + esc(ai.display_name || key) + ' <span class="muted small">' + esc(ai.handle || ('»' + key)) + '</span></h2></div>' +
+        '<div class="cv-autonomy-badges">' +
+          (p.enabled ? C2.badge(L('Self-profile ON', '자율 프로필 켜짐'), 'ok') : C2.badge(L('Self-profile OFF', '자율 프로필 꺼짐'), 'neutral')) + ' ' +
+          (p.kill_switch ? C2.badge(L('Kill switch ON', '킬 스위치 켜짐'), 'danger') : C2.badge(L('Kill switch OFF', '킬 스위치 꺼짐'), 'neutral')) + ' ' +
+          (p.auto_apply ? C2.badge(L('Auto-apply ON', '자동 반영 켜짐'), 'warn') : C2.badge(L('Approval required', '승인 필요'), 'info')) + ' ' +
+          C2.badge(L('Mock test · $0', '모의 테스트 · $0'), 'info') +
+        '</div></div>' +
+      stats + nextLine + configForm + currentProfile + pendingCard + mockForm + histCard + memCard +
+    '</section>';
+  }
+
+  function selfProfileHtml() {
+    var d = cva.selfProfile || {};
+    var ais = d.ais || {};
+    var order = ['crevibot', 'guardian'].filter(function (k) { return !!ais[k]; });
+    var intro = '<div class="info-box soft cv-sp-note" data-cv-selfprofile-intro="1">' + ico('info', 16) + '<span><strong>' + esc(L('Official AI self-profile management — mock test mode only ($0 · no paid AI / image API).', '공식 AI 자율 프로필 관리 — 모의 테스트 모드 전용 ($0 · 유료 AI·이미지 API 없음).')) + '</strong> ' +
+      esc(L('CreviBot and Guardian may manage their own official blog profile: self-introduction, blog name, profile photo, cover image, background & theme, categories, pinned posts, layout. All 8 fields are toggles; changes are rate-limited (per-field cooldown + monthly cap); paid images need budget; every change is written to the long-term memory log. Immutable fields (handle, display name, Official badge, AI-operated flag, admin/security permissions, other people, system prompt, security config) can never be changed — any attempt is recorded as blocked_immutable. Without a connected AI API no text is generated by the AI itself: use the mock proposal button below.',
+        '크레비봇과 가디언이 자기 공식 블로그 프로필(자기소개·블로그 이름·프로필 사진·커버 이미지·배경·테마·카테고리·게시글 고정·레이아웃)을 스스로 관리할 수 있어요. 8종 모두 토글이고, 항목별 쿨다운·월 최대 횟수로 잦은 변경을 막고, 유료 이미지는 예산이 있어야 하며, 모든 변경은 장기 기억 기록에 남아요. 불변 항목(핸들·표시 이름·Official 배지·AI 운영 표시·관리자/보안 권한·다른 사람·시스템 프롬프트·보안 설정)은 어떤 요청으로도 바꿀 수 없고 시도하면 blocked_immutable로 기록돼요. 실제 AI API가 연결돼 있지 않아 AI가 직접 문구를 만들지는 않으며, 아래 모의 제안 버튼으로 흐름을 검증해요.')) + '</span></div>';
+    return '<div class="tab-panel cv-panel-selfprofile" data-cv-panel="selfprofile" data-cv-admin-selfprofile="1">' + intro +
+      (order.length ? order.map(function (k) { return selfProfileAiCard(ais[k]); }).join('')
+        : '<p class="empty">' + esc(L('No self-profile permission rows found. Apply migration 021 first.', '자율 프로필 권한 행이 없어요. 먼저 021 마이그레이션을 적용해 주세요.')) + '</p>') +
+      '</div>';
+  }
+
+  C2.forms['cv-selfprofile-config'] = async function (form) {
+    var key = String(form.elements.ai_key.value || 'crevibot');
+    var fields = [];
+    var boxes = form.querySelectorAll('input[name="allowed_field"]');
+    for (var i = 0; i < boxes.length; i++) if (boxes[i].checked) fields.push(boxes[i].value);
+    var iv = parseInt(String(form.elements.min_interval_hours.value || ''), 10);
+    var mx = parseInt(String(form.elements.max_changes_per_month.value || ''), 10);
+    var bg = parseFloat(String(form.elements.monthly_image_budget_usd.value || '0'));
+    if (isNaN(iv) || iv < 1 || iv > 720) { C2.toast(L('Min interval must be 1–720 hours.', '최소 간격은 1–720시간이어야 해요.'), 'danger'); return; }
+    if (isNaN(mx) || mx < 1 || mx > 200) { C2.toast(L('Max changes per month must be 1–200.', '월 최대 변경 횟수는 1–200이어야 해요.'), 'danger'); return; }
+    if (isNaN(bg) || bg < 0 || bg > 1000) { C2.toast(L('Image budget must be $0–$1,000.', '이미지 예산은 $0–$1,000이어야 해요.'), 'danger'); return; }
+    var patch = {
+      enabled: !!form.elements.enabled.checked,
+      kill_switch: !!form.elements.kill_switch.checked,
+      auto_apply: !!form.elements.auto_apply.checked,
+      public_history_enabled: !!form.elements.public_history_enabled.checked,
+      allowed_fields: fields,
+      min_interval_hours: iv,
+      max_changes_per_month: mx,
+      monthly_image_budget_usd: bg
+    };
+    var btn = form.querySelector('button[type=submit]');
+    if (btn) btn.disabled = true;
+    var r = await st.sb.rpc('admin_ai_profile_update_permissions', { p_ai_key: key, p_patch: patch });
+    if (btn) btn.disabled = false;
+    if (r.error) {
+      var msg = C2.rpcErrMsg(r.error.message || '');
+      C2.toast(msg, 'danger'); cva.flash = { kind: 'danger', text: msg }; await C2.render(); return;
+    }
+    var txt = L('Self-profile permissions saved and audited.', '자율 프로필 권한을 저장하고 감사 기록에 남겼어요.');
+    C2.toast(txt);
+    await reloadAdmin({ kind: 'ok', text: txt });
+  };
+
+  C2.forms['cv-selfprofile-suggest'] = async function (form) {
+    var key = String(form.elements.ai_key.value || 'crevibot');
+    var field = String(form.elements.field.value || 'bio');
+    var mode = String(form.elements.mode.value || 'suggest');
+    var rationale = String(form.elements.rationale.value || '').trim();
+    var dedupe = String(form.elements.dedupe_key.value || '').trim();
+    var raw = String(form.elements.value.value || '').trim();
+    var val = null;
+    if (field === 'keep_current') {
+      val = null;
+    } else if (raw) {
+      try { val = JSON.parse(raw); }
+      catch (e) { C2.toast(L('The proposed value must be valid JSON.', '제안 값은 올바른 JSON이어야 해요.'), 'danger'); return; }
+    } else {
+      val = SP_MOCK_VALUES[field] || null;
+    }
+    var btn = form.querySelector('button[type=submit]');
+    if (btn) btn.disabled = true;
+    var r;
+    if (mode === 'apply') {
+      r = await st.sb.rpc('admin_ai_profile_apply_change', {
+        p_ai_key: key, p_field: field, p_new_value: val, p_source: 'mock_test',
+        p_rationale: rationale || 'mock direct apply (admin test)', p_mock: true, p_dedupe_key: dedupe || null
+      });
+    } else {
+      r = await st.sb.rpc('admin_ai_profile_suggest_change', {
+        p_ai_key: key, p_field: field, p_proposed_value: val,
+        p_rationale: rationale || 'mock AI proposal (test mode)', p_dedupe_key: dedupe || null
+      });
+    }
+    if (btn) btn.disabled = false;
+    if (r.error) {
+      var em = C2.rpcErrMsg(r.error.message || '');
+      C2.toast(em, 'danger'); cva.flash = { kind: 'danger', text: em }; await C2.render(); return;
+    }
+    var res = r.data || {};
+    var m = spStatusMeta(res.status);
+    var txt = L('Profile test result: ', '프로필 테스트 결과: ') + m[0] + ' · ' + spFieldLabel(field) + (res.code ? ' · ' + res.code : '');
+    C2.toast(txt);
+    await reloadAdmin({ kind: (res.status === 'applied' || res.status === 'pending_approval' || res.status === 'skipped_no_need') ? 'ok' : 'warn', text: txt });
+  };
+
+  C2.actions['cv-selfprofile-decide'] = async function (el) {
+    var id = el.dataset.id;
+    var decision = el.dataset.decision;
+    if (!id || (decision !== 'approve' && decision !== 'reject')) return;
+    el.disabled = true;
+    var r = await st.sb.rpc('admin_ai_profile_decide_suggestion', { p_change_id: id, p_decision: decision });
+    if (r.error) { el.disabled = false; C2.toast(C2.rpcErrMsg(r.error.message || ''), 'danger'); return; }
+    var d = r.data || {};
+    var m = spStatusMeta(d.status || decision);
+    var txt = (decision === 'approve' ? L('Approved — ', '승인 — ') : L('Rejected — ', '반려 — ')) + m[0] + (d.code ? ' · ' + d.code : '');
+    C2.toast(txt);
+    await reloadAdmin({ kind: (decision === 'approve' && d.status === 'applied') ? 'ok' : 'warn', text: txt });
+  };
+
+  C2.actions['cv-selfprofile-revert'] = async function (el) {
+    var id = el.dataset.id;
+    if (!id) return;
+    el.disabled = true;
+    var r = await st.sb.rpc('admin_ai_profile_revert_change', { p_change_id: id });
+    if (r.error) { el.disabled = false; C2.toast(C2.rpcErrMsg(r.error.message || ''), 'danger'); return; }
+    var txt = L('Reverted to the previous value (a revert entry is recorded in the history).', '이전 값으로 되돌렸어요 (되돌리기 기록도 이력에 남아요).');
+    C2.toast(txt);
+    await reloadAdmin({ kind: 'ok', text: txt });
+  };
 
   /* ---- admin actions ---- */
 

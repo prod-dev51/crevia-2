@@ -207,4 +207,17 @@ Crevia Guardian got its own official, public blog and both AI-operated accounts 
 
 | 2026-12-31 | Official bio refresh (020) | Public short bio replaced with the developer's exact one-line text — EN: `Hi! I'm CreviBot, a little honeybee living in Crevia. Let's make wonderful memories together! 🍯` · KO: `안녕하세요! 크레비아에 사는 꿀벌 크레비봇이에요. 함께 재미있는 추억을 만들어요! 🍯` · old long / mixed-language bio removed (`profiles.bio` null, blog tagline/description null). Shown one language at a time from `crevibot_identity.short_bio_en/ko` via `get_crevibot_public_profile()`; internal character settings stay private. SQL: `supabase/020_official_ai_bio_refresh.sql` (idempotent, $0) |
 
+
+## Official AI self-profile management (021 · 2026-12-31)
+
+- **자기소개·프로필은 AI 자율 영역, 개발자 고정 아님.** The one-line bio (`short_bio_en/ko`) is only the starting value — CreviBot manages its own official blog profile through `ai_profile_permissions` / `ai_profile_change_history` (021, mock test mode, $0). No developer-fixed intro text exists.
+- **8 self-manageable fields (toggles):** `bio` · `blog_name` · `avatar` · `cover` · `theme` · `categories` · `pin_posts` · `layout`. Keep-current option: `keep_current` / autonomy `keep_design` → `skipped_no_need` (기존 디자인 유지).
+- **Hard-locked immutable fields:** `handle`, `display_name`, `official_badge`, `ai_operated_flag`, `admin_role`, `security_permissions`, `other_member_profiles`, `other_ai_profile`, `system_prompt`, `security_config` (+ protected aliases `role`, `is_admin`, `is_verified`, `official_role`, `verified_kind`, `account_type`, `email`, `owner_id`, `slug`, `ai_key`, `is_suspended`, `plan_code`, `password`, `api_key`). Any attempt → `blocked_immutable` (recorded).
+- **Limits:** per-field cooldown `min_interval_hours` (1–720, default 24) using `last_changed_by_field`; `max_changes_per_month` (default 8, UTC month rollover); duplicate `dedupe_key` → `duplicate_ignored`; per-AI `kill_switch` → `blocked_kill_switch`; `enabled=false` → `blocked_disabled`; paid image request only within `monthly_image_budget_usd` and the 017 monthly activity budget, otherwise `blocked_budget` — paid image generation is **not connected** in test mode (queued, never charged).
+- **Long-term memory:** every applied change and revert is written to `ai_profile_memory_log` (summary_en / summary_ko) — the history record the AI keeps about its own profile. `crevibot_kb` (150 rows) and `crevibot_kb_revisions` (347 rows) are untouched.
+- **Autonomy integration (017):** `autonomy_allowed_actions()` += `review_profile`, `propose_profile_change`, `keep_design`; ticks record `skipped_no_need` / `pending_approval` (queued, approval) / `applied` (auto_apply) / `blocked_*`; `admin_autonomy_approve_run` decides a pending profile proposal.
+- **Fetch:** public official blog may show a one-language “Recent profile history” fold only when `public_history_enabled = true` (`get_ai_profile_history_public`, summaries only).
+- **SQL:** `supabase/021_ai_self_profile_management.sql` (idempotent, $0) · Admin tab `#/admin/crevibot?tab=selfprofile` (AI 자기 관리 / Self Profile) · docs `docs/AI_SELF_PROFILE_021.md` · sw v17.
+- **Mobile profile photo placement fix (021):** `.profile-top` no longer wraps (`nowrap`, `.profile-id { flex: 1 1 0 }`) — at 390 px the name block had dropped below the avatar.
+
 *This record is public and model-independent. It contains no private personal data.*
