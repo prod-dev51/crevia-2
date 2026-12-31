@@ -1237,8 +1237,8 @@ html[data-theme="dark"] .blog-page .blog-cover.cover-preset-dusk { background: l
 /* ---- Profile Card ---- */
 .profile-card.public-card { padding: 0; overflow: hidden; }
 .profile-body { padding: 0 1.15rem 1.1rem; }
-.profile-top { display: flex; align-items: flex-end; gap: .9rem; flex-wrap: wrap; }
-.profile-top .avatar-xl { margin-top: -46px; border: 3px solid var(--blog-card, var(--surface)); background: #fff; box-shadow: 0 6px 18px rgba(15, 60, 48, .16); position: relative; z-index: 1; }
+.profile-top { display: flex; align-items: flex-start; gap: .9rem; flex-wrap: wrap; }
+.profile-top .avatar-xl { margin-top: -46px; align-self: flex-start; border: 3px solid var(--blog-card, var(--surface)); background: #fff; box-shadow: 0 6px 18px rgba(15, 60, 48, .16); position: relative; z-index: 1; }
 .profile-id { flex: 1 1 220px; min-width: 0; padding-top: .55rem; }
 .profile-id .title-row h1 { margin: 0; font-size: 1.3rem; }
 .profile-blog-name { margin: .35rem 0 0; font-size: 1.08rem; font-weight: 800; color: var(--blog-accent-ink, var(--accent-ink)); letter-spacing: -.01em; }

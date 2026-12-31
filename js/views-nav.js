@@ -35,7 +35,8 @@
       var baseCols = 'id,handle,display_name,avatar_url,bio,created_at,has_public_blog';
       function selectProfs() {
         var extra = (C2.state.publicCountrySupported ? ',country_code,country_status' : '') +
-          (C2.state.publicAvatarKeySupported !== false ? ',default_avatar_key' : '');
+          (C2.state.publicAvatarKeySupported !== false ? ',default_avatar_key' : '') +
+          (C2.state.publicOfficialRoleSupported !== false ? ',official_role' : '');
         return sb.from('public_profiles').select(baseCols + extra).eq('has_public_blog', true).limit(60);
       }
       var profRes = await selectProfs();
@@ -44,8 +45,21 @@
         var retry = false;
         if (C2.state.publicCountrySupported && (profRes.error.code === '42703' || /country_/.test(pmsg))) { C2.state.publicCountrySupported = false; retry = true; }
         if (C2.state.publicAvatarKeySupported !== false && /default_avatar_key/.test(pmsg)) { C2.state.publicAvatarKeySupported = false; retry = true; }
+        if (C2.state.publicOfficialRoleSupported !== false && /official_role/.test(pmsg)) { C2.state.publicOfficialRoleSupported = false; retry = true; }
         if (retry) profRes = await selectProfs();
       }
+
+      // Official AI accounts (»crevibot · »guardian): one-language short bio from
+      // the public whitelist RPC — never the old legacy tagline/bio text.
+      var officialBios = {};
+      try {
+        var offRoles = (profRes.data || []).filter(function (p) { return p.official_role === 'crevibot' || p.official_role === 'guardian'; });
+        for (var oi = 0; oi < offRoles.length; oi++) {
+          var ofRole = offRoles[oi].official_role;
+          var oRes = await sb.rpc(ofRole === 'guardian' ? 'get_guardian_public_profile' : 'get_crevibot_public_profile');
+          if (!oRes.error && oRes.data && typeof oRes.data === 'object') officialBios[ofRole] = { en: oRes.data.short_bio_en || '', ko: oRes.data.short_bio_ko || '' };
+        }
+      } catch (eOff) { /* official bio is optional */ }
       var blogsRes = await sb.from('blogs').select('id,owner_id,name,slug,tagline,description,is_public,is_suspended,created_at').eq('is_public', true).eq('is_suspended', false).limit(60);
       var blogs = blogsRes.data || [];
       var byOwner = {};
@@ -65,7 +79,7 @@
       } catch (e2) { /* topics are optional */ }
       return (profRes.data || []).map(function (p) {
         var tp = topics[p.id] || { categories: [], tags: [] };
-        return { profile: p, blog: byOwner[p.id] || null, categories: tp.categories, tags: tp.tags };
+        return { profile: p, blog: byOwner[p.id] || null, categories: tp.categories, tags: tp.tags, officialBio: officialBios[p.official_role] || null };
       }).filter(function (x) { return !!x.blog; });
     } catch (e) { return []; }
   };
@@ -82,15 +96,23 @@
         topicChips += ' <span class="topic-chip topic-tag" data-tag="' + esc(tg) + '">#' + esc(tg) + '</span>';
       });
     }
-    var card = '<a class="blog-card card" href="#/u/' + encodeURIComponent(p.handle) + '" data-country-card="1" data-country-code="' + esc(verified ? String(p.country_code).toUpperCase() : '') + '" data-country-verified="' + (verified ? 'true' : 'false') + '">' +
-      '<div class="blog-card-top">' + C2.avatarHtml(p, 'avatar-md') +
-        '<div class="blog-card-who"><span class="blog-card-name"><strong>' + esc(p.display_name || p.handle) + '</strong>' + badge + '</span><span class="muted small">»' + esc(p.handle) + '</span></div>' +
-      '</div>' +
-      '<h3>' + esc(b.name) + '</h3>' +
-      (b.tagline ? '<p class="tagline">' + esc(b.tagline) + '</p>' : '') +
-      (topicChips ? '<p class="blog-card-topics">' + topicChips + '</p>' : '') +
-      (p.bio ? '<p class="muted small clamp-2">' + esc(p.bio) + '</p>' : '') +
-    '</a>';
+    var card = (function () {
+      var isOfficial = (p.official_role === 'crevibot' || p.official_role === 'guardian');
+      var ko = !!(window.C2_I18N && window.C2_I18N.current === 'ko');
+      var intro = isOfficial
+        ? ((item.officialBio && (ko ? item.officialBio.ko : item.officialBio.en)) || '')
+        : (b.tagline || '');
+      var href = isOfficial ? ('#/c/' + encodeURIComponent(p.handle)) : ('#/u/' + encodeURIComponent(p.handle));
+      return '<a class="blog-card card' + (isOfficial ? ' blog-card-official' : '') + '" href="' + href + '" data-country-card="1" data-country-code="' + esc(verified ? String(p.country_code).toUpperCase() : '') + '" data-country-verified="' + (verified ? 'true' : 'false') + '"' + (isOfficial ? ' data-official-card="' + esc(p.official_role) + '"' : '') + '>' +
+        '<div class="blog-card-top">' + C2.avatarHtml(p, 'avatar-md') +
+          '<div class="blog-card-who"><span class="blog-card-name"><strong>' + esc(p.display_name || p.handle) + '</strong>' + (isOfficial ? ' ' + C2.officialBadge() : '') + badge + '</span><span class="muted small">»' + esc(p.handle) + '</span></div>' +
+        '</div>' +
+        '<h3>' + esc(b.name) + '</h3>' +
+        (intro ? '<p class="tagline">' + esc(intro) + '</p>' : '') +
+        (topicChips ? '<p class="blog-card-topics">' + topicChips + '</p>' : '') +
+        (!isOfficial && p.bio ? '<p class="muted small clamp-2">' + esc(p.bio) + '</p>' : '') +
+      '</a>';
+    })();
     // Mutual friend button on blog cards (signed-in members only — never on your own card)
     var friendBtn = (C2.friends && st.session) ? C2.friends.friendButtonHtml(p, { size: 'sm' }) : '';
     if (!friendBtn) return card;

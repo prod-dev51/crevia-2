@@ -504,7 +504,8 @@
       var baseCols = 'id,handle,display_name,avatar_url,bio,created_at,blog_slug,has_public_blog';
       function profSelect() {
         var extra = (st.publicCountrySupported ? ',country_code,country_status' : '') +
-          (st.publicAvatarKeySupported !== false ? ',default_avatar_key' : '');
+          (st.publicAvatarKeySupported !== false ? ',default_avatar_key' : '') +
+          (st.publicOfficialRoleSupported !== false ? ',official_role' : '');
         return st.sb.from('public_profiles').select(baseCols + extra).eq('handle', h).maybeSingle();
       }
       var profRes = await profSelect();
@@ -513,12 +514,20 @@
         var retryProf = false;
         if (st.publicCountrySupported && (profRes.error.code === '42703' || /country_/.test(pm))) { st.publicCountrySupported = false; retryProf = true; }
         if (st.publicAvatarKeySupported !== false && /default_avatar_key/.test(pm)) { st.publicAvatarKeySupported = false; retryProf = true; }
+        if (st.publicOfficialRoleSupported !== false && /official_role/.test(pm)) { st.publicOfficialRoleSupported = false; retryProf = true; }
         if (retryProf) profRes = await profSelect();
       }
       if (seq !== st.renderSeq) return;
       if (profRes.error) throw profRes.error;
       var prof = profRes.data;
       if (!prof) return notFound('No public profile exists for »' + h + '. It may be pending approval or the handle is different.');
+      // Official AI accounts (»crevibot / »guardian) use their own official blog
+      // page (#/c/<handle>): navy·gold Guardian cover, mint CreviBot theme,
+      // Official badge ・ one-language short bio ・ no legacy bilingual bio.
+      if (prof.official_role === 'crevibot' || prof.official_role === 'guardian') {
+        C2.redirectTo('/c/' + encodeURIComponent(prof.handle || prof.official_role));
+        return;
+      }
 
       var blog = null;
       if (prof.has_public_blog) {
@@ -723,7 +732,7 @@
           '<div class="profile-top">' +
             C2.avatarHtml(prof, 'avatar-xl') +
             '<div class="profile-id">' +
-              '<div class="title-row"><h1>' + esc(prof.display_name || prof.handle) + '</h1>' + (C2.country ? ' ' + C2.country.badge(prof) : '') + '<span class="handle-pill">»' + esc(prof.handle) + '</span></div>' +
+              '<div class="title-row"><h1>' + esc(prof.display_name || prof.handle) + '</h1>' + ((prof.official_role === 'crevibot' || prof.official_role === 'guardian') ? ' ' + C2.officialBadge() : '') + (C2.country ? ' ' + C2.country.badge(prof) : '') + '<span class="handle-pill">»' + esc(prof.handle) + '</span></div>' +
               (blog ? '<h2 class="profile-blog-name">' + esc(blog.name) + '</h2>' : '') +
               (blog && shownTagline ? '<p class="tagline profile-intro">' + esc(shownTagline) + '</p>' : '') +
               (shownBio ? '<p class="bio-line profile-bio">' + esc(shownBio) + '</p>' : '') +
