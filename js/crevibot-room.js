@@ -266,6 +266,13 @@
         '<path d="M258 436 a14 14 0 0 1 28 0 z" fill="var(--crv-honey)"/>' +
         '<circle cx="272" cy="444" r="3" fill="var(--crv-honey-deep)"/>' +
       '</g>' +
+      '<g class="crv-furn" data-furn="star_mobile">' +
+        '<path d="M92 338 H168 M104 338 V350 M130 338 V354 M156 338 V348" stroke="var(--crv-line)" stroke-width="2.4" stroke-linecap="round"/>' +
+        '<path d="M104 350 l3.4 6.8 7.4 1 -5.4 5.2 1.3 7.4 -6.7-3.6 -6.7 3.6 1.3-7.4 -5.4-5.2 7.4-1z" fill="var(--crv-honey-deep)"/>' +
+        '<circle cx="130" cy="364" r="7" fill="var(--crv-mint)"/>' +
+        '<path d="M126 361 q4 -4 8 0 M126 366 q4 -4 8 0" fill="none" stroke="var(--crv-mint-ink)" stroke-width="1.6" stroke-linecap="round"/>' +
+        '<path d="M156 348 l2.8 5.6 6.2 .9 -4.5 4.4 1.1 6.2 -5.6-3 -5.6 3 1.1-6.2 -4.5-4.4 6.2-.9z" fill="var(--crv-gold)"/>' +
+      '</g>' +
       '</g>';
   }
 
