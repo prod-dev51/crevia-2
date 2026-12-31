@@ -169,6 +169,14 @@
     return '<span class="badge badge-' + (kind || 'neutral') + '">' + esc(text) + '</span>';
   };
 
+  /* Official account badge — a small rounded mint square reading "Official"
+   * (same label in EN and KO). Shared by every place an official / verified
+   * account is shown (official blog header, CreviBot sheet, drawer, etc.). */
+  C2.officialBadge = function (extraClass) {
+    var title = t('official.badge.title', 'Official account');
+    return '<span class="official-badge' + (extraClass ? ' ' + esc(extraClass) : '') + '" data-official-badge="1" title="' + esc(title) + '" aria-label="' + esc(title) + '">' + esc(t('official.badge', 'Official')) + '</span>';
+  };
+
   C2.statusBadge = function (status) {
     var map = {
       pending: ['Pending review', 'warn'], approved: ['Approved', 'ok'], rejected: ['Rejected', 'danger'], withdrawn: ['Withdrawn', 'neutral'],

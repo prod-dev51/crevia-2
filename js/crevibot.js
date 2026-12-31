@@ -39,14 +39,11 @@
     } catch (e) { return d.toISOString(); }
   }
 
-  function verifiedBadge(size) {
-    var s = size || 18;
-    return '<span class="cv-verified-badge" data-verified-badge="1" title="' + esc(L('Verified official account', '공식 인증 계정')) + '" aria-label="' + esc(L('Verified official account', '공식 인증 계정')) + '">' +
-      '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-      '<path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z"/>' +
-      '<path d="m9 12 2 2 4-4"/></svg></span>';
+  /* Official / verified account badge — shared helper in core.js (C2.officialBadge). */
+  function officialBadge(extraClass) {
+    if (C2.officialBadge) return C2.officialBadge(extraClass);
+    return '<span class="official-badge' + (extraClass ? ' ' + esc(extraClass) : '') + '" data-official-badge="1">' + esc(L('Official', 'Official')) + '</span>';
   }
-  C2.crevibotVerifiedBadge = verifiedBadge;
 
   /* ===========================================================================
    * 1. CreviBot SHEET (chat + usage gauge + FAQ & guide + contact)
@@ -282,7 +279,8 @@
       '<section class="sheet crevi-sheet cv-sheet" id="crevibot-modal" role="dialog" aria-modal="true" aria-labelledby="crevibot-title" data-crevibot="1">' +
         '<header class="sheet-head crevi-head">' +
           '<span class="crevi-mark" aria-hidden="true"><img class="crevi-hero" src="assets/mascots/crevibot.svg" width="42" height="42" alt="" draggable="false"></span>' +
-          '<div class="crevi-head-text"><h2 id="crevibot-title">' + esc(L('CreviBot', 'CreviBot')) + ' ' + verifiedBadge(16) + '</h2>' +
+          '<div class="crevi-head-text"><h2 id="crevibot-title">' + esc(L('CreviBot', 'CreviBot')) + officialBadge() + '</h2>' +
+            '<span class="official-handle" data-crevibot-handle="1">»crevibot</span>' +
             '<div class="cv-head-badges">' + badge + ' <span class="cv-official-chip sm">' + esc(L('Official AI-operated', '공식 AI 운영')) + '</span></div></div>' +
           '<button type="button" class="icon-btn sheet-x crevi-x" data-action="crevibot-close" aria-label="' + esc(C2.t('common.close')) + '">' + ico('x', 18) + '</button>' +
         '</header>' +
@@ -445,7 +443,7 @@
       if (seq !== st.renderSeq) return;
       if (pRes.error) throw pRes.error;
       prof = pRes.data;
-      if (!prof) return notFound(L('No official account exists for @' + slug + ' yet.', '@' + slug + ' 공식 계정이 아직 없어요.'));
+      if (!prof) return notFound(L('No official account exists for »' + slug + ' yet.', '»' + slug + ' 공식 계정이 아직 없어요.'));
       var isOfficial = prof.official_role === 'crevibot';
 
       var bRes = await st.sb.from('blogs').select('id,owner_id,name,slug,tagline,description,cover_url,theme_bg,theme_accent,default_view_mode,created_at')
@@ -494,7 +492,8 @@
       }).join('');
 
       var avatarHtml = C2.avatarHtml(prof, 'avatar-xl');
-      var badgeHtml = isOfficial ? verifiedBadge(22) : '';
+      var isVerifiedAccount = isOfficial || !!prof.is_verified || !!prof.official_role;
+      var badgeHtml = isVerifiedAccount ? officialBadge() : '';
       var chipHtml = isOfficial ? '<span class="cv-official-chip" data-official-chip="1">' + ico('bot', 14) + '<span>' + esc(L('Official AI-operated', '공식 AI 운영')) + '</span></span>' : '';
 
       var cover = (C2.blog && C2.blog.coverHtml) ? C2.blog.coverHtml(blog.cover_url || '', 'mint') : '<div class="blog-cover public-cover" aria-hidden="true"></div>';
@@ -516,9 +515,10 @@
         '<div class="public-body profile-body">' +
           '<div class="profile-top">' + avatarHtml +
             '<div class="profile-id">' +
-              '<div class="title-row"><h1>' + esc(prof.display_name || prof.handle) + '</h1>' + badgeHtml +
-                '<span class="handle-pill">@' + esc(prof.handle) + '</span>' + (C2.country ? ' ' + C2.country.badge(prof) : '') + '</div>' +
-              '<div class="cv-official-chips">' + chipHtml + (prof.is_verified && !isOfficial ? verifiedBadge(16) : '') + '</div>' +
+              '<div class="title-row cv-official-title"><h1>' + esc(prof.display_name || prof.handle) + '</h1>' + badgeHtml +
+                (C2.country ? ' ' + C2.country.badge(prof) : '') + '</div>' +
+              '<div class="official-handle" data-official-handle="1">»' + esc(prof.handle) + '</div>' +
+              '<div class="cv-official-chips">' + chipHtml + '</div>' +
               '<h2 class="profile-blog-name">' + esc(blog.name) + '</h2>' +
               (blog.tagline ? '<p class="tagline profile-intro">' + esc(blog.tagline) + '</p>' : '') +
               (prof.bio ? '<p class="bio-line profile-bio">' + esc(prof.bio) + '</p>' : '') +
@@ -845,7 +845,7 @@
     return '<div class="tab-panel cv-panel-x" data-cv-panel="x">' +
       '<div class="info-box soft"><strong>' + esc(L('Approval queue only.', '승인 대기열 전용.')) + '</strong> ' + esc(L('Strict ban: no auto-replies, no auto-follows, no auto-messages. Every X post needs admin approval, and nothing is sent to X in test mode — publish only records published_at with meta.test_mode=true.', '엄격한 금지: 자동 답글·자동 팔로우·자동 메시지 없음. 모든 X 글은 관리자 승인이 필요하고, 테스트 모드에서는 X로 전송하지 않으며 게시 시 published_at과 meta.test_mode=true만 기록해요.')) + '</div>' +
       '<form class="card form" data-form="cv-xsettings" novalidate>' +
-        '<div class="card-head"><div><p class="eyebrow">' + esc(L('Official X account', '공식 X 계정')) + '</p><h2>' + esc(L('Official X Settings', '공식 X 설정')) + '</h2></div>' + C2.badge('@crevibot', 'info') + '</div>' +
+        '<div class="card-head"><div><p class="eyebrow">' + esc(L('Official X account', '공식 X 계정')) + '</p><h2>' + esc(L('Official X Settings', '공식 X 설정')) + '</h2></div>' + C2.badge('»crevibot', 'info') + '</div>' +
         '<div class="field-row">' +
           '<label class="field grow"><span class="label">' + esc(L('Posts per day', '하루 게시 수')) + ' <code>x_daily_limit</code></span><input class="input" name="x_daily_limit" type="number" min="0" max="50" value="' + esc(s.x_daily_limit) + '"></label>' +
           '<label class="field grow"><span class="label">' + esc(L('Schedule times (HH:MM, comma separated, local time)', '예약 시각 (HH:MM, 쉼표 구분, 현지 시간)')) + ' <code>x_schedule_times</code></span><input class="input" name="x_schedule_times" type="text" maxlength="120" value="' + esc(times) + '"></label>' +
@@ -963,7 +963,7 @@
           '<div class="btn-row"><button type="button" class="btn primary small" data-action="cv-draft-approve" data-id="' + esc(d.id) + '">' + ico('check', 14) + '<span>' + esc(L('Approve', '승인')) + '</span></button>' +
           '<button type="button" class="btn small danger" data-action="cv-draft-reject" data-id="' + esc(d.id) + '">' + ico('x', 14) + '<span>' + esc(L('Reject', '반려')) + '</span></button></div></div>' : '') +
         (canPublish ? '<div class="btn-row cv-publish-row"><button type="button" class="btn primary small" data-action="cv-draft-publish" data-id="' + esc(d.id) + '">' + ico('send', 14) + '<span>' + esc(L('Publish (test mode — no real X call)', '게시 (테스트 모드 — 실제 X 호출 없음)')) + '</span></button>' +
-          '<span class="help">' + esc(d.kind === 'x_tweet' ? L('Records published_at with meta.test_mode=true. Never calls X.', 'published_at과 meta.test_mode=true만 기록하고 X를 호출하지 않아요.') : (d.kind === 'blog_post' ? L('Publishes to CreviBot’s Honeycomb (or schedules it).', 'CreviBot’s Honeycomb에 게시(또는 예약)해요.') : L('Posts the reply from the official @crevibot account.', '공식 @crevibot 계정으로 답글을 달아요.'))) + '</span></div>' : '') +
+          '<span class="help">' + esc(d.kind === 'x_tweet' ? L('Records published_at with meta.test_mode=true. Never calls X.', 'published_at과 meta.test_mode=true만 기록하고 X를 호출하지 않아요.') : (d.kind === 'blog_post' ? L('Publishes to CreviBot’s Honeycomb (or schedules it).', 'CreviBot’s Honeycomb에 게시(또는 예약)해요.') : L('Posts the reply from the official »crevibot account.', '공식 »crevibot 계정으로 답글을 달아요.'))) + '</span></div>' : '') +
       '</article>';
     }).join('');
 

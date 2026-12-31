@@ -54,7 +54,7 @@
           '<fieldset class="fieldset"><legend>1 · Identity &amp; profile</legend>' +
             '<div class="field-row">' +
               '<label class="field grow"><span class="label">Handle</span>' +
-                '<span class="input-prefix"><span class="prefix">@</span><input class="input" id="wiz-handle" name="handle" type="text" maxlength="24" required value="' + esc(handle) + '" placeholder="mint_notes" autocomplete="off" autocapitalize="none" spellcheck="false" data-input="wiz-handle"></span>' +
+                '<span class="input-prefix"><span class="prefix">»</span><input class="input" id="wiz-handle" name="handle" type="text" maxlength="24" required value="' + esc(handle) + '" placeholder="mint_notes" autocomplete="off" autocapitalize="none" spellcheck="false" data-input="wiz-handle"></span>' +
                 '<span class="help">3–24 lowercase letters, numbers or underscores · public page <code id="wiz-url-preview">#/u/' + esc(handle || 'handle') + '</code></span>' +
               '</label>' +
               '<label class="field grow"><span class="label">Display name / nickname</span>' +
@@ -249,7 +249,7 @@
             C2.avatarHtml(p, 'avatar-xl') +
             '<div class="blog-hero-text">' +
               '<div class="title-row"><h1>' + esc(b.name || 'Your blog') + '</h1>' + C2.badge('Beta member', 'ok') + '</div>' +
-              '<p class="handle-line"><strong>' + esc(p.display_name || handle) + '</strong> <span class="muted">@' + esc(handle) + '</span>' + (C2.country ? ' ' + C2.country.badge(p, { size: 'sm' }) : '') + '</p>' +
+              '<p class="handle-line"><strong>' + esc(p.display_name || handle) + '</strong> <span class="muted">»' + esc(handle) + '</span>' + (C2.country ? ' ' + C2.country.badge(p, { size: 'sm' }) : '') + '</p>' +
               (b.tagline ? '<p class="tagline">' + esc(b.tagline) + '</p>' : '') +
             '</div>' +
           '</div>' +
@@ -331,7 +331,7 @@
       if (seq !== st.renderSeq) return;
       if (profRes.error) throw profRes.error;
       var prof = profRes.data;
-      if (!prof) return notFound('No public profile exists for @' + h + '. It may be pending approval or the handle is different.');
+      if (!prof) return notFound('No public profile exists for »' + h + '. It may be pending approval or the handle is different.');
 
       var blog = null;
       if (prof.has_public_blog) {
@@ -456,11 +456,11 @@
       if (st.session && !isOwner && C2.friends && st.profile) {
         var rel = C2.friends.relation(prof.id);
         var fh = esc(prof.handle || '');
-        var barText = rel.state === 'friends' ? t('friends.bar.friends', 'You and @{handle} are friends — their public and friends-only posts appear in your Friends feed.', { handle: fh })
-          : rel.state === 'pending_out' ? t('friends.bar.pendingOut', 'Request sent — it becomes a friendship when @{handle} accepts.', { handle: fh })
-          : rel.state === 'pending_in' ? t('friends.bar.pendingIn', '@{handle} sent you a friend request — accept to become mutual friends.', { handle: fh })
-          : rel.state === 'blocked' ? t('friends.bar.blocked', 'You blocked @{handle}. They can’t send friend requests and their posts are hidden from your feed.', { handle: fh })
-          : t('friends.bar.hint', 'Friends are mutual on Crevia — a request becomes a friendship only when @{handle} accepts.', { handle: fh });
+        var barText = rel.state === 'friends' ? t('friends.bar.friends', 'You and »{handle} are friends — their public and friends-only posts appear in your Friends feed.', { handle: fh })
+          : rel.state === 'pending_out' ? t('friends.bar.pendingOut', 'Request sent — it becomes a friendship when »{handle} accepts.', { handle: fh })
+          : rel.state === 'pending_in' ? t('friends.bar.pendingIn', '»{handle} sent you a friend request — accept to become mutual friends.', { handle: fh })
+          : rel.state === 'blocked' ? t('friends.bar.blocked', 'You blocked »{handle}. They can’t send friend requests and their posts are hidden from your feed.', { handle: fh })
+          : t('friends.bar.hint', 'Friends are mutual on Crevia — a request becomes a friendship only when »{handle} accepts.', { handle: fh });
         friendBar = '<div class="friend-action-bar" data-friend-bar="1" data-uid="' + esc(prof.id) + '" data-friend-state="' + esc(rel.state) + '">' +
           '<div class="friend-action-text"><strong>' + esc(t('friends.bar.title', 'Friends are mutual')) + '</strong>' +
           '<span class="muted small">' + esc(barText) + '</span></div>' +
@@ -518,7 +518,7 @@
           '<div class="profile-top">' +
             C2.avatarHtml(prof, 'avatar-xl') +
             '<div class="profile-id">' +
-              '<div class="title-row"><h1>' + esc(prof.display_name || prof.handle) + '</h1>' + (C2.country ? ' ' + C2.country.badge(prof) : '') + '<span class="handle-pill">@' + esc(prof.handle) + '</span></div>' +
+              '<div class="title-row"><h1>' + esc(prof.display_name || prof.handle) + '</h1>' + (C2.country ? ' ' + C2.country.badge(prof) : '') + '<span class="handle-pill">»' + esc(prof.handle) + '</span></div>' +
               (blog ? '<h2 class="profile-blog-name">' + esc(blog.name) + '</h2>' : '') +
               (blog && blog.tagline ? '<p class="tagline profile-intro">' + esc(blog.tagline) + '</p>' : '') +
               (prof.bio ? '<p class="bio-line profile-bio">' + esc(prof.bio) + '</p>' : '') +

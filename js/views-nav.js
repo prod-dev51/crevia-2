@@ -84,7 +84,7 @@
     }
     var card = '<a class="blog-card card" href="#/u/' + encodeURIComponent(p.handle) + '" data-country-card="1" data-country-code="' + esc(verified ? String(p.country_code).toUpperCase() : '') + '" data-country-verified="' + (verified ? 'true' : 'false') + '">' +
       '<div class="blog-card-top">' + C2.avatarHtml(p, 'avatar-md') +
-        '<div class="blog-card-who"><span class="blog-card-name"><strong>' + esc(p.display_name || p.handle) + '</strong>' + badge + '</span><span class="muted small">@' + esc(p.handle) + '</span></div>' +
+        '<div class="blog-card-who"><span class="blog-card-name"><strong>' + esc(p.display_name || p.handle) + '</strong>' + badge + '</span><span class="muted small">»' + esc(p.handle) + '</span></div>' +
       '</div>' +
       '<h3>' + esc(b.name) + '</h3>' +
       (b.tagline ? '<p class="tagline">' + esc(b.tagline) + '</p>' : '') +
@@ -197,7 +197,10 @@
     var q = String(qRaw || '').trim().toLowerCase();
     var cf = countryFilterOf('search');
     var tf = topicFilterOf('search');
-    if (!q && cf === 'all' && tf === 'all') { box.innerHTML = '<p class="help">' + esc(t('search.hint')) + '</p>'; return; }
+    // Crevia handle prefix is » — accept »handle (and legacy @handle) searches too.
+    var qn = q.replace(/^[»@]+\s*/, '');
+    if (!q && !qn && cf === 'all' && tf === 'all') { box.innerHTML = '<p class="help">' + esc(t('search.hint')) + '</p>'; return; }
+    q = qn;
     var list = (st._searchList || []).filter(function (item) {
       var p = item.profile; var b = item.blog;
       if (C2.country && !C2.country.matches(p, cf)) return false;
@@ -566,7 +569,7 @@
         '<a class="drow" href="#/explore"><span class="drow-ico" aria-hidden="true">' + ico('star', 18) + '</span><span class="drow-label">' + esc(t('drawer.featuredBlogs')) + '</span><span class="drow-right">' + chev + '</span></a>' +
         '<a class="drow" href="#/settings?panel=announcements"><span class="drow-ico" aria-hidden="true">' + ico('megaphone', 18) + '</span><span class="drow-label">' + esc(t('drawer.announcements')) + '</span><span class="drow-right">' + chev + '</span></a>' +
         '<a class="drow" href="#/settings?panel=export" data-drawer-export="1"><span class="drow-ico" aria-hidden="true">' + ico('download', 18) + '</span><span class="drow-label">' + esc(t('drawer.exportData', 'Export my data')) + '</span><span class="drow-right">' + chev + '</span></a>' +
-        '<a class="drow drow-honeycomb" href="#/c/crevibot" data-drawer-honeycomb="1"><span class="drow-ico" aria-hidden="true">' + ico('bot', 18) + '</span><span class="drow-label">' + esc(t('drawer.honeycomb', "CreviBot's Honeycomb")) + '</span><span class="cv-verified-badge drawer-verified" title="' + esc(t('drawer.honeycombBadge', 'Verified official account')) + '">' + ico('badge-check', 16) + '</span><span class="drow-right">' + chev + '</span></a>' +
+        '<a class="drow drow-honeycomb" href="#/c/crevibot" data-drawer-honeycomb="1"><span class="drow-ico" aria-hidden="true">' + ico('bot', 18) + '</span><span class="drow-label">' + esc(t('drawer.honeycomb', "CreviBot's Honeycomb")) + '</span>' + (C2.officialBadge ? C2.officialBadge('drawer-official') : '') + '<span class="drow-right">' + chev + '</span></a>' +
         '<button type="button" class="drow" data-action="drawer-coming-soon" data-label="' + esc(t('drawer.aiSupport')) + '"><span class="drow-ico" aria-hidden="true">' + ico('bot', 18) + '</span><span class="drow-label">' + esc(t('drawer.aiSupport')) + '</span>' + soon() + '<span class="drow-right">' + chev + '</span></button>' +
         '<a class="drow" href="#/settings"><span class="drow-ico" aria-hidden="true">' + ico('settings', 18) + '</span><span class="drow-label">' + esc(t('drawer.settings')) + '</span><span class="drow-right">' + chev + '</span></a>' +
         '<button type="button" class="drow" data-action="open-support"><span class="drow-ico" aria-hidden="true">' + ico('message-circle', 18) + '</span><span class="drow-label">' + esc(t('drawer.contact')) + '</span><span class="drow-right">' + chev + '</span></button>' +
@@ -588,7 +591,7 @@
     return '<header class="drawer-head">' +
         '<div class="drawer-profile">' + C2.avatarHtml(p, 'avatar-lg') +
           '<div class="drawer-id"><p class="drawer-name" id="drawer-title"><span class="drawer-name-text">' + esc(p.display_name || p.handle || 'Member') + '</span>' + (C2.country ? C2.country.badge(p, { size: 'sm' }) : '') + statusBadge + '</p>' +
-          '<p class="drawer-handle">@' + esc(p.handle || 'member') + ' · ' + esc(p.email || '') + '</p></div>' +
+          '<p class="drawer-handle">»' + esc(p.handle || 'member') + ' · ' + esc(p.email || '') + '</p></div>' +
         '</div>' +
         '<button type="button" class="icon-btn drawer-x" data-action="drawer-close" aria-label="' + esc(t('nav.menuClose')) + '">' + ico('x', 18) + '</button>' +
       '</header>' +

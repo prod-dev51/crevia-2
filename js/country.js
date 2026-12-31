@@ -395,7 +395,7 @@
       '<div class="country-preview-list">' +
         '<div class="country-preview-row country-preview-post" data-country-preview-row="post"><span class="country-preview-kind">' + esc(t('country.preview.post', 'Post header')) + '</span><span class="country-preview-name"><strong>' + who + '</strong>' + badge + '</span><span class="muted small">' + esc(t('country.preview.samplePost', 'A quiet morning walk by the river')) + '</span></div>' +
         '<div class="country-preview-row country-preview-comment" data-country-preview-row="comment"><span class="country-preview-kind">' + esc(t('country.preview.comment', 'Comment')) + '</span><span class="country-preview-name"><strong>' + who + '</strong>' + badge + '</span><span class="muted small">' + esc(t('country.preview.sampleComment', 'I loved this post — reading it again tonight.')) + '</span></div>' +
-        '<div class="country-preview-row country-preview-follower" data-country-preview-row="friend"><span class="country-preview-kind">' + esc(t('country.preview.friend', 'Friends list')) + '</span><span class="country-preview-name"><strong>' + who + '</strong>' + badge + '</span><span class="muted small">@' + esc(p.handle || 'member') + '</span></div>' +
+        '<div class="country-preview-row country-preview-follower" data-country-preview-row="friend"><span class="country-preview-kind">' + esc(t('country.preview.friend', 'Friends list')) + '</span><span class="country-preview-name"><strong>' + who + '</strong>' + badge + '</span><span class="muted small">»' + esc(p.handle || 'member') + '</span></div>' +
       '</div>' +
     '</div>';
   };

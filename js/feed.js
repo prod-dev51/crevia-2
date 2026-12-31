@@ -130,7 +130,7 @@
       '<header class="post-head">' +
         '<a class="post-author" href="' + href + '">' + C2.avatarHtml(author, 'avatar-sm') +
           '<span class="post-author-text"><span class="post-author-name"><strong>' + esc(row.author_display_name || row.author_handle || 'Member') + '</strong>' + cbadge + '</span>' +
-          '<span class="muted small">@' + esc(row.author_handle || '') + (row.blog_name ? ' · ' + esc(row.blog_name) : '') + '</span></span></a>' +
+          '<span class="muted small">»' + esc(row.author_handle || '') + (row.blog_name ? ' · ' + esc(row.blog_name) : '') + '</span></span></a>' +
         '<span class="post-chips">' + reason + vis + '</span>' +
       '</header>' +
       '<h2 class="post-title"><a href="' + postHref + '">' + esc(row.title || '') + '</a></h2>' +
@@ -219,7 +219,7 @@
         '<a class="hs-profile" href="' + href + '" data-hs-profile-link="1">' +
           C2.avatarHtml(p, 'avatar-md hs-avatar') +
           '<span class="hs-id"><span class="hs-name" data-hs-name="1"><strong>' + esc(name) + '</strong>' + badge + '</span>' +
-          '<span class="hs-sub">@' + esc(p.handle) + ' · ' + esc(t('home.hs.sub', 'My Blog')) + '</span></span>' +
+          '<span class="hs-sub">»' + esc(p.handle) + ' · ' + esc(t('home.hs.sub', 'My Blog')) + '</span></span>' +
         '</a>' +
         '<div class="hs-actions">' +
           '<a class="btn small hs-btn hs-write" href="#/write" data-hs-write="1">' + ico('pen-line', 16) + '<span>' + esc(t('home.hs.write', 'Write')) + '</span></a>' +
@@ -429,7 +429,7 @@
 
   C2.actions['feed-hide-author'] = async function (el) {
     var uid = el.dataset.uid;
-    var handle = el.dataset.handle ? '@' + el.dataset.handle : '';
+    var handle = el.dataset.handle ? '»' + el.dataset.handle : '';
     if (!uid) return;
     el.disabled = true;
     var r = await st.sb.rpc('mute_author', { p_target_id: uid });
@@ -440,7 +440,7 @@
 
   C2.actions['feed-block-author'] = async function (el) {
     var uid = el.dataset.uid;
-    var handle = el.dataset.handle ? '@' + el.dataset.handle : '';
+    var handle = el.dataset.handle ? '»' + el.dataset.handle : '';
     if (!uid) return;
     el.disabled = true;
     var r = await st.sb.rpc('block_user', { p_target_id: uid });

@@ -101,7 +101,7 @@
     }).join('\n');
 
     var commentHtml = comments.length ? comments.map(function (c) {
-      return '<li><strong>@' + esc(c.author_handle || 'member') + '</strong>' +
+      return '<li><strong>»' + esc(c.author_handle || 'member') + '</strong>' +
         (c.is_private ? ' <em>(' + esc(t('comments.privateBadge', 'Private')) + ')</em>' : '') +
         ' <span class="muted">on ' + esc(c.post_title || '') + ' · ' + esc(fmtWhen(c.created_at)) + '</span><br>' + esc(c.content || '') + '</li>';
     }).join('') : '<li class="muted">' + esc(t('comments.empty', 'No comments yet — be the first.')) + '</li>';
@@ -130,12 +130,12 @@
       'code{background:#f3f4f6;border-radius:6px;padding:1px 5px;font-size:.85em}' +
       'footer{color:#6b7280;font-size:.8rem;text-align:center;margin-top:20px}' +
       '</style></head><body><main>' +
-      '<header class="hero"><h1>' + esc(b ? b.name : ('@' + (p.handle || 'member'))) + '</h1>' +
-        '<div>' + esc(p.display_name || p.handle || 'Member') + (p.handle ? ' · @' + esc(p.handle) : '') + '</div>' +
+      '<header class="hero"><h1>' + esc(b ? b.name : ('»' + (p.handle || 'member'))) + '</h1>' +
+        '<div>' + esc(p.display_name || p.handle || 'Member') + (p.handle ? ' · »' + esc(p.handle) : '') + '</div>' +
         (b && b.tagline ? '<div>' + esc(b.tagline) + '</div>' : '') +
         '<div style="font-size:.8rem;opacity:.85">' + esc(t('export.title', 'Export my data')) + ' · ' + esc(data.generated_at || '') + '</div></header>' +
       '<section class="card"><h2>' + esc(t('settings.group.account', 'Account')) + '</h2>' +
-        '<p>' + esc(p.display_name || '') + ' · @' + esc(p.handle || '') + ' · ' + esc(p.email || '') + '</p>' +
+        '<p>' + esc(p.display_name || '') + ' · »' + esc(p.handle || '') + ' · ' + esc(p.email || '') + '</p>' +
         (p.bio ? '<p class="muted">' + esc(p.bio) + '</p>' : '') + '</section>' +
       '<section class="card"><h2>' + esc(t('blog.manage.title', 'Blog management')) + '</h2>' +
         '<p>' + esc(b ? b.name : '') + (b && b.slug ? ' · <code>' + esc(b.slug) + '</code>' : '') + '</p>' +
@@ -154,13 +154,13 @@
     var lines = [];
     var rule = '============================================================';
     lines.push(rule);
-    lines.push('CREVIA 2.0 BACKUP — ' + (b.name || ('@' + (p.handle || 'member'))));
+    lines.push('CREVIA 2.0 BACKUP — ' + (b.name || ('»' + (p.handle || 'member'))));
     lines.push('Generated: ' + (data.generated_at || ''));
     lines.push(rule);
     lines.push('');
     lines.push('[PROFILE]');
     lines.push('Display name: ' + (p.display_name || ''));
-    lines.push('Handle: @' + (p.handle || ''));
+    lines.push('Handle: »' + (p.handle || ''));
     lines.push('Email: ' + (p.email || ''));
     lines.push('Bio: ' + (p.bio || ''));
     lines.push('Country: ' + (p.country_code || '—') + ' (' + (p.country_status || '—') + ')');
@@ -190,7 +190,7 @@
     lines.push('');
     lines.push('[COMMENTS ON MY POSTS / OWN PRIVATE COMMENTS] (' + ((data.comments_on_my_posts || []).length) + ')');
     (data.comments_on_my_posts || []).forEach(function (c) {
-      lines.push('- @' + (c.author_handle || 'member') + (c.is_private ? ' (private, own)' : '') + ' on "' + (c.post_title || '') + '" · ' + fmtWhen(c.created_at) + ': ' + (c.content || ''));
+      lines.push('- »' + (c.author_handle || 'member') + (c.is_private ? ' (private, own)' : '') + ' on "' + (c.post_title || '') + '" · ' + fmtWhen(c.created_at) + ': ' + (c.content || ''));
     });
     lines.push('');
     lines.push('[MEDIA FILES] (' + ((data.media_urls || []).length) + ')');
@@ -226,7 +226,7 @@
       { name: 'media_urls.json', data: JSON.stringify(data.media_urls || [], null, 2) },
       { name: 'archive.html', data: api.buildHtml(data) },
       { name: 'archive.txt', data: api.buildTxt(data) },
-      { name: 'README.txt', data: 'Crevia 2.0 backup for @' + ((data.profile && data.profile.handle) || 'member') + '\n' +
+      { name: 'README.txt', data: 'Crevia 2.0 backup for »' + ((data.profile && data.profile.handle) || 'member') + '\n' +
           'Generated: ' + (data.generated_at || '') + '\n' +
           'Files: profile.json, blog.json, categories.json, posts.json, comments.json, media_urls.json, archive.html, archive.txt, media/*\n' }
     ];

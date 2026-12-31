@@ -218,7 +218,7 @@
         rowLink('account-info', t('settings.row.accountInfo.label'), t('settings.row.accountInfo.sub'), esc(p.email || ''), 'user') +
         rowLink('edit-profile', t('settings.row.editProfile.label'), t('settings.row.editProfile.sub'), esc(p.display_name || '—'), 'square-pen') +
         rowLink('security', t('settings.row.security.label'), t('settings.row.security.sub'), esc(providerLabel()), 'lock') +
-        rowLink('blog', t('settings.row.blog.label'), t('settings.row.blog.sub'), p.handle ? '@' + esc(p.handle) : '—', 'notebook-pen') +
+        rowLink('blog', t('settings.row.blog.label'), t('settings.row.blog.sub'), p.handle ? '»' + esc(p.handle) : '—', 'notebook-pen') +
         rowLink('country', t('settings.row.country.label'), t('settings.row.country.sub'), (C2.country ? C2.country.badge(p, { size: 'sm', showLabel: true }) : ''), 'globe') +
         rowLink('storage', t('settings.row.storage.label'), t('settings.row.storage.sub'), esc(C2.fmtMb(used)) + ' / ' + esc(C2.fmtMb(quota)), 'hard-drive') +
       '</div>' +
@@ -320,7 +320,7 @@
             '<div><dt>Sign-in provider</dt><dd>' + esc(providerLabel()) + '</dd></div>' +
             '<div><dt>Approval status</dt><dd>' + C2.statusBadge(p.status) + '</dd></div>' +
             '<div><dt>Role</dt><dd>' + C2.statusBadge(p.role || 'user') + '</dd></div>' +
-            '<div><dt>Handle</dt><dd>' + (p.handle ? '@' + esc(p.handle) : 'Not set yet') + '</dd></div>' +
+            '<div><dt>Handle</dt><dd>' + (p.handle ? '»' + esc(p.handle) : 'Not set yet') + '</dd></div>' +
             '<div><dt>' + esc(t('country.settings.current')) + '</dt><dd>' + countrySummaryHtml(p) + '</dd></div>' +
             '<div><dt>Member since</dt><dd>' + C2.timeHtml(p.created_at, false) + '</dd></div>' +
           '</dl>' +
@@ -361,7 +361,7 @@
           return { title: 'Blog management', html:
             '<dl class="kv stacked">' +
               '<div><dt>Blog title</dt><dd>' + esc(st.blog.name) + '</dd></div>' +
-              '<div><dt>Handle</dt><dd>@' + esc(p.handle || '') + '</dd></div>' +
+              '<div><dt>Handle</dt><dd>»' + esc(p.handle || '') + '</dd></div>' +
               '<div><dt>Slug</dt><dd><code>' + esc(st.blog.slug) + '</code></dd></div>' +
               '<div><dt>Public page</dt><dd><a href="#/u/' + encodeURIComponent(p.handle || '') + '">#/u/' + esc(p.handle || '') + '</a></dd></div>' +
               '<div><dt>Visibility</dt><dd>' + C2.badge(st.blog.is_public ? 'Public' : 'Private', st.blog.is_public ? 'ok' : 'neutral') + '</dd></div>' +
@@ -678,7 +678,7 @@
     if (p.role === 'admin') return;
     if (btn) { btn.disabled = true; btn.textContent = 'Sending…'; }
     var subject = 'Account deletion request';
-    var message = 'I request deletion of my Crevia 2.0 account (@' + (p.handle || '') + ' / ' + (p.email || '') + '). I understand an admin reviews this request and that a short grace period applies before removal.';
+    var message = 'I request deletion of my Crevia 2.0 account (»' + (p.handle || '') + ' / ' + (p.email || '') + '). I understand an admin reviews this request and that a short grace period applies before removal.';
     var res = await C2.submitSupportTicket(subject, 'account', message);
     if (btn) { btn.disabled = false; btn.textContent = 'Request account deletion'; }
     if (res.error) {

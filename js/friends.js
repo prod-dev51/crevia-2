@@ -222,7 +222,7 @@
   function whoHtml(profile, sub) {
     var p = profile || {};
     var name = esc(p.display_name || p.handle || t('friends.unknown', 'Member'));
-    var handleLine = p.handle ? '<span class="muted small">@' + esc(p.handle) + '</span>' : '';
+    var handleLine = p.handle ? '<span class="muted small">»' + esc(p.handle) + '</span>' : '';
     return C2.avatarHtml(p, 'avatar-md') +
       '<div class="friend-who-text"><div class="friend-name"><strong>' + name + '</strong>' + badge(p) + ' ' + handleLine + '</div>' + (sub || '') + '</div>';
   }
@@ -376,7 +376,7 @@
     var verb = el.dataset.verb || '';
     var uid = el.dataset.uid || '';
     var req = el.dataset.req || '';
-    var handle = el.dataset.handle ? '@' + el.dataset.handle : '';
+    var handle = el.dataset.handle ? '»' + el.dataset.handle : '';
     var sb = st.sb;
     if (!st.session) { C2.toast(t('friend.error.not_authenticated', 'Please sign in first.'), 'danger'); return; }
     if (el.disabled) return;

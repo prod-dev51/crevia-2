@@ -321,7 +321,7 @@
         '<div class="public-body profile-body">' +
           '<div class="profile-top">' + C2.avatarHtml(profPreview, 'avatar-lg') +
             '<div class="profile-id">' +
-              '<div class="title-row"><h1 class="preview-h1">' + esc(p.display_name || p.handle || '') + '</h1>' + (C2.country ? ' ' + C2.country.badge(p, { size: 'sm' }) : '') + '<span class="handle-pill">@' + esc(p.handle || '') + '</span></div>' +
+              '<div class="title-row"><h1 class="preview-h1">' + esc(p.display_name || p.handle || '') + '</h1>' + (C2.country ? ' ' + C2.country.badge(p, { size: 'sm' }) : '') + '<span class="handle-pill">»' + esc(p.handle || '') + '</span></div>' +
               '<h2 class="profile-blog-name" data-preview-blog-name="1">' + esc(d.blog_name || t('blog.edit.untitled', 'Your blog')) + '</h2>' +
               (d.intro ? '<p class="tagline profile-intro" data-preview-intro="1">' + esc(d.intro) + '</p>' : '') +
               (d.bio ? '<p class="bio-line profile-bio" data-preview-bio="1">' + esc(d.bio) + '</p>' : '') +
@@ -462,7 +462,7 @@
       '<p class="share-copy-msg help" id="share-copy-msg" role="status" aria-live="polite"></p>' +
       '<div class="share-grid">' +
         '<div class="qr-card" data-qr-card="1" data-share-qr="1">' + qr +
-          '<p class="qr-caption">' + ico('qr-code', 16) + '<span>' + esc(t('blog.share.qrCaption', 'Scan to open @{handle}’s blog', { handle: handle })) + '</span></p></div>' +
+          '<p class="qr-caption">' + ico('qr-code', 16) + '<span>' + esc(t('blog.share.qrCaption', 'Scan to open »{handle}’s blog', { handle: handle })) + '</span></p></div>' +
         '<div class="share-side">' +
           '<button type="button" class="btn share-native-btn" id="share-native-btn" data-action="blog-share-native" data-share-supported="' + (canShare ? 'true' : 'false') + '"' + (canShare ? '' : ' disabled aria-disabled="true"') + '>' + ico('share-2', 16) + '<span>' + esc(t('blog.share.native', 'Share…')) + '</span></button>' +
           '<p class="help" data-share-hint="1">' + esc(canShare ? t('blog.share.nativeReady', 'Opens your device’s share sheet (navigator.share).') : t('blog.share.nativeUnavailable', 'Native share isn’t available in this browser — copy the link instead.')) + '</p>' +

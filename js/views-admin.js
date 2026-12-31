@@ -345,7 +345,7 @@
         '</div>';
     }
     return '<article class="card queue-card" data-request-id="' + id + '">' +
-      '<header class="queue-head"><div><h3>' + (r.requested_handle ? '@' + esc(r.requested_handle) : '(no handle)') + ' <span class="muted">·</span> ' + esc(r.display_name || '—') + '</h3>' +
+      '<header class="queue-head"><div><h3>' + (r.requested_handle ? '»' + esc(r.requested_handle) : '(no handle)') + ' <span class="muted">·</span> ' + esc(r.display_name || '—') + '</h3>' +
       '<p class="muted small">' + esc(r.email || '') + '</p></div><div class="queue-badges">' + C2.statusBadge(r.status) + '</div></header>' +
       (r.reason ? '<p class="pre-wrap queue-reason">' + esc(r.reason) + '</p>' : '<p class="muted small">No intro provided.</p>') +
       '<p class="ticket-meta">Submitted ' + C2.timeHtml(r.created_at) + (r.reviewed_at ? ' · reviewed ' + C2.timeHtml(r.reviewed_at) : '') + '</p>' +
@@ -444,7 +444,7 @@
       return '<article class="member-row card" data-user-id="' + esc(p.id) + '">' +
         C2.avatarHtml(p, 'avatar-md') +
         '<div class="member-main">' +
-          '<div class="member-title"><strong>' + esc(p.display_name || p.handle || '—') + '</strong>' + (C2.country ? ' ' + C2.country.badge(p, { size: 'sm' }) : '') + ' <span class="muted">@' + esc(p.handle || '—') + '</span>' +
+          '<div class="member-title"><strong>' + esc(p.display_name || p.handle || '—') + '</strong>' + (C2.country ? ' ' + C2.country.badge(p, { size: 'sm' }) : '') + ' <span class="muted">»' + esc(p.handle || '—') + '</span>' +
           ' <span class="badge badge-neutral">' + (isAdmin ? 'Admin' : 'Member') + '</span> ' + C2.statusBadge(p.status) + '</div>' +
           '<p class="muted small">' + esc(p.email || '') + ' · joined ' + C2.timeHtml(p.created_at, false) + '</p>' +
           (b ? '<p class="small">Blog: <strong>' + esc(b.name) + '</strong> <code>' + esc(b.slug) + '</code> ' + (b.is_suspended ? C2.badge('Blog hidden (suspended)', 'danger') : C2.badge('Blog live', 'ok')) + '</p>'
@@ -512,7 +512,7 @@
     function userLine(p, fallback) {
       if (!p) return '<strong>' + esc(fallback || '—') + '</strong>';
       return '<strong>' + esc(p.display_name || p.handle || '—') + '</strong>' + C.badge(p, { size: 'sm' }) +
-        ' <span class="muted small">@' + esc(p.handle || '—') + ' · ' + esc(p.email || '') + '</span>';
+        ' <span class="muted small">»' + esc(p.handle || '—') + ' · ' + esc(p.email || '') + '</span>';
     }
 
     function flagName(code) {
@@ -569,7 +569,7 @@
       return '<article class="member-row card country-account-card" data-country-account="' + id + '" data-country-status="' + esc(p.country_status || 'unverified') + '">' +
         C2.avatarHtml(p, 'avatar-md') +
         '<div class="member-main">' +
-          '<div class="member-title"><strong>' + esc(p.display_name || p.handle || '—') + '</strong>' + C.badge(p, { size: 'sm' }) + ' <span class="muted">@' + esc(p.handle || '—') + '</span> ' + C2.statusBadge(p.status) + ' ' + C.statusChip(p) + '</div>' +
+          '<div class="member-title"><strong>' + esc(p.display_name || p.handle || '—') + '</strong>' + C.badge(p, { size: 'sm' }) + ' <span class="muted">»' + esc(p.handle || '—') + '</span> ' + C2.statusBadge(p.status) + ' ' + C.statusChip(p) + '</div>' +
           '<p class="muted small">' + esc(p.email || '') + ' · ' + esc(tr('country.settings.updated', 'Last updated')) + ' ' + (p.country_updated_at ? C2.timeHtml(p.country_updated_at, false) : '—') + '</p>' +
           '<p class="help country-neutral-note">' + ico('shield-check', 14) + ' ' + esc(tr('country.admin.accountsSub', 'VPN-flagged and unverified accounts — inspected neutrally. No auto-ban: VPN use alone is not a policy violation.')) + '</p>' +
           '<div class="country-set-row">' +

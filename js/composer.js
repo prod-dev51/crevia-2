@@ -218,7 +218,7 @@
     return '<article class="comment-item' + (c.is_private ? ' is-private' : '') + (masked ? ' is-masked' : '') + '" data-comment-id="' + esc(c.comment_id) + '" data-private="' + (c.is_private ? 'true' : 'false') + '" data-masked="' + (masked ? 'true' : 'false') + '">' +
       '<header class="comment-head">' + C2.avatarHtml(author, 'avatar-sm') +
         '<span class="comment-who"><strong class="comment-name">' + esc(c.author_display_name || c.author_handle || 'Member') + '</strong>' + cbadge +
-        '<span class="muted small comment-handle">@' + esc(c.author_handle || '') + '</span></span>' + privBadge +
+        '<span class="muted small comment-handle">»' + esc(c.author_handle || '') + '</span></span>' + privBadge +
         '<time class="comment-time muted small">' + C2.timeHtml(c.created_at) + '</time>' + del +
       '</header>' + bodyHtml +
     '</article>';

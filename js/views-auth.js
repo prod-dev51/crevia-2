@@ -557,7 +557,7 @@
         stepperHtml() +
         '<p class="lede">' + esc(T('pending.lede')) + '</p>' +
         '<dl class="kv">' +
-          '<div><dt>' + esc(T('pending.desiredHandle')) + '</dt><dd>' + (req.requested_handle ? '@' + esc(req.requested_handle) : '—') + '</dd></div>' +
+          '<div><dt>' + esc(T('pending.desiredHandle')) + '</dt><dd>' + (req.requested_handle ? '»' + esc(req.requested_handle) : '—') + '</dd></div>' +
           '<div><dt>' + esc(T('pending.displayName')) + '</dt><dd>' + esc(req.display_name || (st.profile && st.profile.display_name) || '—') + '</dd></div>' +
           '<div><dt>' + esc(T('pending.submitted')) + '</dt><dd>' + C2.timeHtml(req.created_at) + '</dd></div>' +
           '<div><dt>' + esc(T('pending.account')) + '</dt><dd>' + esc((st.profile && st.profile.email) || (st.user && st.user.email) || '') + '</dd></div>' +
@@ -634,7 +634,7 @@
         '<form class="form" data-form="request-access" novalidate autocomplete="off">' +
           '<div class="field-row">' +
             '<label class="field grow"><span class="label">' + esc(T('access.desiredHandle')) + '</span>' +
-              '<span class="input-prefix"><span class="prefix">@</span><input class="input" id="req-handle" name="handle" type="text" maxlength="24" required value="' + esc(handle) + '" placeholder="' + esc(T('access.phHandle')) + '" autocomplete="off" autocapitalize="none" spellcheck="false" data-input="req-draft"></span>' +
+              '<span class="input-prefix"><span class="prefix">»</span><input class="input" id="req-handle" name="handle" type="text" maxlength="24" required value="' + esc(handle) + '" placeholder="' + esc(T('access.phHandle')) + '" autocomplete="off" autocapitalize="none" spellcheck="false" data-input="req-draft"></span>' +
               '<span class="help">' + T('access.handleHelp') + '</span>' +
             '</label>' +
             '<label class="field grow"><span class="label">' + esc(T('access.displayName')) + '</span>' +
@@ -786,7 +786,7 @@
         '<p class="lede">' + esc(T('rejected.lede')) + '</p>' +
         (req.admin_note ? '<blockquote class="quote"><span class="quote-label">' + esc(T('rejected.noteLabel')) + '</span><p class="pre-wrap">' + esc(req.admin_note) + '</p></blockquote>' : '<div class="info-box soft">' + esc(T('rejected.noNote')) + '</div>') +
         '<dl class="kv">' +
-          '<div><dt>' + esc(T('rejected.kvHandle')) + '</dt><dd>' + (req.requested_handle ? '@' + esc(req.requested_handle) : '—') + '</dd></div>' +
+          '<div><dt>' + esc(T('rejected.kvHandle')) + '</dt><dd>' + (req.requested_handle ? '»' + esc(req.requested_handle) : '—') + '</dd></div>' +
           '<div><dt>' + esc(T('rejected.kvSubmitted')) + '</dt><dd>' + C2.timeHtml(req.created_at) + '</dd></div>' +
           '<div><dt>' + esc(T('rejected.kvReviewed')) + '</dt><dd>' + C2.timeHtml(req.reviewed_at) + '</dd></div>' +
         '</dl>' +
@@ -819,7 +819,7 @@
         (note ? '<blockquote class="quote"><span class="quote-label">' + esc(T('suspended.reasonLabel')) + ' · ' + C2.timeHtml(note.created_at) + '</span><p class="pre-wrap">' + esc(note.body || note.title) + '</p></blockquote>' : '') +
         '<dl class="kv">' +
           '<div><dt>' + esc(T('suspended.account')) + '</dt><dd>' + esc((st.profile && st.profile.email) || '') + '</dd></div>' +
-          '<div><dt>' + esc(T('suspended.handle')) + '</dt><dd>' + (st.profile && st.profile.handle ? '@' + esc(st.profile.handle) : '—') + '</dd></div>' +
+          '<div><dt>' + esc(T('suspended.handle')) + '</dt><dd>' + (st.profile && st.profile.handle ? '»' + esc(st.profile.handle) : '—') + '</dd></div>' +
         '</dl>' +
         '<div class="btn-row">' +
           '<button type="button" class="btn primary" data-action="goto-support">' + esc(T('pending.btnSupport')) + '</button>' +

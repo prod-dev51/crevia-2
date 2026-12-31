@@ -1767,15 +1767,18 @@ button.content-lang-chip.is-active { background: var(--accent-soft); color: var(
  * ========================================================================== */
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 
-/* ---- verified badge + official chip ---- */
-.cv-verified-badge { display: inline-flex; align-items: center; vertical-align: middle; color: var(--accent); flex: none; }
-.cv-verified-badge svg { display: block; }
-.crevi-head-text h2 { display: inline-flex; align-items: center; gap: .3rem; }
+/* ---- Official account badge (mint rounded square) + official chip ---- */
+.official-badge { display: inline-flex; align-items: center; justify-content: center; flex: none; vertical-align: middle;
+  padding: .1rem .42rem; border-radius: 6px; border: 1px solid rgba(21, 115, 88, .32);
+  background: #d9f4e9; color: #0b5a43; font-size: .68rem; font-weight: 750; line-height: 1.3; letter-spacing: .01em; white-space: nowrap; }
+html[data-theme="dark"] .official-badge { background: #173f33; color: #8ff2cf; border-color: rgba(126, 226, 192, .45); }
+.official-handle { display: block; margin-top: .1rem; color: var(--muted); font-size: .82rem; font-weight: 600; line-height: 1.3; }
+.crevi-head-text h2 { display: inline-flex; align-items: center; gap: .35rem; }
 .cv-head-badges { display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; }
 .cv-official-chip { display: inline-flex; align-items: center; gap: .3rem; padding: .18rem .55rem; border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink); border: 1px solid var(--accent); font-size: .74rem; font-weight: 700; }
 .cv-official-chip.sm { font-size: .66rem; padding: .1rem .45rem; }
 .cv-official-chips { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; margin: .3rem 0; }
-.drawer-verified { color: var(--accent); margin-left: auto; }
+.drawer-official { margin-left: auto; }
 
 /* ---- sheet tabs + body ---- */
 .cv-sheet { max-height: 92vh; }

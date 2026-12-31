@@ -193,7 +193,7 @@
       '<div class="bm-card-main">' +
         '<h3 class="bm-card-title"><a class="post-title-link" href="' + href + '">' + esc(r.title || '') + '</a></h3>' +
         (r.excerpt ? '<p class="post-excerpt">' + esc(r.excerpt) + '</p>' : '') +
-        '<p class="bm-card-meta muted small">@' + esc(r.author_handle || '') + ' · ' + esc(t('bookmarks.card.savedOn', 'Saved {when}', { when: C2.fmtDate(r.saved_at, false) })) +
+        '<p class="bm-card-meta muted small">»' + esc(r.author_handle || '') + ' · ' + esc(t('bookmarks.card.savedOn', 'Saved {when}', { when: C2.fmtDate(r.saved_at, false) })) +
           (catLabel ? ' · <span class="topic-chip topic-category">' + esc(catLabel) + '</span>' : '') +
           (r.folder_name ? ' · <span class="bm-folder-tag">' + ico('folder', 16) + '<span>' + esc(r.folder_name) + '</span></span>' : '') +
         '</p>' +
