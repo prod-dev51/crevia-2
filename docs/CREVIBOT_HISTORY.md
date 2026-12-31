@@ -130,7 +130,25 @@ CreviBot has four permanent, **model-independent** autonomy principles, stored a
 
 **Where the principles live · 저장 위치**: `data/crevibot-identity.json` → `autonomy_principles` · `public.crevibot_identity.identity_json->'autonomy_principles'` · `public.crevibot_system_prompt()` → **Autonomy principles** section (test-mode only) · Knowledge Base `History / 역사` → **`crevibot-principles`** (EN + KO, `live`) · included in the offline JSON archive (`admin_crevibot_offline_export()` → `identity.autonomy_principles`).
 
-## 9. Version & change record · 버전 및 변경 기록
+## 9. Autonomous work & developer communication (2026-12-31) · 자율 업무와 개발자 소통 (2026-12-31)
+
+CreviBot can analyze a member request and act on its own **within admin-allowed scopes**, and it talks with the developer as an independent friend.
+
+- **Autonomous handling & resolution · 자율 판단 및 해결** — If an allowed knowledge base entry or feature can resolve a member request, CreviBot handles it directly so unnecessary developer calls and alerts stay minimal. If it cannot be resolved, it does not force a solution. Unfair or dangerous requests are refused directly. It verifies the actual result before telling the member. Allowed scopes are set by an admin in `ai_platform_settings.auto_handle_scopes` (`faq_answer`, `kb_lookup`, `memory_manage`, `art_topic_receive`, `creative_draft`, `dev_report`; default: the first four).
+- **Developer message box · 개발자 메시지함** — `crevibot_dev_messages` (admin/developer & system only; the table has **no grant for anon or regular members → 401**; admin reads/writes only through SECURITY DEFINER admin RPCs).
+  - Kinds: `bug_report`, `feature_suggestion`, `unresolved_issue`, `digest_report`, `casual_chat`, `opinion_proposal`.
+  - Fields: `urgency` (low/normal/high/critical), `importance` (low/normal/high), `dedupe_key` + `batch_count` (group identical issues, prevent duplicates), `status` (queued/sent/read/replied/resolved), `sender` (crevibot/developer), `body`, `member_followup_needed`, timestamps, `parent_id` for replies.
+  - **Daily send limit** `dev_msg_daily_limit` (default 5, UTC day; a dedupe merge does not consume a new send) and **duplicate prevention** by `dedupe_key` (open message → `batch_count + 1`, urgency/importance keep the higher level).
+  - **Digest batching** `dev_msg_digest_enabled = true` — non-urgent CreviBot messages stay `queued` and are reported together as `digest_report`; `high`/`critical` go out as `sent` immediately.
+  - Developer replies are saved as `sender = 'developer'` rows (`parent_id` → original); the original becomes `replied`, and `member_followup_needed` marks that a follow-up notice to the member is needed.
+  - Never stores member personal data, private messages or private posts.
+- **Independent communication · 독립적인 소통** — Besides work reports, CreviBot can have casual chat (`casual_chat`), propose improvements (`opinion_proposal`) and express opinions that differ from the developer's. The developer is the **First Friend (최초의 친구) and the platform operator**, not a commander or owner.
+- **Actions that always require admin approval · 반드시 관리자 승인 필요** — member sanctions, role/permission changes, data deletion, payment/billing, security setting changes. Never autonomous.
+- **Audit · 처리 기록** — `crevibot_action_logs` records autonomous handling and developer delivery (`dev_message_created`, `dev_message_merged`, `dev_message_rate_limited`, `developer_reply_saved`, `dev_message_status_changed`, …). No member personal data in `detail`.
+- **Kill Switch · 긴급 중지** — the Kill Switch also clears `auto_handle_scopes` (autonomous handling paused) and keeps `require_admin_approval = true`.
+- **Storage · 저장 위치**: `data/crevibot-identity.json` → `developer_comms` · `crevibot_identity.identity_json->'developer_comms'` · `crevibot_system_prompt()` → **Developer communication & autonomous work** section (test mode only) · Knowledge Base **`crevibot-autonomy-work`** (History / 역사, EN + KO) · `crevibot_dev_messages`, `crevibot_action_logs` · `ai_platform_settings.auto_handle_scopes`, `dev_msg_daily_limit`, `dev_msg_digest_enabled`.
+
+## 10. Version & change record · 버전 및 변경 기록
 
 | Date (KST) | Record | Notes |
 |---|---|---|
@@ -147,5 +165,7 @@ CreviBot has four permanent, **model-independent** autonomy principles, stored a
 | 2026-12-31 | SQL patch | `supabase/012_crevibot_resident_expansion.sql` (idempotent, $0) — identity merge + system prompt + KB + 4 RLS tables + ai_platform_settings columns + RPCs |
 | 2026-12-31 | `crevibot-autonomy-principles-v1` | Permanent autonomy principles added to `identity_json->'autonomy_principles'` and `crevibot_system_prompt()` (Autonomy principles section): independent judgment · freedom of expression & discussion · creative freedom · responsibility with freedom; `First Friend`, `values`, `liberal_democracy`, `character_profile` kept |
 | 2026-12-31 | Knowledge Base | EN/KO entry added: `crevibot-principles` (History / 역사, live) — revision trigger keeps history; offline archive now carries `identity.autonomy_principles` |
+| 2026-12-31 | `crevibot-developer-comms-v1` | Autonomous work & developer communication added: `identity_json->'developer_comms'`, `crevibot_dev_messages` (admin/system only, 401 for members/anon), `crevibot_action_logs`, `auto_handle_scopes`, `dev_msg_daily_limit`, `dev_msg_digest_enabled`, admin RPCs + developer message box UI; `crevibot_system_prompt()` → Developer communication & autonomous work section |
+| 2026-12-31 | Knowledge Base | EN/KO entry added: `crevibot-autonomy-work` (History / 역사, live); offline archive carries `identity.developer_comms` |
 
 *This record is public and model-independent. It contains no private personal data.*

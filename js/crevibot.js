@@ -1029,7 +1029,7 @@
   ];
 
   var cva = C2.crevibotAdmin = { sub: 'overview', data: null, kb: [], kbEdit: null, kbHistory: null, queue: [], feedback: null, qa: [], flash: null, error: null, loadedSub: null, identity: null, systemPrompt: '',
-    resident: { topics: [], creatives: [], exportInfo: null, loaded: false } };
+    resident: { topics: [], creatives: [], exportInfo: null, loaded: false, dev: { messages: [], summary: {}, replyTo: null }, actionLogs: [] } };
 
   var AUTO_TOPICS = [
     ['flower_garden', 'Flower garden', '꽃밭'],
@@ -1038,6 +1038,27 @@
     ['season', 'Season', '계절'],
     ['festival', 'Festival', '축제']
   ];
+  var AUTO_SCOPES = [
+    ['faq_answer', 'FAQ & support answers', 'FAQ·고객센터 답변'],
+    ['kb_lookup', 'Knowledge Base lookup', '지식베이스 조회'],
+    ['memory_manage', "Member's own memory", '회원 본인 기억 관리'],
+    ['art_topic_receive', 'Receive art ideas', '그림 주제 추천 접수'],
+    ['creative_draft', 'Creative drafts', '자율 창작 초안 작성'],
+    ['dev_report', 'Report unresolved issues', '미해결 문제 개발자 보고']
+  ];
+  var REQUIRED_APPROVAL = [
+    ['Member sanctions', '회원 제재'], ['Role / permission changes', '권한 변경'], ['Data deletion', '데이터 삭제'],
+    ['Payment / billing', '결제'], ['Security setting changes', '보안 설정 변경']
+  ];
+  var DEV_KINDS = [
+    ['bug_report', 'Bug report', '버그 신고'], ['feature_suggestion', 'Feature suggestion', '기능 제안'],
+    ['unresolved_issue', 'Unresolved issue', '미해결 문제'], ['digest_report', 'Digest report', '묶음 보고 (다이제스트)'],
+    ['casual_chat', 'Casual chat', '일상 대화'], ['opinion_proposal', 'Opinion proposal', '의견·개선 제안']
+  ];
+  function devKindLabel(k) {
+    for (var i = 0; i < DEV_KINDS.length; i++) if (DEV_KINDS[i][0] === k) return isKo() ? DEV_KINDS[i][2] : DEV_KINDS[i][1];
+    return k || '';
+  }
 
   function subFromRoute() {
     var q = (C2.parseRoute().query || {});
@@ -1072,6 +1093,15 @@
         if (cr2.error) throw cr2.error;
         cva.resident.topics = Array.isArray(tr.data) ? tr.data : [];
         cva.resident.creatives = Array.isArray(cr2.data) ? cr2.data : [];
+        var dm = await sb.rpc('admin_dev_messages_list', { p_status: null });
+        if (dm.error) throw dm.error;
+        var al = await sb.rpc('admin_crevibot_action_logs');
+        cva.resident.dev = {
+          messages: (dm.data && Array.isArray(dm.data.messages)) ? dm.data.messages : [],
+          summary: dm.data || {},
+          replyTo: cva.resident.dev ? cva.resident.dev.replyTo : null
+        };
+        cva.resident.actionLogs = (!al.error && Array.isArray(al.data)) ? al.data : [];
         cva.resident.loaded = true;
       }
       if (sub === 'persona') {
@@ -1467,6 +1497,89 @@
 
   /* ---- Autonomous Activity (resident expansion) panel ---- */
 
+  function urgencyKind(u) { return u === 'critical' ? 'danger' : (u === 'high' ? 'warn' : (u === 'low' ? 'neutral' : 'info')); }
+  function devStatusKind(st) { return st === 'queued' ? 'warn' : (st === 'sent' ? 'info' : (st === 'replied' ? 'ok' : (st === 'resolved' ? 'ok' : 'neutral'))); }
+  function devStatusLabel(st) {
+    var m = { queued: [L('Queued (digest)', '대기 (묶음 보고)'), 'queued'], sent: [L('Sent', '전송됨'), 'sent'], read: [L('Read', '읽음'), 'read'], replied: [L('Replied', '회신됨'), 'replied'], resolved: [L('Resolved', '해결됨'), 'resolved'] };
+    return m[st] ? m[st][0] : st;
+  }
+
+  function devInboxHtml() {
+    var dev = cva.resident.dev || { messages: [], summary: {}, replyTo: null };
+    var sum = dev.summary || {};
+    var msgs = dev.messages || [];
+    var counts = sum.counts || {};
+    var replyTo = dev.replyTo || null;
+    var html = '<div class="card cv-dev-inbox" data-cv-dev-inbox="1" id="cv-dev-inbox"><div class="card-head"><div><p class="eyebrow">' + esc(L('CreviBot ↔ developer message box · test mode', 'CreviBot ↔ 개발자 메시지함 · 테스트 모드')) + '</p>' +
+      '<h2>' + ico('mail', 16) + ' ' + esc(L('Developer messages', '개발자 메시지함')) + ' <span class="muted small">(' + msgs.length + ')</span></h2></div>' +
+      C2.badge(L('Admin / system only · members & anon blocked (401)', '관리자·시스템 전용 · 회원·anon 차단 (401)'), 'info') + '</div>' +
+      '<div class="cv-dev-summary" data-cv-dev-summary="1">' +
+        C2.badge(L('Queued', '대기') + ' ' + esc(counts.queued || 0), 'warn') +
+        C2.badge(L('Sent', '전송됨') + ' ' + esc(counts.sent || 0), 'info') +
+        C2.badge(L('Read', '읽음') + ' ' + esc(counts.read || 0), 'neutral') +
+        C2.badge(L('Replied', '회신됨') + ' ' + esc(counts.replied || 0), 'ok') +
+        C2.badge(L('Resolved', '해결됨') + ' ' + esc(counts.resolved || 0), 'ok') +
+        C2.badge(L('Follow-up open', '후속 안내 필요') + ' ' + esc(sum.followups_open || 0), (sum.followups_open || 0) > 0 ? 'danger' : 'neutral') +
+        C2.badge(L('Today', '오늘') + ' ' + esc(sum.today_crevibot || 0) + ' / ' + esc(sum.daily_limit == null ? 5 : sum.daily_limit), 'info') +
+        C2.badge(sum.digest_enabled === false ? L('Digest OFF', '묶음 보고 꺼짐') : L('Digest ON', '묶음 보고 켜짐'), sum.digest_enabled === false ? 'neutral' : 'ok') +
+      '</div>' +
+      '<p class="muted small">' + esc(L('Kinds: bug_report · feature_suggestion · unresolved_issue · digest_report · casual_chat · opinion_proposal. Identical dedupe_key merges into the open message (×batch_count) and does not use a new daily send. Developer = First Friend & platform operator: CreviBot may chat casually or propose an opinion that differs. Never include member personal data or private messages.', '종류: bug_report · feature_suggestion · unresolved_issue · digest_report · casual_chat · opinion_proposal. 같은 dedupe_key는 열린 메시지에 묶여(×batch_count) 새 일일 전송을 쓰지 않아요. 개발자 = 최초의 친구·플랫폼 운영자로, CreviBot은 일상 대화나 다른 의견 제안도 할 수 있어요. 회원 개인정보·비공개 메시지는 포함하지 않아요.')) + '</p>' +
+      '<form class="cv-dev-compose" data-form="cv-dev-compose" novalidate data-cv-dev-compose="1">' +
+        '<div class="cv-dev-compose-grid">' +
+          '<label class="field"><span class="label">' + esc(L('Sender', '보내는 쪽')) + '</span><select class="input" name="sender"><option value="crevibot">CreviBot</option><option value="developer">' + esc(L('Developer (First Friend)', '개발자 (최초의 친구)')) + '</option></select></label>' +
+          '<label class="field"><span class="label">' + esc(L('Kind', '종류')) + '</span><select class="input" name="kind">' + DEV_KINDS.map(function (k) { return '<option value="' + k[0] + '">' + esc(isKo() ? k[2] : k[1]) + '</option>'; }).join('') + '</select></label>' +
+          '<label class="field"><span class="label">' + esc(L('Urgency', '긴급도')) + '</span><select class="input" name="urgency"><option value="low">low</option><option value="normal" selected>normal</option><option value="high">high</option><option value="critical">critical</option></select></label>' +
+          '<label class="field"><span class="label">' + esc(L('Importance', '중요도')) + '</span><select class="input" name="importance"><option value="low">low</option><option value="normal" selected>normal</option><option value="high">high</option></select></label>' +
+          '<label class="field grow"><span class="label">' + esc(L('dedupe_key (optional)', 'dedupe_key (선택)')) + '</span><input class="input" name="dedupe_key" type="text" maxlength="120" autocomplete="off" placeholder="' + esc(L('e.g. art-upload-bug', '예: art-upload-bug')) + '"></label>' +
+        '</div>' +
+        '<label class="field"><span class="label">' + esc(L('Message body (test mode — no email, no external send)', '메시지 내용 (테스트 모드 — 메일·외부 전송 없음)')) + '</span><textarea class="input" name="body" rows="2" maxlength="4000" placeholder="' + esc(L('e.g. Casual hello, or an improvement proposal, or an unresolved issue summary', '예: 일상 인사, 개선 의견 제안, 또는 미해결 문제 요약')) + '"></textarea></label>' +
+        '<div class="btn-row"><button type="submit" class="btn primary small" data-cv-dev-send="1">' + ico('send', 14) + '<span>' + esc(L('Add test message', '테스트 메시지 추가')) + '</span></button>' +
+        '<span class="help">' + esc(L('Test mode: this records the message in crevibot_dev_messages + crevibot_action_logs only (no email, no paid API).', '테스트 모드: crevibot_dev_messages와 crevibot_action_logs에 기록만 해요(메일·유료 API 없음).')) + '</span></div>' +
+      '</form>';
+
+    if (!msgs.length) {
+      html += '<p class="empty cv-dev-empty">' + esc(L('No developer messages yet.', '아직 개발자 메시지가 없어요.')) + '</p>';
+    } else {
+      html += '<ul class="cv-dev-list" id="cv-dev-list">' + msgs.map(function (m) {
+        var isReply = !!m.parent_id;
+        var senderChip = m.sender === 'developer'
+          ? '<span class="cv-dev-chip cv-dev-chip-dev">' + ico('user', 12) + '<span>' + esc(L('Developer', '개발자')) + '</span></span>'
+          : '<span class="cv-dev-chip cv-dev-chip-bot">' + ico('bot', 12) + '<span>CreviBot</span></span>';
+        var open = m.status === 'queued' || m.status === 'sent';
+        var btns = '';
+        if (open) btns += '<button type="button" class="btn small" data-action="cv-dev-mark" data-id="' + esc(m.id) + '" data-status="read">' + ico('eye', 13) + '<span>' + esc(L('Mark read', '읽음')) + '</span></button> ';
+        if (m.status !== 'resolved') btns += '<button type="button" class="btn small" data-action="cv-dev-mark" data-id="' + esc(m.id) + '" data-status="resolved">' + ico('check-check', 13) + '<span>' + esc(L('Resolve', '해결')) + '</span></button> ';
+        if (m.sender === 'crevibot') btns += '<button type="button" class="btn small primary" data-action="cv-dev-reply-open" data-id="' + esc(m.id) + '">' + ico('message-circle', 13) + '<span>' + esc(L('Reply', '회신')) + '</span></button>';
+        var replyForm = '';
+        if (replyTo === m.id) {
+          replyForm = '<form class="cv-dev-reply-form" data-form="cv-dev-reply" novalidate data-cv-dev-reply="' + esc(m.id) + '">' +
+            '<input type="hidden" name="id" value="' + esc(m.id) + '">' +
+            '<textarea class="input" name="body" rows="2" maxlength="4000" placeholder="' + esc(L('Developer reply (saved as sender=developer, parent_id = this message)', '개발자 회신 (sender=developer, parent_id = 이 메시지로 저장)')) + '"></textarea>' +
+            '<label class="cv-dev-check"><input type="checkbox" name="member_followup_needed"><span>' + esc(L('Member follow-up needed (후속 안내 필요)', '회원 후속 안내 필요')) + '</span></label>' +
+            '<div class="btn-row"><button type="submit" class="btn primary small">' + ico('send', 13) + '<span>' + esc(L('Save reply', '회신 저장')) + '</span></button>' +
+            '<button type="button" class="btn small" data-action="cv-dev-reply-cancel">' + esc(L('Cancel', '취소')) + '</button></div></form>';
+        }
+        return '<li class="cv-dev-msg' + (isReply ? ' is-reply' : '') + '" data-dev-id="' + esc(m.id) + '" data-dev-sender="' + esc(m.sender) + '" data-dev-kind="' + esc(m.kind) + '" data-dev-urgency="' + esc(m.urgency) + '" data-dev-importance="' + esc(m.importance) + '" data-dev-status="' + esc(m.status) + '" data-dev-followup="' + (m.member_followup_needed ? '1' : '0') + '">' +
+          '<div class="cv-dev-head">' + senderChip +
+            C2.badge(devKindLabel(m.kind), 'neutral') + ' ' +
+            C2.badge(L('Urgency', '긴급도') + ': ' + m.urgency, urgencyKind(m.urgency)) + ' ' +
+            C2.badge(L('Importance', '중요도') + ': ' + m.importance, m.importance === 'high' ? 'warn' : 'neutral') + ' ' +
+            ((m.batch_count || 1) > 1 ? '<span class="cv-dev-batch" data-cv-batch="' + esc(m.batch_count) + '">×' + esc(m.batch_count) + ' ' + esc(L('grouped', '묶음')) + '</span>' : '') +
+            ' ' + C2.badge(devStatusLabel(m.status), devStatusKind(m.status)) +
+            (m.member_followup_needed ? ' <span class="cv-dev-followup" data-cv-followup="1">' + ico('bell', 12) + '<span>' + esc(L('Follow-up needed', '후속 안내 필요')) + '</span></span>' : '') +
+            (m.dedupe_key ? ' <span class="cv-dev-dedupe muted small">key: ' + esc(m.dedupe_key) + '</span>' : '') +
+            ' <span class="muted small cv-dev-date">' + esc(C2.fmtDate(m.created_at)) + '</span>' +
+          '</div>' +
+          '<p class="cv-dev-body pre-wrap">' + esc(m.body) + '</p>' +
+          (isReply ? '<div class="muted small cv-dev-parent">↳ ' + esc(L('Reply to', '원본')) + ' ' + esc(String(m.parent_id).slice(0, 8)) + '</div>' : '') +
+          '<div class="cv-dev-actions">' + btns + '</div>' + replyForm +
+        '</li>';
+      }).join('') + '</ul>';
+    }
+    html += '</div>';
+    return html;
+  }
+
   function residentHtml() {
     var d = cva.data || {}; var s = d.settings || {}; var t = d.today || {}; var m = d.month || {};
     var caps = d.caps || {}; var counts = d.counts || {}; var img = d.image_usage || {};
@@ -1538,6 +1651,20 @@
           return '<label class="cv-topic-check"><input type="checkbox" name="allowed_auto_topics" value="' + a[0] + '"' + (allowed.indexOf(a[0]) >= 0 ? ' checked' : '') + '><span>' + esc(isKo() ? a[2] : a[1]) + '</span></label>';
         }).join('') +
       '</div></fieldset>' +
+      '<fieldset class="fieldset cv-allowed-topics"><legend>' + esc(L('Autonomous handling scopes', '자율 처리 허용 업무 범위')) + ' <code>auto_handle_scopes</code></legend><div class="cv-topic-checks">' +
+        AUTO_SCOPES.map(function (a) {
+          var on = (s.auto_handle_scopes || []).indexOf(a[0]) >= 0;
+          return '<label class="cv-topic-check"><input type="checkbox" name="auto_handle_scopes" value="' + a[0] + '"' + (on ? ' checked' : '') + '><span>' + esc(isKo() ? a[2] : a[1]) + '</span></label>';
+        }).join('') +
+      '</div></fieldset>' +
+      '<div class="field-row">' +
+        '<label class="field grow"><span class="label">' + esc(L('Developer messages per day (UTC)', '하루 개발자 메시지 상한 (UTC)')) + ' <code>dev_msg_daily_limit</code></span><input class="input" name="dev_msg_daily_limit" type="number" min="0" max="100" value="' + esc(s.dev_msg_daily_limit == null ? 5 : s.dev_msg_daily_limit) + '"></label>' +
+      '</div>' +
+      '<fieldset class="fieldset cv-toggle-set"><legend>' + esc(L('Developer message digest', '개발자 메시지 묶음 보고')) + '</legend>' +
+        toggleRow('dev_msg_digest_enabled', L('Batch non-urgent messages into a digest', '긴급하지 않은 메시지는 모아서 보고'), L('ON by default — low/normal urgency stays queued (digest_report); high/critical goes out immediately.', '기본 켜짐 — low/normal은 queued로 모아 digest_report로 보고하고, high/critical은 즉시 sent로 보내요.'), s.dev_msg_digest_enabled !== false, 'cv-dev-digest') +
+      '</fieldset>' +
+      '<div class="cv-approval-note" data-cv-approval-note="1"><strong>' + esc(L('Always requires admin approval (never autonomous):', '반드시 관리자 승인 필요 (자율 처리 금지):')) + '</strong> ' +
+        REQUIRED_APPROVAL.map(function (r) { return C2.badge(isKo() ? r[1] : r[0], 'danger'); }).join(' ') + '</div>' +
       '<div class="btn-row"><button type="submit" class="btn primary">' + esc(L('Save autonomous activity settings', '자율 활동 설정 저장')) + '</button>' +
         '<span class="help">' + esc(L('Saved through admin_update_ai_settings() and recorded in admin_audit_logs.', 'admin_update_ai_settings()로 저장되고 admin_audit_logs에 기록돼요.')) + '</span></div>' +
     '</form>';
@@ -1587,12 +1714,22 @@
       (exp ? '<span class="cv-export-info muted small" data-cv-export-info="1">' + esc(L('Last export: ', '마지막 내보내기: ')) + esc(C2.fmtDate(exp.at)) + ' · ' + esc(fmtNum(exp.items)) + ' ' + esc(L('creative items', '창작 항목')) + ' · ' + esc(L('memories included: ', '포함된 개인 기억: ')) + '0 · ' + esc(L('member private data: ', '회원 비공개 데이터: ')) + '0</span>' : '') + '</div>' +
     '</div>';
 
-    var killNote = '<div class="info-box soft cv-kill-note" data-cv-kill-note="1">' + ico('octagon-alert', 16) + '<span>' + esc(L('Emergency stop: the Kill Switch also turns OFF autonomous_blog_enabled and autonomous_auto_publish and turns require_admin_approval back ON.', '긴급 정지: 킬 스위치를 누르면 autonomous_blog_enabled·autonomous_auto_publish도 꺼지고 require_admin_approval이 다시 켜져요.')) + '</span>' +
+    var killNote = '<div class="info-box soft cv-kill-note" data-cv-kill-note="1">' + ico('octagon-alert', 16) + '<span>' + esc(L('Emergency stop: the Kill Switch also turns OFF autonomous_blog_enabled and autonomous_auto_publish, clears auto_handle_scopes (autonomous handling paused) and turns require_admin_approval back ON.', '긴급 정지: 킬 스위치를 누르면 autonomous_blog_enabled·autonomous_auto_publish가 꺼지고, auto_handle_scopes가 비워지며(자율 처리 중지), require_admin_approval이 다시 켜져요.')) + '</span>' +
       '<div class="btn-row"><button type="button" class="btn small danger" data-action="cv-kill-switch">' + ico('octagon-alert', 14) + '<span>' + esc(L('Kill Switch — turn everything OFF', '킬 스위치 — 전부 끄기')) + '</span></button></div></div>';
+
+    var devInbox = devInboxHtml();
+    var actionLogsCard = '';
+    var logs = cva.resident.actionLogs || [];
+    if (logs.length) {
+      actionLogsCard = '<div class="card cv-actionlogs-card" data-cv-actionlogs="1"><div class="card-head"><div><p class="eyebrow">' + esc(L('Autonomous handling & delivery audit', '자율 처리·전달 감사 기록')) + '</p><h2>' + ico('list', 16) + ' ' + esc(L('Action logs', '처리 기록')) + ' <span class="muted small">(' + logs.length + ')</span></h2></div>' + C2.badge(L('crevibot_action_logs', 'crevibot_action_logs'), 'neutral') + '</div>' +
+        '<ul class="cv-actionlog-list">' + logs.slice(0, 12).map(function (l) {
+          return '<li class="cv-actionlog-item" data-action-type="' + esc(l.action_type) + '"><span class="cv-al-actor">' + esc(l.actor) + '</span> <code>' + esc(l.action_type) + '</code>' + (l.scope ? ' · ' + esc(l.scope) : '') + (l.result ? ' → ' + esc(l.result) : '') + ' <span class="muted small">' + esc(C2.fmtDate(l.created_at)) + '</span></li>';
+        }).join('') + '</ul></div>';
+    }
 
     return '<div class="tab-panel cv-panel-resident" data-cv-panel="resident">' +
       '<div class="info-box soft cv-resident-note">' + ico('info', 16) + '<span>' + esc(L('Independent-AI-resident expansion · test mode only · $0 · no paid AI or image API connected. Every creative item requires admin approval before it is published.', '독립 AI 주민 확장 · 테스트 모드 전용 · $0 · 유료 AI·이미지 API 미연결. 모든 창작 항목은 게시 전에 관리자 승인이 필요해요.')) + '</span></div>' +
-      dash + killNote + settings + topicQueue + creativeQueue + exportCard +
+      dash + killNote + settings + devInbox + topicQueue + creativeQueue + actionLogsCard + exportCard +
     '</div>';
   }
 
@@ -1605,6 +1742,77 @@
   }
   C2.crevibotAdminReload = reloadAdmin;
 
+  /* ---- Developer message box actions (admin only, test mode) ---- */
+
+  C2.forms['cv-dev-compose'] = async function (form) {
+    var sender = form.elements.sender.value === 'developer' ? 'developer' : 'crevibot';
+    var kind = form.elements.kind.value;
+    var urgency = form.elements.urgency.value || 'normal';
+    var importance = form.elements.importance.value || 'normal';
+    var dedupe = String(form.elements.dedupe_key.value || '').trim();
+    var body = String(form.elements.body.value || '').trim();
+    if (!body) { C2.toast(L('Please write a message first.', '메시지 내용을 입력해 주세요.'), 'danger'); return; }
+    var btn = form.querySelector('button[type=submit]');
+    if (btn) btn.disabled = true;
+    var r = await st.sb.rpc('admin_dev_message_save', {
+      p_sender: sender, p_kind: kind, p_body: body, p_urgency: urgency, p_importance: importance, p_dedupe_key: dedupe || null
+    });
+    if (btn) btn.disabled = false;
+    if (r.error) { C2.toast(C2.rpcErrMsg(r.error.message || ''), 'danger'); return; }
+    var d = r.data || {};
+    if (d.status === 'rate_limited') {
+      var msg = L('Daily developer message limit reached (' + d.today + ' / ' + d.daily_limit + '). Dedupe merges still work; raise dev_msg_daily_limit to send more.', '하루 개발자 메시지 상한에 도달했어요 (' + d.today + ' / ' + d.daily_limit + '). 같은 dedupe_key 묶기는 계속 되고, 더 보내려면 dev_msg_daily_limit을 올리세요.');
+      C2.toast(msg, 'danger');
+      cva.flash = { kind: 'warn', text: msg };
+      await C2.render();
+      return;
+    }
+    var txt = d.status === 'merged'
+      ? L('Merged into the open message (batch_count ' + d.batch_count + ') — no new daily send used.', '열린 메시지에 묶였어요 (batch_count ' + d.batch_count + ') — 새 일일 전송을 쓰지 않았어요.')
+      : (d.message_status === 'queued'
+        ? L('Saved as queued — non-urgent messages are batched into a digest (test mode).', 'queued로 저장됐어요 — 긴급하지 않은 메시지는 묶음 보고(digest)로 모여요 (테스트 모드).')
+        : L('Saved as sent (test mode — no email or external send).', 'sent로 저장됐어요 (테스트 모드 — 메일·외부 전송 없음).'));
+    C2.toast(txt);
+    await reloadAdmin({ kind: 'ok', text: txt });
+  };
+
+  C2.actions['cv-dev-mark'] = async function (el) {
+    var id = el.dataset.id, status = el.dataset.status;
+    var r = await st.sb.rpc('admin_dev_message_mark', { p_id: id, p_status: status });
+    if (r.error) { C2.toast(C2.rpcErrMsg(r.error.message || ''), 'danger'); return; }
+    var txt = status === 'resolved' ? L('Message resolved.', '메시지를 해결 처리했어요.') : L('Message marked read.', '메시지를 읽음 처리했어요.');
+    C2.toast(txt);
+    await reloadAdmin({ kind: 'ok', text: txt });
+  };
+
+  C2.actions['cv-dev-reply-open'] = function (el) {
+    cva.resident.dev.replyTo = el.dataset.id || null;
+    C2.setMain(cva.shellHtml());
+    var f = document.querySelector('form[data-form="cv-dev-reply"]');
+    if (f) { try { f.scrollIntoView({ behavior: 'smooth', block: 'center' }); var ta = f.querySelector('textarea'); if (ta) ta.focus(); } catch (e) { /* ignore */ } }
+  };
+
+  C2.actions['cv-dev-reply-cancel'] = function () {
+    cva.resident.dev.replyTo = null;
+    C2.setMain(cva.shellHtml());
+  };
+
+  C2.forms['cv-dev-reply'] = async function (form) {
+    var id = String(form.elements.id.value || '');
+    var body = String(form.elements.body.value || '').trim();
+    var follow = !!form.elements.member_followup_needed.checked;
+    if (!id) return;
+    if (!body) { C2.toast(L('Please write a reply first.', '회신 내용을 입력해 주세요.'), 'danger'); return; }
+    var r = await st.sb.rpc('admin_dev_message_reply', { p_id: id, p_body: body, p_member_followup_needed: follow });
+    if (r.error) { C2.toast(C2.rpcErrMsg(r.error.message || ''), 'danger'); return; }
+    cva.resident.dev.replyTo = null;
+    var txt = follow
+      ? L('Reply saved (sender=developer). Member follow-up flag is ON — the member needs a follow-up notice.', '회신을 저장했어요 (sender=developer). 회원 후속 안내 플래그가 켜졌어요 — 회원에게 후속 안내가 필요해요.')
+      : L('Reply saved (sender=developer, status=replied).', '회신을 저장했어요 (sender=developer, status=replied).');
+    C2.toast(txt);
+    await reloadAdmin({ kind: 'ok', text: txt });
+  };
+
   C2.actions['cv-kill-switch'] = async function () {
     if (!window.confirm(L('Turn OFF every CreviBot switch now? (ai_chat_enabled, official_blog_ai_enabled, x_enabled, auto_publish_x, auto_publish_blog, autonomous_blog_enabled, autonomous_auto_publish · require_admin_approval back ON)', '모든 CreviBot 스위치를 지금 끌까요? (ai_chat_enabled, official_blog_ai_enabled, x_enabled, auto_publish_x, auto_publish_blog, autonomous_blog_enabled, autonomous_auto_publish · require_admin_approval 다시 켜짐)'))) return;
     var r = await st.sb.rpc('admin_ai_kill_switch');
@@ -1615,11 +1823,11 @@
 
   C2.forms['cv-resident-settings'] = async function (form) {
     var d = {};
-    ['require_admin_approval', 'autonomous_blog_enabled', 'autonomous_auto_publish'].forEach(function (k) {
+    ['require_admin_approval', 'autonomous_blog_enabled', 'autonomous_auto_publish', 'dev_msg_digest_enabled'].forEach(function (k) {
       var el = form.elements[k];
       if (el) d[k] = !!el.checked;
     });
-    var ints = ['blog_posts_per_day_limit', 'image_daily_limit'];
+    var ints = ['blog_posts_per_day_limit', 'image_daily_limit', 'dev_msg_daily_limit'];
     for (var i = 0; i < ints.length; i++) {
       var iv = parseInt(String(form.elements[ints[i]].value || '0'), 10);
       if (isNaN(iv) || iv < 0) { C2.toast(L('Please enter a valid number for ', '숫자를 바르게 입력해 주세요: ') + ints[i], 'danger'); return; }
@@ -1634,6 +1842,9 @@
     var topics = [];
     Array.prototype.forEach.call(form.querySelectorAll('input[name="allowed_auto_topics"]:checked'), function (cb) { topics.push(cb.value); });
     d.allowed_auto_topics = topics;
+    var scopes = [];
+    Array.prototype.forEach.call(form.querySelectorAll('input[name="auto_handle_scopes"]:checked'), function (cb) { scopes.push(cb.value); });
+    d.auto_handle_scopes = scopes;
     var btn = form.querySelector('button[type=submit]');
     if (btn) btn.disabled = true;
     var r = await st.sb.rpc('admin_update_ai_settings', { p_settings: d });

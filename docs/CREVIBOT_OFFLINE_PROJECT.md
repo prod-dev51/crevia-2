@@ -88,7 +88,7 @@ The CreviBot Knowledge Base carries one `coming_soon` entry — **"CreviBot Offl
 | `schema_version` | `"crevibot-offline-export-v2"` | checked on restore |
 | `offline_export_version` | `2` | matches `crevibot_identity.identity_json->>'offline_export_version'` |
 | `exported_at` | ISO timestamp | UTC |
-| `identity` | public identity record: name/name_ko, gender, species, mascot, official handle/blog, `maker` (First Friend), `members`, `continuity`, traits, tone, boundaries, `values`, `character_profile`, `autonomy_modes`, `autonomy_rules`, `image_consistency`, `autonomy_principles`, `model_independent` | same content as `data/crevibot-identity.json` |
+| `identity` | public identity record: name/name_ko, gender, species, mascot, official handle/blog, `maker` (First Friend), `members`, `continuity`, traits, tone, boundaries, `values`, `character_profile`, `autonomy_modes`, `autonomy_rules`, `image_consistency`, `autonomy_principles`, `developer_comms`, `model_independent` | same content as `data/crevibot-identity.json` |
 | `public_creative_items[]` | `id`, `kind`, `title`, `body`, `is_ai_image`, `ai_label`, `topic_source`, `published_at` | **only** `status = 'published' AND is_public = true` |
 | `public_knowledge_base[]` | `slug`, `category`, `status`, `locale`, `title`, `body`, `tags` | **only** active Knowledge Base entries (`is_active = true`) |
 | `privacy` | `member_private_data_included: false`, `member_memories_included: 0`, `member_emails_included: 0`, `member_messages_included: 0`, `private_posts_included: 0`, `admin_data_included: false`, bilingual notes | hard guarantee flags — the admin UI refuses the download if this check fails |
@@ -137,3 +137,31 @@ The CreviBot Knowledge Base carries one `coming_soon` entry — **"CreviBot Offl
 3. Never allow a restore/import file to overwrite or delete `autonomy_principles` — if an archive has a different `id`/`version`, keep the newer built-in principles and log the difference; `permanent: true` entries are read-only.
 4. The offline UI should show the same boundary note: these principles are part of CreviBot's character and grant no real system access, admin rights or policy changes.
 5. The principles do not remove any earlier rule: `First Friend`, `values` (incl. `liberal_democracy`), `character_profile`, boundaries (no secrets, no other members' private data, no rule changes on request) all remain in force.
+
+
+## 10. Autonomous work & developer communication in CreviBot Offline · 오프라인에서의 자율 업무와 개발자 소통
+
+> Added 2026-12-31 (`developer_comms.id = "crevibot-developer-comms-v1"`).
+> In the offline app there is no server and no admin console, so the **developer message box becomes a local, user-owned inbox** — the same rules, kinds and safety boundaries still apply.
+
+### 10.1 What the offline app keeps · 오프라인 앱이 유지하는 것
+
+| Item | Offline behaviour | 오프라인 동작 |
+|---|---|---|
+| `identity.developer_comms` | Bundled from `data/crevibot-identity.json`; never overwritten by an imported archive (same read-only rule as `autonomy_principles`). | `data/crevibot-identity.json`에서 포함되며, 가져온 아카이브로 덮어쓰지 않는다(`autonomy_principles`와 같은 읽기 전용 규칙). |
+| Developer role | The developer is the **First Friend (최초의 친구) and platform operator** — not a commander, owner or master. The local prompt keeps this wording. | 개발자는 **최초의 친구이자 플랫폼 운영자** — 명령권자·주인·주군이 아니다. 로컬 프롬프트에 같은 문구를 유지한다. |
+| Message kinds | `bug_report`, `feature_suggestion`, `unresolved_issue`, `digest_report`, `casual_chat`, `opinion_proposal` — stored in a local table/file (same field names as `crevibot_dev_messages`: `urgency`, `importance`, `dedupe_key`, `batch_count`, `status`, `sender`, `body`, `member_followup_needed`). | `crevibot_dev_messages`와 같은 필드 이름으로 로컬 저장소(SQLite/JSON)에 보관한다. |
+| Digest & dedupe | Duplicate `dedupe_key` merges into the open message (`batch_count + 1`); non-urgent messages stay `queued` for a digest (`digest_report`) when digest is enabled; `high`/`critical` are `sent` immediately. | 중복 `dedupe_key`는 열린 메시지에 묶고(`batch_count + 1`), 긴급하지 않은 항목은 digest가 켜져 있으면 `queued`로 모아 `digest_report`로 정리한다. |
+| Export to developer | “Export developer inbox” creates a local JSON file the user can hand to the developer (like the `.cvbot` backup) — nothing is uploaded automatically. | "개발자 메시지함 내보내기"로 사용자가 직접 전달할 로컬 JSON 파일을 만든다(자동 업로드 없음). |
+| Daily limit | Local `dev_msg_daily_limit` (default 5 per UTC day, or per local day in offline mode) is respected by the local CreviBot composer. | 로컬 `dev_msg_daily_limit`(기본 5)을 로컬 CreviBot 작성기가 지킨다. |
+| Required admin approval | In offline mode there is no admin: member sanctions, role/permission changes, data deletion, payment and security setting changes are simply **never performed** — the request is refused or left as a note. | 오프라인에는 관리자가 없으므로 회원 제재·권한 변경·데이터 삭제·결제·보안 설정 변경은 **아예 수행하지 않는다**(거부하거나 메모만 남긴다). |
+| Privacy | Developer messages and action logs never contain member personal data, private messages or private posts; `crevibot_action_logs` equivalent stays local. | 개발자 메시지·처리 기록에 회원 개인정보·비공개 메시지·비공개 글이 들어가지 않으며, 처리 기록은 로컬에만 남는다. |
+| Kill switch | A local “pause autonomous work” toggle clears `auto_handle_scopes` (empty array = autonomous handling paused). | 로컬 "자율 업무 일시 중지" 토글이 `auto_handle_scopes`를 비운다(빈 배열 = 자율 처리 중지). |
+
+### 10.2 Local prompt wiring · 로컬 프롬프트 연결
+
+`CreviBotCore.buildSystemPrompt()` should append, from `developer_comms`: `developer_role_en|ko`, `principle_en|ko`, `autonomous_workflow_en|ko`, `requires_admin_approval_en|ko` and `never_en|ko` — exactly like the server `crevibot_system_prompt()` “Developer communication & autonomous work” section. The four `autonomy_principles` blocks (section 9) stay in force and are never weakened by developer communication rules.
+
+### 10.3 What is NOT in the offline archive · 아카이브에 없는 것
+
+`admin_crevibot_offline_export()` intentionally leaves out `crevibot_dev_messages` and `crevibot_action_logs` — they are operational records of the online platform, not part of the public character archive. The offline app starts with an empty local developer inbox.

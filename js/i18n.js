@@ -1198,7 +1198,36 @@
       "crevibot.admin.topicQueue": "Art idea review queue",
       "crevibot.admin.creativeItems": "Creative items",
       "crevibot.admin.exportJson": "Export Offline JSON",
-      "crevibot.admin.killNote": "The Kill Switch also turns OFF autonomous_blog_enabled and autonomous_auto_publish and turns require_admin_approval back ON."
+      "crevibot.admin.killNote": "The Kill Switch also turns OFF autonomous_blog_enabled and autonomous_auto_publish and turns require_admin_approval back ON.",
+
+      /* ---- CreviBot autonomous work & developer messages ---- */
+      "crevibot.dev.title": "Developer messages",
+      "crevibot.dev.inbox": "Developer inbox",
+      "crevibot.dev.compose": "Add test message",
+      "crevibot.dev.reply": "Reply",
+      "crevibot.dev.saveReply": "Save reply",
+      "crevibot.dev.markRead": "Mark read",
+      "crevibot.dev.resolve": "Resolve",
+      "crevibot.dev.followup": "Follow-up needed",
+      "crevibot.dev.kind.bug_report": "Bug report",
+      "crevibot.dev.kind.feature_suggestion": "Feature suggestion",
+      "crevibot.dev.kind.unresolved_issue": "Unresolved issue",
+      "crevibot.dev.kind.digest_report": "Digest report",
+      "crevibot.dev.kind.casual_chat": "Casual chat",
+      "crevibot.dev.kind.opinion_proposal": "Opinion proposal",
+      "crevibot.dev.urgency": "Urgency",
+      "crevibot.dev.importance": "Importance",
+      "crevibot.dev.dailyLimit": "Developer messages per day",
+      "crevibot.dev.digest": "Batch non-urgent messages into a digest",
+      "crevibot.dev.scopes": "Autonomous handling scopes",
+      "crevibot.dev.scope.faq_answer": "FAQ & support answers",
+      "crevibot.dev.scope.kb_lookup": "Knowledge Base lookup",
+      "crevibot.dev.scope.memory_manage": "Member's own memory",
+      "crevibot.dev.scope.art_topic_receive": "Receive art ideas",
+      "crevibot.dev.scope.creative_draft": "Creative drafts",
+      "crevibot.dev.scope.dev_report": "Report unresolved issues",
+      "crevibot.dev.requiresApproval": "Always requires admin approval (never autonomous)",
+      "crevibot.dev.actionLogs": "Action logs"
     },
 
     ko: {
@@ -2385,7 +2414,36 @@
       "crevibot.admin.topicQueue": "그림 주제 추천 검토 큐",
       "crevibot.admin.creativeItems": "창작 항목",
       "crevibot.admin.exportJson": "Offline JSON 내보내기",
-      "crevibot.admin.killNote": "킬 스위치를 누르면 autonomous_blog_enabled·autonomous_auto_publish도 꺼지고 require_admin_approval이 다시 켜져요."
+      "crevibot.admin.killNote": "킬 스위치를 누르면 autonomous_blog_enabled·autonomous_auto_publish도 꺼지고 require_admin_approval이 다시 켜져요.",
+
+      /* ---- CreviBot 자율 업무·개발자 메시지 ---- */
+      "crevibot.dev.title": "개발자 메시지",
+      "crevibot.dev.inbox": "개발자 메시지함",
+      "crevibot.dev.compose": "테스트 메시지 추가",
+      "crevibot.dev.reply": "회신",
+      "crevibot.dev.saveReply": "회신 저장",
+      "crevibot.dev.markRead": "읽음",
+      "crevibot.dev.resolve": "해결",
+      "crevibot.dev.followup": "후속 안내 필요",
+      "crevibot.dev.kind.bug_report": "버그 신고",
+      "crevibot.dev.kind.feature_suggestion": "기능 제안",
+      "crevibot.dev.kind.unresolved_issue": "미해결 문제",
+      "crevibot.dev.kind.digest_report": "묶음 보고 (다이제스트)",
+      "crevibot.dev.kind.casual_chat": "일상 대화",
+      "crevibot.dev.kind.opinion_proposal": "의견·개선 제안",
+      "crevibot.dev.urgency": "긴급도",
+      "crevibot.dev.importance": "중요도",
+      "crevibot.dev.dailyLimit": "하루 개발자 메시지 상한",
+      "crevibot.dev.digest": "긴급하지 않은 메시지는 모아서 보고",
+      "crevibot.dev.scopes": "자율 처리 허용 업무 범위",
+      "crevibot.dev.scope.faq_answer": "FAQ·고객센터 답변",
+      "crevibot.dev.scope.kb_lookup": "지식베이스 조회",
+      "crevibot.dev.scope.memory_manage": "회원 본인 기억 관리",
+      "crevibot.dev.scope.art_topic_receive": "그림 주제 추천 접수",
+      "crevibot.dev.scope.creative_draft": "자율 창작 초안 작성",
+      "crevibot.dev.scope.dev_report": "미해결 문제 개발자 보고",
+      "crevibot.dev.requiresApproval": "반드시 관리자 승인 필요 (자율 처리 금지)",
+      "crevibot.dev.actionLogs": "처리 기록"
     }
   };
 
