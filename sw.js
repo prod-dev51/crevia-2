@@ -21,7 +21,7 @@
  * ========================================================================== */
 'use strict';
 
-var CACHE_NAME = 'crevia2-shell-v8';
+var CACHE_NAME = 'crevia2-shell-v9';
 
 /* Static shell assets — relative to this worker's scope (e.g. /crevia-2/). */
 var SHELL = [
@@ -35,6 +35,7 @@ var SHELL = [
   'js/languages.js',
   'js/core.js',
   'js/crevibot-core.js',
+  'js/crevibot-reasoning.js',
   'js/crevibot.js',
   'js/avatars.js',
   'js/qr.js',
@@ -62,6 +63,8 @@ var SHELL = [
   'assets/mascots/crevibot.svg',
   'assets/mascots/crevibot-face.svg',
   'assets/mascots/crevia-guardian.svg',
+  'assets/mascots/crevia-guardian-avatar.webp',
+  'assets/mascots/crevia-guardian-avatar.png',
   'assets/avatars/bee-mint.svg',
   'assets/avatars/bee-honey.svg',
   'assets/avatars/bee-bluegray.svg',
@@ -74,7 +77,7 @@ var SHELL = [
 
 /* Private / live API path guard — NEVER cache or intercept these. */
 var BYPASS_PATH = /\/(rest|auth|storage|functions)(\/|$)/i;
-var STATIC_EXT = /\.(css|js|png|svg|ico|webmanifest)$/i;
+var STATIC_EXT = /\.(css|js|png|webp|svg|ico|webmanifest)$/i;
 
 self.addEventListener('install', function (event) {
   event.waitUntil(

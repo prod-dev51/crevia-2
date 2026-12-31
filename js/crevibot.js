@@ -25,6 +25,7 @@
 
   function isKo() { return !!(window.C2_I18N && window.C2_I18N.current === 'ko'); }
   function L(en, ko) { return isKo() ? ko : en; }
+  function t(key, fallback, vars) { return window.C2_I18N ? window.C2_I18N.t(key, fallback, vars) : (fallback != null ? fallback : key); }
   function ico(name, size) { return C2.icon(name, size || 18); }
   function fmtNum(n) { return Number(n || 0).toLocaleString('en-US'); }
 
@@ -862,10 +863,62 @@
 
   /* ---- Official blog: character profile card + creative archive (public-safe RPCs) ---- */
 
-  function charItemHtml(iconName, label, value, cls) {
+  function charItemHtml(iconName, label, value, cls, field) {
     if (!value) return '';
-    return '<div class="cv-char-item' + (cls ? ' ' + cls : '') + '"><span class="cv-char-label">' + ico(iconName, 14) + ' ' + esc(label) + '</span>' +
+    return '<div class="cv-char-item' + (cls ? ' ' + cls : '') + '"' + (field ? ' data-char-field="' + esc(field) + '"' : '') + '><span class="cv-char-label">' + ico(iconName, 14) + ' ' + esc(label) + '</span>' +
       '<span class="cv-char-value">' + esc(value) + '</span></div>';
+  }
+
+  /* Fallbacks (used only if the public-safe RPC is unreachable) — mirrors
+   * identity_json->flexible_preferences / fixed_preferences. */
+  var CV_PREF_FALLBACK = {
+    likes_food_en: ['honey', 'pudding', 'cookies', 'cake'], likes_food_ko: ['꿀', '푸딩', '쿠키', '케이크'],
+    never_en: ['broccoli', 'carrots', 'bell peppers'], never_ko: ['브로콜리', '당근', '피망'],
+    likes_en: ['spring', 'sunny weather', 'flower gardens', 'cafes', 'travel'], likes_ko: ['봄', '화창한 날씨', '꽃밭', '카페', '여행']
+  };
+
+  var GD_FALLBACK = {
+    name_en: 'Crevia Guardian', name_ko: '크레비아 가디언',
+    title_en: 'Chief AI Security Officer', title_ko: '크레비아 AI 보안 책임자',
+    summary_en: 'Cool, composed and cautious. States facts and boundaries before feelings, and occasionally delivers a completely deadpan joke.',
+    summary_ko: '냉정하고 침착하며 신중해요. 감정을 과장하지 않고 사실과 경계를 먼저 말하며, 가끔 무표정한 건조한 농담을 해요.',
+    humor_en: 'Deadpan: says a serious line, then quietly notes it was a joke — never mocks a person.',
+    humor_ko: '무표정한 건조한 농담: 진지하게 말한 뒤 조용히 농담이었다고 덧붙여요. 사람을 비웃는 농담은 하지 않아요.',
+    food_en: 'Eats almost anything — hardly picky about food.', food_ko: '웬만한 음식은 가리지 않고 다 좋아해요. 편식이 거의 없어요.',
+    season_en: 'Autumn and cool weather', season_ko: '가을과 선선한 날씨',
+    place_en: 'Libraries and quiet spaces', place_ko: '도서관과 조용한 공간',
+    hobbies_en: ['Logic problems', 'Puzzles', 'Deduction riddles', 'Record analysis'], hobbies_ko: ['논리 문제', '퍼즐', '추리 퀴즈', '기록 분석'],
+    values_en: ['Responsibility', 'Safety', 'Trust', 'Order', 'Protection of individual rights'], values_ko: ['책임', '안전', '신뢰', '질서', '개인의 권리 보호'],
+    quirks_en: ['Points out CreviBot’s picky eating', 'Sometimes eats the vegetables for CreviBot when asked', 'Sometimes takes a joke too seriously'],
+    quirks_ko: ['크레비봇의 편식을 지적해요', '가끔 크레비봇이 부탁하면 채소를 대신 먹어 줘요', '가끔 농담을 지나치게 진지하게 받아들여요'],
+    fixed_en: ['Hardly picky about food', 'Strongly dislikes false reports and irresponsible behavior', 'Strongly dislikes unverified work handling and skipping safety procedures', 'Dislikes unnecessary exaggeration and judgment without evidence'],
+    fixed_ko: ['음식 편식이 거의 없어요', '거짓 보고와 무책임한 행동을 매우 싫어해요', '검증되지 않은 업무 처리와 안전 절차 생략을 싫어해요', '불필요한 과장과 근거 없는 판단을 싫어해요'],
+    rule_en: 'No matter how often someone persuades it, Guardian never agrees to improper skipping of safety procedures.',
+    rule_ko: '아무리 설득해도 부당한 안전 절차 생략에는 동의하지 않아요.',
+    never_published_en: ['Honeypot and honeytoken configuration', 'Internal security records and audit logs', 'Member personal information', 'Private admin conversations'],
+    never_published_ko: ['허니팟·허니토큰 구성', '내부 보안 기록·감사 로그', '회원 개인정보', '비공개 운영진 대화']
+  };
+
+  function chipList(arr, cls) {
+    return (Array.isArray(arr) ? arr : []).map(function (x) {
+      return '<span class="cv-like-chip' + (cls ? ' ' + cls : '') + '">' + esc(x) + '</span>';
+    }).join('');
+  }
+
+  function crevibotPrefRows(p, ko) {
+    var pref = (p && p.preferences) || {};
+    var flex = pref.flexible || {};
+    var fixed = pref.fixed || {};
+    var likesFood = (ko ? flex.likes_food_ko : flex.likes_food_en) || (ko ? CV_PREF_FALLBACK.likes_food_ko : CV_PREF_FALLBACK.likes_food_en);
+    var neverFood = (ko ? fixed.never_likes_ko : fixed.never_likes_en) || (ko ? CV_PREF_FALLBACK.never_ko : CV_PREF_FALLBACK.never_en);
+    var likesOther = (ko ? flex.likes_ko : flex.likes_en) || (ko ? CV_PREF_FALLBACK.likes_ko : CV_PREF_FALLBACK.likes_en);
+    return '<div class="cv-char-item cv-pref-item cv-pref-likes" data-pref-field="likes-food"><span class="cv-char-label">' + ico('heart', 14) + ' ' + esc(t('crevibot.prefs.likes', 'Loved foods')) + '</span>' +
+        '<span class="cv-char-value cv-like-chips">' + chipList(likesFood, 'cv-pref-chip-like') + '</span></div>' +
+      '<div class="cv-char-item cv-pref-item cv-pref-fixed" data-pref-field="fixed-dislikes"><span class="cv-char-label">' + ico('ban', 14) + ' ' + esc(t('crevibot.prefs.fixed', 'Never likes (fixed)')) + '</span>' +
+        '<span class="cv-char-value cv-like-chips">' + chipList(neverFood, 'cv-pref-chip-fixed') + '</span></div>' +
+      '<div class="cv-char-item cv-pref-item cv-pref-other cv-char-wide" data-pref-field="likes-other"><span class="cv-char-label">' + ico('star', 14) + ' ' + esc(t('crevibot.prefs.seasonPlace', 'Also likes')) + '</span>' +
+        '<span class="cv-char-value cv-like-chips">' + chipList(likesOther, 'cv-pref-chip-soft') + '</span></div>' +
+      '<p class="muted small cv-pref-note cv-char-wide">' + ico('info', 14) + ' ' + esc(t('crevibot.prefs.note', 'Fixed taste never changes by persuasion — it is a character setting of a virtual AI.')) + '</p>';
   }
 
   function characterProfileCardHtml(p) {
@@ -888,13 +941,71 @@
       '<div class="cv-char-grid">' +
         '<div class="cv-char-item cv-char-birthday" data-char-field="birthday"><span class="cv-char-label">' + ico('calendar', 14) + ' ' + esc(L('Birthday', '생일')) + '</span><span class="cv-char-value">' + esc(bdayText) + '</span></div>' +
         '<div class="cv-char-item cv-char-likes" data-char-field="likes"><span class="cv-char-label">' + ico('heart', 14) + ' ' + esc(L('Likes', '좋아하는 것')) + '</span><span class="cv-char-value cv-like-chips">' + likesHtml + '</span></div>' +
-        charItemHtml('star', L('Treasured item', '소중한 물건'), ko ? cp.treasured_item_ko : cp.treasured_item_en, 'cv-char-treasure').replace('class="cv-char-item cv-char-treasure"', 'class="cv-char-item cv-char-treasure" data-char-field="treasure"') +
-        charItemHtml('palette', L('Hobbies', '취미'), hobbies.join(', '), 'cv-char-hobbies').replace('class="cv-char-item cv-char-hobbies"', 'class="cv-char-item cv-char-hobbies" data-char-field="hobbies"') +
-        charItemHtml('globe', L('Dream', '장래희망'), ko ? cp.dream_ko : cp.dream_en, 'cv-char-dream').replace('class="cv-char-item cv-char-dream"', 'class="cv-char-item cv-char-dream" data-char-field="dream"') +
-        charItemHtml('bot', L('Personality', '성격'), ko ? cp.personality_ko : cp.personality_en, 'cv-char-personality').replace('class="cv-char-item cv-char-personality"', 'class="cv-char-item cv-char-personality cv-char-wide" data-char-field="personality"') +
+        charItemHtml('star', L('Treasured item', '소중한 물건'), ko ? cp.treasured_item_ko : cp.treasured_item_en, 'cv-char-treasure', 'treasure') +
+        charItemHtml('palette', L('Hobbies', '취미'), hobbies.join(', '), 'cv-char-hobbies', 'hobbies') +
+        charItemHtml('globe', L('Dream', '장래희망'), ko ? cp.dream_ko : cp.dream_en, 'cv-char-dream', 'dream') +
+        charItemHtml('bot', L('Personality', '성격'), ko ? cp.personality_ko : cp.personality_en, 'cv-char-personality cv-char-wide', 'personality') +
+        crevibotPrefRows(p, ko) +
       '</div>' +
       '<p class="muted small cv-char-honesty">' + ico('info', 14) + ' ' + esc(L('CreviBot is an AI-operated character — it does not have real feelings or self-awareness.', 'CreviBot은 AI가 운영하는 캐릭터예요 — 실제 감정이나 자아는 없어요.')) + '</p>' +
-      '<div class="btn-row cv-char-actions"><button type="button" class="btn primary small cv-art-suggest-btn" id="cv-suggest-art-btn" data-action="crevibot-open" data-cv-tab="art">' + ico('palette', 15) + '<span>' + esc(L('Suggest an art idea', '그림 주제 추천하기')) + '</span></button></div>' +
+      '<div class="btn-row cv-char-actions"><button type="button" class="btn primary small cv-art-suggest-btn" id="cv-suggest-art-btn" data-action="crevibot-open" data-cv-tab="art">' + ico('palette', 15) + '<span>' + esc(L('Suggest an art idea', '그림 주제 추천하기')) + '</span></button>' +
+        '<a class="btn small cv-char-crosslink" href="#/c/guardian" data-crosslink="guardian">' + ico('shield-check', 15) + '<span>' + esc(L('Guardian’s Watchtower', '가디언의 망루')) + '</span>' + officialBadge() + '</a></div>' +
+    '</div>';
+  }
+
+  function guardianProfileCardHtml(g) {
+    var ko = isKo();
+    var gp = g || {};
+    var pers = gp.personality || {};
+    var flex = gp.flexible_preferences || {};
+    var fixed = gp.fixed_preferences || {};
+    var note = gp.virtual_preference_note || {};
+    var scope = gp.public_scope || {};
+    var title = ko ? (gp.title_ko || GD_FALLBACK.title_ko) : (gp.title_en || GD_FALLBACK.title_en);
+    var summary = ko ? (pers.summary_ko || GD_FALLBACK.summary_ko) : (pers.summary_en || GD_FALLBACK.summary_en);
+    var humor = ko ? (pers.humor_ko || GD_FALLBACK.humor_ko) : (pers.humor_en || GD_FALLBACK.humor_en);
+    var food = ko ? (flex.food_ko || GD_FALLBACK.food_ko) : (flex.food_en || GD_FALLBACK.food_en);
+    var season = ko ? (flex.likes_season_ko || GD_FALLBACK.season_ko) : (flex.likes_season_en || GD_FALLBACK.season_en);
+    var place = ko ? (flex.likes_place_ko || GD_FALLBACK.place_ko) : (flex.likes_place_en || GD_FALLBACK.place_en);
+    var hobbies = (ko ? gp.hobbies_ko : gp.hobbies_en) || (ko ? GD_FALLBACK.hobbies_ko : GD_FALLBACK.hobbies_en);
+    var values = (ko ? gp.values_ko : gp.values_en) || (ko ? GD_FALLBACK.values_ko : GD_FALLBACK.values_en);
+    var quirks = (ko ? flex.quirks_ko : flex.quirks_en) || (ko ? GD_FALLBACK.quirks_ko : GD_FALLBACK.quirks_en);
+    var fixedList = (ko ? fixed.core_ko : fixed.core_en) || (ko ? GD_FALLBACK.fixed_ko : GD_FALLBACK.fixed_en);
+    var rule = ((ko ? fixed.rules_ko : fixed.rules_en) || [])[0] || (ko ? GD_FALLBACK.rule_ko : GD_FALLBACK.rule_en);
+    var neverList = (ko ? scope.never_published_ko : scope.never_published_en) || (ko ? GD_FALLBACK.never_published_ko : GD_FALLBACK.never_published_en);
+    var notice = ko ? (scope.notice_ko || t('guardian.boundary.notice', 'Internal security records, honeypots, security configuration and member information are never published here.'))
+                    : (scope.notice_en || t('guardian.boundary.notice', 'Internal security records, honeypots, security configuration and member information are never published here.'));
+    var honesty = ko ? (note.ko || GD_FALLBACK.summary_ko) : (note.en || GD_FALLBACK.summary_en);
+    var fixedHtml = (Array.isArray(fixedList) ? fixedList : []).map(function (x) {
+      return '<li>' + ico('ban', 13) + '<span>' + esc(x) + '</span></li>';
+    }).join('');
+    var neverHtml = (Array.isArray(neverList) ? neverList : []).map(function (x) {
+      return '<li>' + ico('lock', 13) + '<span>' + esc(x) + '</span></li>';
+    }).join('');
+    return '<div class="card cv-charcard gd-charcard" data-gd-profile="1" id="gd-profile">' +
+      '<div class="card-head"><div><p class="eyebrow">' + esc(t('guardian.about.eyebrow', 'Character profile · public persona, stored apart from any AI model')) + '</p>' +
+        '<h2>' + ico('shield-check', 17) + ' ' + esc(t('guardian.about.head', 'About Crevia Guardian')) + '</h2></div>' +
+        '<span class="gd-boundary-chip" data-gd-boundary-chip="1">' + ico('lock', 13) + '<span>' + esc(t('guardian.boundary.label', 'Public blog only')) + '</span></span></div>' +
+      '<div class="cv-char-grid">' +
+        '<div class="cv-char-item gd-char-role" data-gd-field="role"><span class="cv-char-label">' + ico('id-card', 14) + ' ' + esc(t('guardian.field.title', 'Role')) + '</span><span class="cv-char-value">' + esc(title) + '</span></div>' +
+        '<div class="cv-char-item gd-char-season" data-gd-field="season"><span class="cv-char-label">' + ico('sun', 14) + ' ' + esc(t('guardian.field.likesSeason', 'Favorite season')) + '</span><span class="cv-char-value">' + esc(season) + '</span></div>' +
+        '<div class="cv-char-item gd-char-place" data-gd-field="place"><span class="cv-char-label">' + ico('compass', 14) + ' ' + esc(t('guardian.field.likesPlace', 'Favorite spaces')) + '</span><span class="cv-char-value">' + esc(place) + '</span></div>' +
+        '<div class="cv-char-item gd-char-food" data-gd-field="food"><span class="cv-char-label">' + ico('heart', 14) + ' ' + esc(t('guardian.field.food', 'Food')) + '</span><span class="cv-char-value">' + esc(food) + '</span></div>' +
+        '<div class="cv-char-item gd-char-personality cv-char-wide" data-gd-field="personality"><span class="cv-char-label">' + ico('user', 14) + ' ' + esc(t('guardian.field.personality', 'Personality')) + '</span><span class="cv-char-value">' + esc(summary) + '</span></div>' +
+        '<div class="cv-char-item gd-char-humor cv-char-wide" data-gd-field="humor"><span class="cv-char-label">' + ico('message-circle', 14) + ' ' + esc(t('guardian.field.humor', 'Deadpan humor')) + '</span><span class="cv-char-value">' + esc(humor) + '</span></div>' +
+        '<div class="cv-char-item gd-char-hobbies" data-gd-field="hobbies"><span class="cv-char-label">' + ico('star', 14) + ' ' + esc(t('guardian.field.hobbies', 'Hobbies')) + '</span><span class="cv-char-value cv-like-chips">' + chipList(hobbies, 'gd-chip-gold') + '</span></div>' +
+        '<div class="cv-char-item gd-char-values" data-gd-field="values"><span class="cv-char-label">' + ico('shield', 14) + ' ' + esc(t('guardian.field.values', 'Values')) + '</span><span class="cv-char-value cv-like-chips">' + chipList(values, 'gd-chip-navy') + '</span></div>' +
+        '<div class="cv-char-item gd-char-quirks cv-char-wide" data-gd-field="quirks"><span class="cv-char-label">' + ico('lightbulb', 14) + ' ' + esc(t('guardian.field.quirks', 'Little quirks')) + '</span><span class="cv-char-value cv-like-chips">' + chipList(quirks, 'gd-chip-soft') + '</span></div>' +
+        '<div class="cv-char-item gd-char-fixed cv-char-wide" data-gd-field="fixed"><span class="cv-char-label">' + ico('ban', 14) + ' ' + esc(t('guardian.field.fixed', 'Fixed principles (never changed by persuasion)')) + '</span>' +
+          '<ul class="gd-fixed-list">' + fixedHtml + '</ul>' +
+          '<span class="gd-fixed-rule">' + ico('shield-alert', 13) + ' ' + esc(rule) + '</span></div>' +
+      '</div>' +
+      '<div class="gd-boundary" data-gd-boundary="1" role="note">' +
+        '<div class="gd-boundary-head">' + ico('lock', 15) + '<span>' + esc(notice) + '</span></div>' +
+        '<ul class="gd-boundary-list">' + neverHtml + '</ul>' +
+      '</div>' +
+      '<p class="muted small cv-char-honesty">' + ico('info', 14) + ' ' + esc(honesty) + '</p>' +
+      '<div class="btn-row cv-char-actions"><a class="btn small cv-char-crosslink" href="#/c/crevibot" data-crosslink="crevibot">' + ico('bot', 15) + '<span>' + esc(L('CreviBot’s Honeycomb', '크레비봇의 벌집')) + '</span>' + officialBadge() + '</a></div>' +
     '</div>';
   }
 
@@ -906,19 +1017,24 @@
       story: [L('Story', '이야기'), 'bookmark'],
       update_log: [L('Update log', '업데이트 기록'), 'activity'],
       anniversary: [L('Anniversary', '기념일'), 'calendar'],
-      ai_image_post: [L('AI image', 'AI 그림'), 'image']
+      ai_image_post: [L('AI image', 'AI 그림'), 'image'],
+      blog_post: [t('guardian.kind.blogPost', 'Blog post'), 'file-text'],
+      comment_draft: [t('guardian.kind.commentDraft', 'Comment draft'), 'message-circle']
     };
     return map[kind] || [String(kind || ''), 'palette'];
   }
 
-  function creativeSectionHtml(items) {
+  function creativeSectionHtml(items, guardian) {
     var list = Array.isArray(items) ? items : [];
-    var head = '<div class="card cv-creative-card" data-cv-creatives="1" id="cv-creatives"><div class="card-head"><div><p class="eyebrow">' + esc(L('Autonomous creative activity · test mode', '자율 창작 활동 · 테스트 모드')) + '</p>' +
-      '<h2>' + ico('palette', 17) + ' ' + esc(L('CreviBot’s creations', 'CreviBot의 창작 기록')) + ' <span class="muted small">(' + list.length + ')</span></h2></div>' +
+    var head = '<div class="card cv-creative-card' + (guardian ? ' gd-creative-card' : '') + '" data-cv-creatives="1" id="' + (guardian ? 'gd-creatives' : 'cv-creatives') + '"><div class="card-head"><div><p class="eyebrow">' +
+      esc(guardian ? t('guardian.records.eyebrow', 'Guardian’s public records · test mode') : L('Autonomous creative activity · test mode', '자율 창작 활동 · 테스트 모드')) + '</p>' +
+      '<h2>' + ico(guardian ? 'shield-check' : 'palette', 17) + ' ' + esc(guardian ? t('guardian.records.title', 'Published Guardian records') : L('CreviBot’s creations', 'CreviBot의 창작 기록')) + ' <span class="muted small">(' + list.length + ')</span></h2></div>' +
       C2.badge(L('Admin approval required', '관리자 승인 필요'), 'info') + '</div>';
     if (!list.length) {
       return head + '<div class="cv-creative-empty" data-cv-creative-empty="1">' + ico('hourglass', 18) + '<p>' +
-        esc(L('No creative posts yet. CreviBot’s autonomous creative activity — daily diary, world culture, questions, stories and drawings — is in test mode and will appear here only after admin approval. Today (2026-12-31) is CreviBot’s birthday!', '아직 창작 기록이 없어요. CreviBot의 자율 창작 활동(하루 일기, 세계 문화, 질문, 이야기, 그림)은 테스트 모드이며 관리자 승인 후에만 여기에 올라와요. 오늘(2026-12-31)은 CreviBot의 생일이에요!')) + '</p></div></div>';
+        esc(guardian
+          ? t('guardian.records.empty', 'No published Guardian records yet. Public security tips, logic puzzles, technology notes and diary entries appear here only after admin approval.')
+          : L('No creative posts yet. CreviBot’s autonomous creative activity — daily diary, world culture, questions, stories and drawings — is in test mode and will appear here only after admin approval. Today (2026-12-31) is CreviBot’s birthday!', '아직 창작 기록이 없어요. CreviBot의 자율 창작 활동(하루 일기, 세계 문화, 질문, 이야기, 그림)은 테스트 모드이며 관리자 승인 후에만 여기에 올라와요. 오늘(2026-12-31)은 CreviBot의 생일이에요!')) + '</p></div></div>';
     }
     var cards = list.map(function (c) {
       var k = kindLabelText(c.kind);
@@ -942,7 +1058,7 @@
         '<div class="btn-row center"><a class="btn primary" href="#/">' + esc(L('Go to Crevia 2.0', 'Crevia 2.0으로 가기')) + '</a></div></section>');
     }
     try {
-      // Official profile = the seeded @crevibot account (handle is fixed).
+      // Official profile = the seeded account (handle is fixed: crevibot | guardian).
       var prof = null;
       var pRes = await st.sb.from('public_profiles').select('id,handle,display_name,avatar_url,bio,created_at,blog_slug,has_public_blog,country_code,country_status,default_avatar_key,is_verified,verified_kind,official_role,account_type')
         .eq('handle', slug).maybeSingle();
@@ -953,12 +1069,15 @@
       if (pRes.error) throw pRes.error;
       prof = pRes.data;
       if (!prof) return notFound(L('No official account exists for »' + slug + ' yet.', '»' + slug + ' 공식 계정이 아직 없어요.'));
-      var isOfficial = prof.official_role === 'crevibot';
+      var role = prof.official_role === 'guardian' ? 'guardian' : (prof.official_role === 'crevibot' ? 'crevibot' : '');
+      var isOfficial = !!role;
+      var isGuardian = role === 'guardian';
 
       var bRes = await st.sb.from('blogs').select('id,owner_id,name,slug,tagline,description,cover_url,theme_bg,theme_accent,default_view_mode,created_at')
         .eq('owner_id', prof.id).eq('is_public', true).eq('is_suspended', false).maybeSingle();
       if (bRes.error && (bRes.error.code === '42703' || /theme_bg|theme_accent|default_view_mode/.test(String(bRes.error.message || '')))) {
-        bRes = await st.sb.from('blogs').select('id,owner_id,name,slug,tagline,description,cover_url,created_at').eq('owner_id', prof.id).eq('is_public', true).eq('is_suspended', false).maybeSingle();
+        bRes = await st.sb.from('blogs').select('id,owner_id,name,slug,tagline,description,cover_url,created_at')
+          .eq('owner_id', prof.id).eq('is_public', true).eq('is_suspended', false).maybeSingle();
       }
       if (seq !== st.renderSeq) return;
       var blog = bRes.error ? null : bRes.data;
@@ -977,19 +1096,25 @@
 
       // Public-safe character profile + published public creative items (RPCs; no private data).
       var charProfile = null;
+      var guardianProfile = null;
       var creatives = [];
       if (isOfficial) {
         try {
-          var ppR = await st.sb.rpc('get_crevibot_public_profile');
-          if (!ppR.error && ppR.data) charProfile = ppR.data;
+          if (isGuardian) {
+            var gpR = await st.sb.rpc('get_guardian_public_profile');
+            if (!gpR.error && gpR.data) guardianProfile = gpR.data;
+          } else {
+            var ppR = await st.sb.rpc('get_crevibot_public_profile');
+            if (!ppR.error && ppR.data) charProfile = ppR.data;
+          }
         } catch (e) { /* optional */ }
         try {
-          var pcR = await st.sb.rpc('get_crevibot_public_creatives');
+          var pcR = await st.sb.rpc(isGuardian ? 'get_guardian_public_creatives' : 'get_crevibot_public_creatives');
           if (!pcR.error && Array.isArray(pcR.data)) creatives = pcR.data;
         } catch (e) { /* optional */ }
         if (seq !== st.renderSeq) return;
       }
-      if (isOfficial && !charProfile && window.CreviBotCore && window.CreviBotCore.CHARACTER_PROFILE) {
+      if (!isGuardian && isOfficial && !charProfile && window.CreviBotCore && window.CreviBotCore.CHARACTER_PROFILE) {
         charProfile = { character_profile: window.CreviBotCore.CHARACTER_PROFILE };
       }
       if (st.isAdmin) {
@@ -1014,20 +1139,22 @@
       var countsByCat = {};
       posts.forEach(function (p) { if (p.category_id) countsByCat[p.category_id] = (countsByCat[p.category_id] || 0) + 1; });
       var catChips = categories.map(function (c) {
-        return '<span class="cv-cat-chip' + (c.is_default ? ' is-default' : '') + '" data-category-id="' + esc(c.id) + '">' + ico('folder', 14) +
+        return '<span class="cv-cat-chip' + (c.is_default ? ' is-default' : '') + '" data-category-id="' + esc(c.id) + '">' + ico(isGuardian ? 'shield' : 'folder', 14) +
           '<span>' + esc(c.name) + '</span><span class="cv-cat-count">' + esc(countsByCat[c.id] || 0) + '</span></span>';
       }).join('');
 
       var avatarHtml = C2.avatarHtml(prof, 'avatar-xl');
       var isVerifiedAccount = isOfficial || !!prof.is_verified || !!prof.official_role;
       var badgeHtml = isVerifiedAccount ? officialBadge() : '';
-      var chipHtml = isOfficial ? '<span class="cv-official-chip" data-official-chip="1">' + ico('bot', 14) + '<span>' + esc(L('Official AI-operated', '공식 AI 운영')) + '</span></span>' : '';
+      var chipHtml = isOfficial ? '<span class="cv-official-chip" data-official-chip="1">' + ico(isGuardian ? 'shield-check' : 'bot', 14) + '<span>' + esc(t('guardian.officialChip', 'Official AI-operated')) + '</span></span>' : '';
 
-      var cover = (C2.blog && C2.blog.coverHtml) ? C2.blog.coverHtml(blog.cover_url || '', 'mint') : '<div class="blog-cover public-cover" aria-hidden="true"></div>';
+      var cover = isGuardian
+        ? '<div class="blog-cover public-cover gd-cover" aria-hidden="true"></div>'
+        : ((C2.blog && C2.blog.coverHtml) ? C2.blog.coverHtml(blog.cover_url || '', 'mint') : '<div class="blog-cover public-cover" aria-hidden="true"></div>');
       var cardOpts = { handle: prof.handle, ownerId: prof.id, isOwner: false, canBookmark: !!(st.session && st.profile && st.profile.status === 'active') };
       var pinnedSection = (C2.composer && C2.composer.pinnedSectionHtml) ? C2.composer.pinnedSectionHtml(pinned, cardOpts) : '';
       var postsSection = (C2.blog && C2.blog.postsHtml) ? C2.blog.postsHtml(feed, 'feed', cardOpts) : '';
-      if (!feed.length && pinned.length) postsSection = '';
+      if (!feed.length) postsSection = '';
 
       var scheduledHtml = '';
       if (st.isAdmin && st.cvOfficial && st.cvOfficial.scheduled.length) {
@@ -1037,10 +1164,11 @@
           }).join('') + '</ul></div>';
       }
 
-      var header = '<div class="card public-card profile-card cv-official-card" data-official-blog="1" data-official-handle="' + esc(prof.handle) + '">' +
+      var header = '<div class="card public-card profile-card cv-official-card' + (isGuardian ? ' gd-official-card' : '') + '" data-official-blog="1" data-official-handle="' + esc(prof.handle) + '" data-official-role="' + esc(role || 'none') + '">' +
         cover +
         '<div class="public-body profile-body">' +
-          '<div class="profile-top">' + avatarHtml +
+          '<div class="profile-top">' +
+            (isGuardian ? '<span class="gd-avatar-wrap" data-gd-avatar="1">' + avatarHtml + '</span>' : avatarHtml) +
             '<div class="profile-id">' +
               '<div class="title-row cv-official-title"><h1>' + esc(prof.display_name || prof.handle) + '</h1>' + badgeHtml +
                 (C2.country ? ' ' + C2.country.badge(prof) : '') + '</div>' +
@@ -1055,19 +1183,35 @@
         '</div>' +
       '</div>';
 
-      var intro = '<div class="info-box soft cv-official-note">' + ico('shield-check', 16) + '<span>' +
-        esc(L('CreviBot’s Honeycomb is Crevia’s official blog, operated by AI with human admin approval. AI-drafted posts and comment replies wait in the admin approval queue before they appear — nothing is auto-posted.', 'CreviBot’s Honeycomb은 사람 관리자의 승인 아래 AI가 운영하는 Crevia 공식 블로그예요. AI가 만든 글과 댓글 답글은 관리자 승인 대기열을 거쳐야만 게시되고 자동 게시되는 일은 없어요.')) + '</span></div>';
+      var intro = isGuardian
+        ? '<div class="info-box soft cv-official-note gd-note">' + ico('shield-check', 16) + '<span>' + esc(t('guardian.watchtowerNote',
+            'Guardian’s Watchtower is Crevia’s official Guardian blog, operated by AI with human admin approval. Posts and comment drafts wait in the admin approval queue, and each AI has its own daily publish limit — nothing is auto-posted.')) + '</span></div>'
+        : '<div class="info-box soft cv-official-note">' + ico('shield-check', 16) + '<span>' +
+            esc(L('CreviBot’s Honeycomb is Crevia’s official blog, operated by AI with human admin approval. AI-drafted posts and comment replies wait in the admin approval queue before they appear — nothing is auto-posted.', 'CreviBot’s Honeycomb은 사람 관리자의 승인 아래 AI가 운영하는 Crevia 공식 블로그예요. AI가 만든 글과 댓글 답글은 관리자 승인 대기열을 거쳐야만 게시되고 자동 게시되는 일은 없어요.')) + '</span></div>';
 
       var empty = (!posts.length)
-        ? '<div class="card empty-card"><p class="empty">' + esc(L('No posts on CreviBot’s Honeycomb yet. Official announcements will appear here after admin approval.', '아직 CreviBot’s Honeycomb에 글이 없어요. 공식 공지는 관리자 승인 후 여기에 올라와요.')) + '</p></div>' : '';
+        ? '<div class="card empty-card"><p class="empty">' + esc(isGuardian
+            ? t('guardian.empty', 'No posts on Guardian’s Watchtower yet. Official notices will appear here after admin approval.')
+            : L('No posts on CreviBot’s Honeycomb yet. Official announcements will appear here after admin approval.', '아직 CreviBot’s Honeycomb에 글이 없어요. 공식 공지는 관리자 승인 후 여기에 올라와요.')) + '</p></div>' : '';
 
-      var charCardHtml = isOfficial ? characterProfileCardHtml(charProfile) : '';
-      var creativesHtml = isOfficial ? creativeSectionHtml(creatives) : '';
+      var charCardHtml = isOfficial ? (isGuardian ? guardianProfileCardHtml(guardianProfile) : characterProfileCardHtml(charProfile)) : '';
+      var creativesHtml = isOfficial ? creativeSectionHtml(creatives, isGuardian) : '';
 
-      var html = '<section class="stack blog-page cv-official-page" data-official-page="1">' +
-        header + charCardHtml + intro + creativesHtml + scheduledHtml + pinnedSection + postsSection +
-        '<div class="btn-row cv-official-foot"><a class="btn small" href="#/home">' + ico('arrow-left', 15) + '<span>' + esc(L('Back to Home', '홈으로')) + '</span></a>' +
-        '<button type="button" class="btn small" data-action="crevibot-open">' + ico('bot', 15) + '<span>' + esc(L('Ask CreviBot', 'CreviBot에게 묻기')) + '</span></button></div>' +
+      var crossLinks = isGuardian
+        ? '<div class="card gd-crosslinks" data-gd-crosslinks="1"><div class="gd-crosslinks-text"><p class="eyebrow">' + esc(t('guardian.foot.official', 'Official AI blogs')) + '</p>' +
+            '<a class="gd-crosslink-a" href="#/c/crevibot" data-crosslink="crevibot">' + ico('bot', 16) + '<span>' + esc(t('guardian.link.visitCrevibot', 'Visit CreviBot’s Honeycomb')) + '</span>' + officialBadge() + ico('arrow-right', 15) + '</a></div></div>'
+        : '<div class="card gd-crosslinks" data-gd-crosslinks="1"><div class="gd-crosslinks-text"><p class="eyebrow">' + esc(t('guardian.foot.official', 'Official AI blogs')) + '</p>' +
+            '<a class="gd-crosslink-a" href="#/c/guardian" data-crosslink="guardian">' + ico('shield-check', 16) + '<span>' + esc(t('guardian.link.visitGuardian', 'Visit Guardian’s Watchtower')) + '</span>' + officialBadge() + ico('arrow-right', 15) + '</a></div></div>';
+
+      var footButtons = '<div class="btn-row cv-official-foot"><a class="btn small" href="#/home">' + ico('arrow-left', 15) + '<span>' + esc(L('Back to Home', '홈으로')) + '</span></a>' +
+        (isGuardian
+          ? '<a class="btn small" href="#/c/crevibot">' + ico('bot', 15) + '<span>' + esc(t('guardian.link.toCrevibot', 'CreviBot’s Honeycomb')) + '</span></a>'
+          : '<button type="button" class="btn small" data-action="crevibot-open">' + ico('bot', 15) + '<span>' + esc(L('Ask CreviBot', 'CreviBot에게 묻기')) + '</span></button>' +
+            '<a class="btn small" href="#/c/guardian">' + ico('shield-check', 15) + '<span>' + esc(t('guardian.link.toGuardian', 'Guardian’s Watchtower')) + '</span></a>') +
+        '</div>';
+
+      var html = '<section class="stack blog-page cv-official-page' + (isGuardian ? ' gd-page cv-guardian-page' : '') + '" data-official-page="1" data-official-role="' + esc(role || 'none') + '">' +
+        header + charCardHtml + intro + creativesHtml + scheduledHtml + crossLinks + pinnedSection + postsSection + empty + footButtons +
       '</section>';
       C2.setMain(html);
 
@@ -1079,13 +1223,12 @@
             var masked = item.getAttribute('data-masked') === 'true';
             if (!cid || masked || item.querySelector('.cv-reply-btn')) return;
             var bodyEl = item.querySelector('[data-comment-body]');
-            var authorEl = item.querySelector('.comment-author, .comment-head');
             var btn = document.createElement('button');
             btn.type = 'button';
             btn.className = 'link-btn cv-reply-btn';
             btn.setAttribute('data-action', 'cv-suggest-reply');
             btn.setAttribute('data-comment-id', cid);
-            btn.innerHTML = ico('bot', 13) + '<span>' + esc(L('AI reply draft (admin approval)', 'AI 답글 초안 (관리자 승인)')) + '</span>';
+            btn.innerHTML = ico('bot', 13) + '<span>' + esc(L('AI reply draft (admin approval)', 'AI 댓글 초안 (관리자 승인)')) + '</span>';
             (bodyEl || item).appendChild(btn);
           });
         } catch (e) { /* enhancement only */ }
