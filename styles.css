@@ -1420,6 +1420,14 @@ button.mng-row:hover { background: var(--surface-2); }
 .hs-guest-actions { display: flex; align-items: center; gap: .4rem; flex: none; }
 .home-write-sheet .sheet-body { gap: .4rem; }
 
+@media (max-width: 480px) {
+  /* Narrow phones: give the profile its own row and keep the action labels
+     (Write · Messages · chevron) on one clean, right-aligned row. */
+  .home-shortcut { flex-wrap: wrap; row-gap: .5rem; }
+  .home-shortcut .hs-profile { flex: 1 1 100%; }
+  .home-shortcut .hs-actions { margin-left: auto; }
+}
+
 @media (max-width: 420px) {
   .home-shortcut { gap: .45rem; padding: .62rem .65rem; }
   .hs-profile { gap: .5rem; }

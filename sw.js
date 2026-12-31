@@ -10,7 +10,7 @@
  *   · cross-origin requests (the real Supabase project lives on another origin)
  *   · non-GET requests (writes, auth, uploads) and requests carrying
  *     Authorization / apikey headers
- *   · private data, friends-only posts, DMs, settings, admin routes — nothing
+ *   · private data, friends-only posts, messages, settings, admin routes — nothing
  *     from the database is ever stored here; API responses always go straight
  *     to the network.
  *
@@ -21,7 +21,7 @@
  * ========================================================================== */
 'use strict';
 
-var CACHE_NAME = 'crevia2-shell-v4';
+var CACHE_NAME = 'crevia2-shell-v5';
 
 /* Static shell assets — relative to this worker's scope (e.g. /crevia-2/). */
 var SHELL = [

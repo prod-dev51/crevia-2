@@ -223,7 +223,7 @@
         '</a>' +
         '<div class="hs-actions">' +
           '<a class="btn small hs-btn hs-write" href="#/write" data-hs-write="1">' + ico('pen-line', 16) + '<span>' + esc(t('home.hs.write', 'Write')) + '</span></a>' +
-          '<button type="button" class="btn small hs-btn hs-dm" data-action="home-dm" data-hs-dm="1">' + ico('message-square', 16) + '<span>' + esc(t('home.hs.dm', 'DM')) + '</span></button>' +
+          '<button type="button" class="btn small hs-btn hs-dm" data-action="home-dm" data-hs-dm="1">' + ico('message-square', 16) + '<span>' + esc(t('home.hs.dm', 'Messages')) + '</span></button>' +
           '<a class="icon-btn hs-chev" href="' + href + '" data-hs-chevron="1" aria-label="' + esc(t('home.hs.open', 'Open My Blog')) + '" title="' + esc(t('home.hs.open', 'Open My Blog')) + '">' + ico('chevron-right', 18) + '</a>' +
         '</div>' +
       '</section>';
@@ -351,7 +351,7 @@
     await C2.rerenderKeepScroll();
   };
   C2.actions['home-dm'] = function () {
-    C2.toast(t('home.dm.soon', 'Direct messages · Coming soon'));
+    C2.toast(t('home.dm.soon', 'Messages · Coming soon'));
   };
   C2.actions['home-coming-soon'] = function () {
     C2.toast(t('common.comingSoon', 'Coming soon'));

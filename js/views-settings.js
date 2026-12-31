@@ -467,7 +467,7 @@
 
       case 'guidelines':
         return { title: 'Community Guidelines', html:
-          '<ul class="check-list"><li>Be kind — disagreement is fine, harassment is not.</li><li>No spam, scraping, bulk DMs or fake engagement.</li><li>Credit sources; don’t repost other people’s work as your own.</li><li>No forced ads, interstitials or deceptive links in your blog.</li><li>Report problems through Contact Support or Bug report — the admin inbox is watched.</li></ul>' +
+          '<ul class="check-list"><li>Be kind — disagreement is fine, harassment is not.</li><li>No spam, scraping, bulk messages or fake engagement.</li><li>Credit sources; don’t repost other people’s work as your own.</li><li>No forced ads, interstitials or deceptive links in your blog.</li><li>Report problems through Contact Support or Bug report — the admin inbox is watched.</li></ul>' +
           '<p class="help">Breaking these may lead to suspension. Suspended members can still Contact Support to appeal.</p>' };
 
       case 'app-info':

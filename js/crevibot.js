@@ -843,7 +843,7 @@
     var s = (cva.data && cva.data.settings) || {};
     var times = Array.isArray(s.x_schedule_times) ? s.x_schedule_times.join(', ') : '10:00, 15:00, 20:00';
     return '<div class="tab-panel cv-panel-x" data-cv-panel="x">' +
-      '<div class="info-box soft"><strong>' + esc(L('Approval queue only.', '승인 대기열 전용.')) + '</strong> ' + esc(L('Strict ban: no auto-replies, no auto-follows, no auto-DMs. Every X post needs admin approval, and nothing is sent to X in test mode — publish only records published_at with meta.test_mode=true.', '엄격한 금지: 자동 답글·자동 팔로우·자동 DM 없음. 모든 X 글은 관리자 승인이 필요하고, 테스트 모드에서는 X로 전송하지 않으며 게시 시 published_at과 meta.test_mode=true만 기록해요.')) + '</div>' +
+      '<div class="info-box soft"><strong>' + esc(L('Approval queue only.', '승인 대기열 전용.')) + '</strong> ' + esc(L('Strict ban: no auto-replies, no auto-follows, no auto-messages. Every X post needs admin approval, and nothing is sent to X in test mode — publish only records published_at with meta.test_mode=true.', '엄격한 금지: 자동 답글·자동 팔로우·자동 메시지 없음. 모든 X 글은 관리자 승인이 필요하고, 테스트 모드에서는 X로 전송하지 않으며 게시 시 published_at과 meta.test_mode=true만 기록해요.')) + '</div>' +
       '<form class="card form" data-form="cv-xsettings" novalidate>' +
         '<div class="card-head"><div><p class="eyebrow">' + esc(L('Official X account', '공식 X 계정')) + '</p><h2>' + esc(L('Official X Settings', '공식 X 설정')) + '</h2></div>' + C2.badge('@crevibot', 'info') + '</div>' +
         '<div class="field-row">' +
@@ -859,7 +859,7 @@
         '<div class="btn-row"><button class="btn primary" type="submit">' + esc(L('Save X settings', 'X 설정 저장')) + '</button></div>' +
       '</form>' +
       '<div class="card cv-policy-card"><h3>' + ico('shield-alert', 16) + ' ' + esc(L('Policy', '정책')) + '</h3><ul class="cv-policy-list">' +
-        '<li>' + esc(L('No auto-replies, no auto-follows, no auto-DMs — ever.', '자동 답글·자동 팔로우·자동 DM은 절대 없어요.')) + '</li>' +
+        '<li>' + esc(L('No auto-replies, no auto-follows, no auto-messages — ever.', '자동 답글·자동 팔로우·자동 메시지는 절대 없어요.')) + '</li>' +
         '<li>' + esc(L('Nothing is posted to X until an admin approves the draft.', '관리자가 초안을 승인하기 전에는 X에 아무것도 게시되지 않아요.')) + '</li>' +
         '<li>' + esc(L('X_API_KEY and other secrets live only in Edge Function env — never in this browser.', 'X_API_KEY 등 비밀값은 Edge Function env에만 있어요 — 브라우저에 없어요.')) + '</li>' +
       '</ul></div>' +
