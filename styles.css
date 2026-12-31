@@ -2283,3 +2283,14 @@ html[data-theme="dark"] .gd-crosslink-a .ico { color: #e6c453; }
   .cv-autonomy-queue .btn-row, .cv-revenue-reports .btn-row { flex-wrap: wrap; }
 }
 .cv-panel-autonomy .audit-table th, .cv-panel-revenue .audit-table th { white-space: nowrap; }
+@media (max-width: 640px) {
+  .cv-panel-autonomy .cv-autonomy-table { min-width: 0; border: 0; }
+  .cv-panel-autonomy .cv-autonomy-table thead { display: none; }
+  .cv-panel-autonomy .cv-autonomy-table,
+  .cv-panel-autonomy .cv-autonomy-table tbody,
+  .cv-panel-autonomy .cv-autonomy-table tr,
+  .cv-panel-autonomy .cv-autonomy-table td { display: block; width: 100%; }
+  .cv-panel-autonomy .cv-autonomy-table tr { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: .5rem .6rem; margin: .5rem 0; background: var(--surface); }
+  .cv-panel-autonomy .cv-autonomy-table td { border: 0; padding: .16rem 0; white-space: normal; }
+  .cv-panel-autonomy .cv-autonomy-table td::before { content: attr(data-label); display: inline-block; min-width: 5rem; vertical-align: top; font-weight: 700; color: var(--muted); margin-right: .35rem; }
+}

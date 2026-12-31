@@ -2337,15 +2337,15 @@
       var m = autonomyStatusMeta(r);
       var canRetry = r.status === 'queued' && r.error_code === 'simulated_failure' && r.approval_status !== 'pending';
       return '<tr data-run-id="' + esc(r.id) + '" data-run-status="' + esc(r.status) + '" data-run-approval="' + esc(r.approval_status) + '">' +
-        '<td class="nowrap">' + C2.timeHtml(r.created_at) + '</td>' +
-        (withAi ? '<td><code>' + esc(r.ai_key) + '</code></td>' : '') +
-        '<td>' + esc(autonomyTriggerLabel(r.trigger_type)) + '</td>' +
-        '<td>' + esc(r.chosen_action ? autonomyActionLabel(r.chosen_action) : '—') + '</td>' +
-        '<td>' + C2.badge(m[0], m[1]) + '</td>' +
-        '<td>' + esc(r.approval_status) + '</td>' +
-        '<td class="nowrap">' + esc(String(r.attempt_count == null ? 0 : r.attempt_count)) + '/' + esc(String(r.max_attempts == null ? 0 : r.max_attempts)) + '</td>' +
-        '<td class="nowrap">' + esc(cvUsd(r.cost_usd, 4)) + '</td>' +
-        '<td class="mono small">' + esc(r.rationale || '—') +
+        '<td class="nowrap" data-label="' + esc(L('Time', '시각')) + '">' + C2.timeHtml(r.created_at) + '</td>' +
+        (withAi ? '<td data-label="AI"><code>' + esc(r.ai_key) + '</code></td>' : '') +
+        '<td data-label="' + esc(L('Trigger', '트리거')) + '">' + esc(autonomyTriggerLabel(r.trigger_type)) + '</td>' +
+        '<td data-label="' + esc(L('Chosen action', '선택 행동')) + '">' + esc(r.chosen_action ? autonomyActionLabel(r.chosen_action) : '—') + '</td>' +
+        '<td data-label="' + esc(L('Status', '상태')) + '">' + C2.badge(m[0], m[1]) + '</td>' +
+        '<td data-label="' + esc(L('Approval', '승인')) + '">' + esc(r.approval_status) + '</td>' +
+        '<td class="nowrap" data-label="' + esc(L('Attempts', '시도')) + '">' + esc(String(r.attempt_count == null ? 0 : r.attempt_count)) + '/' + esc(String(r.max_attempts == null ? 0 : r.max_attempts)) + '</td>' +
+        '<td class="nowrap" data-label="' + esc(L('Cost', '비용')) + '">' + esc(cvUsd(r.cost_usd, 4)) + '</td>' +
+        '<td class="mono small" data-label="' + esc(L('Rationale', '근거')) + '">' + esc(r.rationale || '—') +
           (canRetry ? ' <button type="button" class="btn small" data-action="cv-autonomy-retry" data-id="' + esc(r.id) + '">' + ico('refresh-cw', 13) + '<span>' + esc(L('Retry (bounded)', '재시도 (제한 횟수)')) + '</span></button>' : '') +
         '</td></tr>';
     }).join('');
@@ -2448,12 +2448,12 @@
 
     var qRows = q.map(function (r) {
       return '<tr data-approval-run-id="' + esc(r.id) + '" data-approval-ai="' + esc(r.ai_key) + '" data-approval-action="' + esc(r.chosen_action || '') + '">' +
-        '<td class="nowrap">' + C2.timeHtml(r.created_at) + '</td>' +
-        '<td><code>' + esc(r.ai_key) + '</code></td>' +
-        '<td>' + esc(autonomyActionLabel(r.chosen_action)) + '</td>' +
-        '<td>' + esc(autonomyTriggerLabel(r.trigger_type)) + '</td>' +
-        '<td class="mono small">' + esc(r.rationale || '—') + '</td>' +
-        '<td class="nowrap"><button type="button" class="btn small primary" data-action="cv-autonomy-approve" data-id="' + esc(r.id) + '" data-decision="approved" data-approval-btn="approved">' + ico('check', 13) + '<span>' + esc(L('Approve', '승인')) + '</span></button> ' +
+        '<td class="nowrap" data-label="' + esc(L('Time', '시각')) + '">' + C2.timeHtml(r.created_at) + '</td>' +
+        '<td data-label="AI"><code>' + esc(r.ai_key) + '</code></td>' +
+        '<td data-label="' + esc(L('Action', '행동')) + '">' + esc(autonomyActionLabel(r.chosen_action)) + '</td>' +
+        '<td data-label="' + esc(L('Trigger', '트리거')) + '">' + esc(autonomyTriggerLabel(r.trigger_type)) + '</td>' +
+        '<td class="mono small" data-label="' + esc(L('Rationale', '근거')) + '">' + esc(r.rationale || '—') + '</td>' +
+        '<td class="nowrap" data-label="' + esc(L('Decision', '결정')) + '"><button type="button" class="btn small primary" data-action="cv-autonomy-approve" data-id="' + esc(r.id) + '" data-decision="approved" data-approval-btn="approved">' + ico('check', 13) + '<span>' + esc(L('Approve', '승인')) + '</span></button> ' +
           '<button type="button" class="btn small danger" data-action="cv-autonomy-approve" data-id="' + esc(r.id) + '" data-decision="rejected" data-approval-btn="rejected">' + ico('x', 13) + '<span>' + esc(L('Reject', '반려')) + '</span></button></td>' +
       '</tr>';
     }).join('');
