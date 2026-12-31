@@ -765,7 +765,7 @@ begin
   if v_bad is not null then raise exception 'unknown_config_field:%', v_bad using errcode = '22023'; end if;
 
   select * into v_old from public.ai_model_assignments where ai_key = v_key for update;
-  if not found then raise exception 'assignment_missing' using errcode = 'P0002'; end if;
+  if not found then raise exception 'assignment_missing' using errcode = '22023'; end if;
 
   v_prov := lower(btrim(coalesce(v_cfg ->> 'provider', v_old.provider)));
   v_run  := lower(btrim(coalesce(v_cfg ->> 'runtime', case when v_prov = 'mock' then 'mock' else v_old.runtime end)));
@@ -865,7 +865,7 @@ begin
   perform public.ai_model_admin_guard();
   if v_key not in ('crevibot', 'guardian') then raise exception 'invalid_ai_key' using errcode = '22023'; end if;
   select * into v_row from public.ai_model_assignments where ai_key = v_key for update;
-  if not found then raise exception 'assignment_missing' using errcode = 'P0002'; end if;
+  if not found then raise exception 'assignment_missing' using errcode = '22023'; end if;
   v_prev := v_row.previous_config;
   if v_prev is null or v_prev = '{}'::jsonb then
     return jsonb_build_object('ok', false, 'status', 'no_previous_config', 'assignment', to_jsonb(v_row));
@@ -916,7 +916,7 @@ begin
   perform public.ai_model_admin_guard();
   if v_key not in ('crevibot', 'guardian') then raise exception 'invalid_ai_key' using errcode = '22023'; end if;
   select * into v_row from public.ai_model_assignments where ai_key = v_key for update;
-  if not found then raise exception 'assignment_missing' using errcode = 'P0002'; end if;
+  if not found then raise exception 'assignment_missing' using errcode = '22023'; end if;
 
   if v_row.provider = 'mock' then
     v_status := 'mock_test';
@@ -975,7 +975,7 @@ begin
   perform public.ai_model_admin_guard();
   if v_key not in ('crevibot', 'guardian') then raise exception 'invalid_ai_key' using errcode = '22023'; end if;
   select * into v_row from public.ai_model_assignments where ai_key = v_key for update;
-  if not found then raise exception 'assignment_missing' using errcode = 'P0002'; end if;
+  if not found then raise exception 'assignment_missing' using errcode = '22023'; end if;
 
   -- deterministic placeholder scores (no real model called): 60–80 quality, 55–80 reasoning
   v_q := 60 + (abs(hashtext(v_key || '|' || v_row.provider || '|' || v_row.model_id)) % 21);
@@ -1085,7 +1085,7 @@ begin
 
   if p_archive_id is not null then
     select archive into v_arch from public.ai_identity_archives where id = p_archive_id and ai_key = v_key and archive_kind = 'export';
-    if v_arch is null then raise exception 'archive_not_found' using errcode = 'P0002'; end if;
+    if v_arch is null then raise exception 'archive_not_found' using errcode = '22023'; end if;
   elsif p_archive is not null then
     v_arch := p_archive;
   else
