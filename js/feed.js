@@ -116,6 +116,12 @@
       ? '<span class="topic-chip topic-category" data-category="' + esc(row.category) + '">' + esc(C2.friends.categoryLabel(row.category)) + '</span>'
       : '';
     var excerpt = row.excerpt || row.content_preview || '';
+    var trSrc = C2.translate ? C2.translate.srcFor('post', row.language, (row.title || '') + ' ' + excerpt) : '';
+    var trTitle = C2.translate ? C2.translate.displayTitle('post', row.post_id) : null;
+    var trBody = C2.translate ? C2.translate.displayBody('post', row.post_id) : null;
+    if (trBody != null) excerpt = String(trBody).slice(0, 240);
+    var trRow = C2.translate ? C2.translate.controlsHtml('post', row.post_id, trSrc) : '';
+    var shownTitle = trTitle != null ? trTitle : (row.title || '');
     var reason = tab === 'recommended' ? api.reasonHtml(row) : '';
     var vis = visibilityChip(row);
     var actions = '';
@@ -133,9 +139,10 @@
           '<span class="muted small">»' + esc(row.author_handle || '') + (row.blog_name ? ' · ' + esc(row.blog_name) : '') + '</span></span></a>' +
         '<span class="post-chips">' + reason + vis + '</span>' +
       '</header>' +
-      '<h2 class="post-title"><a href="' + postHref + '">' + esc(row.title || '') + '</a></h2>' +
+      '<h2 class="post-title"><a href="' + postHref + '">' + esc(shownTitle) + '</a></h2>' +
       (excerpt ? '<p class="post-excerpt">' + esc(excerpt) + '</p>' : '') +
       '<div class="post-tax">' + cat + tags + '</div>' +
+      (trRow ? '<div class="post-tr-row">' + trRow + '</div>' : '') +
       ((C2.composer && C2.composer.pollHtml) ? C2.composer.pollHtml(row, { context: 'home' }) : '') +
       '<footer class="post-foot">' +
         '<span class="post-meta">' + C2.timeHtml(row.published_at || row.created_at) + ' · ' + esc(t('feed.meta.views', '{n} views', { n: row.view_count || 0 })) + ' · ' + esc(t('feed.meta.likes', '{n} likes', { n: row.like_count || 0 })) + '</span>' +

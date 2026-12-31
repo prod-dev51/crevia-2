@@ -142,7 +142,7 @@
         '<h3 class="h4 lang-h">' + ico('type', 16) + '<span>' + esc(t('settings.lang.displayTitle', 'Display Language')) + '</span></h3>' +
         '<p class="help">' + esc(t('settings.lang.displaySub')) + '</p>' +
         '<div class="sheet-list lang-display-list">' + displayRows + '</div>' +
-        '<p class="help">English and 한국어 are active (EN / KO toggle in the drawer). More languages plug into the same <code>i18n</code> dictionary — no layout changes needed.</p>' +
+        '<p class="help">' + esc(isKoUi() ? '한국어와 English가 활성 표시 언어예요 — 서랍 메뉴나 위에서 바로 바꿀 수 있어요.' : 'English and 한국어 are active display languages — switch them in the drawer or right above.') + ' More display languages plug into the same <code>i18n</code> dictionary — no layout changes needed.</p>' +
       '</section>' +
       '<section class="lang-section" data-lang-section="content">' +
         '<h3 class="h4 lang-h">' + ico('globe', 16) + '<span>' + esc(t('settings.lang.contentTitle', 'Content Languages')) + '</span>' +
@@ -151,19 +151,21 @@
         '<div class="content-lang-chips" role="group" aria-label="' + esc(t('settings.lang.contentTitle')) + '" data-content-lang-chips="1">' + chips + '</div>' +
         '<p class="content-lang-summary" data-content-lang-summary="1" data-content-lang-value="' + esc(content.join(',')) + '">' + ico('info', 16) + '<span>' + esc(summary) + '</span></p>' +
       '</section>' +
-      '<section class="lang-section" data-lang-section="translate">' +
-        '<h3 class="h4 lang-h">' + ico('translate', 16) + '<span>' + esc(t('settings.lang.translateTitle', 'Auto-Translation')) + '</span> ' + C2.badge(t('settings.lang.translateStatus', 'Coming soon'), 'neutral') + '</h3>' +
-        '<div class="info-box soft lang-translate-box" data-auto-translate-status="coming_soon">' +
-          '<p>' + esc(t('settings.lang.translateBody')) + '</p>' +
-          '<dl class="kv stacked lang-translate-kv">' +
-            '<div><dt>' + esc(t('settings.lang.translateTarget')) + '</dt><dd>' + esc(t('settings.lang.translateTargetVal')) + '</dd></div>' +
-            '<div><dt>' + esc(t('common.comingSoon')) + '</dt><dd><div class="seg-control auto-translate-stub" data-auto-translate-stub="1" role="group" aria-disabled="true" aria-label="' + esc(t('settings.lang.translateTitle', 'Auto-Translation')) + ' — ' + esc(t('settings.lang.translateStatus', 'Coming soon')) + '">' +
-              '<button type="button" class="seg-btn active" disabled aria-disabled="true" data-translate-mode="original">' + esc(t('settings.lang.original', 'Original')) + '</button>' +
-              '<button type="button" class="seg-btn" disabled aria-disabled="true" data-translate-mode="translated">' + esc(t('settings.lang.translated', 'Translated')) + '</button>' +
-            '</div><span class="help">' + esc(t('settings.lang.stubNote', 'Preview only — not wired')) + '</span></dd></div>' +
-          '</dl>' +
-        '</div>' +
+      '<section class="lang-section" data-lang-section="translation-target">' +
+        '<h3 class="h4 lang-h">' + ico('translate', 16) + '<span>' + esc(t('translate.targetTitle', 'Target Translation Language')) + '</span> ' + C2.badge(C2.translate ? C2.translate.label(C2.translate.target()) : '', 'info') + '</h3>' +
+        (C2.translate ? C2.translate.targetPanelHtml() : '') +
       '</section>' +
+    '</div>';
+  }
+
+  function isKoUi() { return !!(window.C2_I18N && window.C2_I18N.current === 'ko'); }
+  function translationPanelHtml() {
+    if (!C2.translate) return '';
+    var target = C2.translate.target();
+    return '<div class="tr-settings-panel" data-tr-settings-panel="1">' +
+      '<p class="label">' + esc(t('translate.targetTitle', 'Target Translation Language')) + ' <span class="muted small">(' + esc(t('translate.settingsSub', 'Language for translated posts, comments and blog intros (7 languages)')) + ')</span> → <strong>' + esc(C2.translate.optLabel(target)) + '</strong></p>' +
+      C2.translate.targetPanelHtml() +
+      '<p class="help">' + esc(isKoUi() ? 'UI 표시 언어(Display Language)와 별도로 저장돼요 — 계정의 콘텐츠 번역 언어 설정(user_translation_prefs)에 보관됩니다.' : 'Stored separately from the UI Display Language in your account’s content translation language setting (user_translation_prefs).') + '</p>' +
     '</div>';
   }
 
@@ -255,6 +257,7 @@
           '<span class="srow-side">' + switchBtn('data-action="theme-toggle" id="settings-dark-toggle"', theme === 'dark', 'Dark mode') + '</span>' +
         '</div>' +
         rowLink('language', t('settings.row.language.label'), t('settings.row.language.sub'), prefs.language === 'ko' ? '한국어' : 'English', 'languages') +
+        rowLink('translation-lang', t('translate.targetTitle', 'Target Translation Language'), t('translate.settingsSub', 'Language for translated posts, comments and blog intros (7 languages)'), esc(C2.translate ? C2.translate.label(C2.translate.target()) : ''), 'translate') +
         rowLink('font-size', t('settings.row.fontSize.label'), t('settings.row.fontSize.sub'), esc(fontLabel(prefs.font_size)), 'type') +
         rowLink('writing', t('settings.row.writing.label'), t('settings.row.writing.sub'), prefs.default_post_view === 'compact' ? 'Compact' : 'Card', 'sliders-horizontal') +
         rowToggle('video_autoplay', t('settings.row.autoplay.label'), t('settings.row.autoplay.sub'), !!prefs.video_autoplay, 'play') +
@@ -393,6 +396,9 @@
 
       case 'language':
         return { title: t('settings.row.language.label'), html: languagePanelHtml() };
+
+      case 'translation-lang':
+        return { title: t('translate.targetTitle', 'Target Translation Language'), html: translationPanelHtml() };
 
       case 'font-size':
         return { title: 'Font size', html:

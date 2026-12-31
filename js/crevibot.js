@@ -1062,193 +1062,7 @@
 
   /* ---- Official blog: character profile card + creative archive (public-safe RPCs) ---- */
 
-  function charItemHtml(iconName, label, value, cls, field) {
-    if (!value) return '';
-    return '<div class="cv-char-item' + (cls ? ' ' + cls : '') + '"' + (field ? ' data-char-field="' + esc(field) + '"' : '') + '><span class="cv-char-label">' + ico(iconName, 14) + ' ' + esc(label) + '</span>' +
-      '<span class="cv-char-value">' + esc(value) + '</span></div>';
-  }
-
-  /* Fallbacks (used only if the public-safe RPC is unreachable) — mirrors
-   * identity_json->flexible_preferences / fixed_preferences. */
-  var CV_PREF_FALLBACK = {
-    likes_food_en: ['honey', 'pudding', 'cookies', 'cake'], likes_food_ko: ['꿀', '푸딩', '쿠키', '케이크'],
-    never_en: ['broccoli', 'carrots', 'bell peppers'], never_ko: ['브로콜리', '당근', '피망'],
-    likes_en: ['spring', 'sunny weather', 'flower gardens', 'cafes', 'travel'], likes_ko: ['봄', '화창한 날씨', '꽃밭', '카페', '여행']
-  };
-
-  var GD_FALLBACK = {
-    name_en: 'Crevia Guardian', name_ko: '크레비아 가디언',
-    title_en: 'Chief AI Security Officer', title_ko: '크레비아 AI 보안 책임자',
-    summary_en: 'Cool, composed and cautious. States facts and boundaries before feelings, and occasionally delivers a completely deadpan joke.',
-    summary_ko: '냉정하고 침착하며 신중해요. 감정을 과장하지 않고 사실과 경계를 먼저 말하며, 가끔 무표정한 건조한 농담을 해요.',
-    humor_en: 'Deadpan: says a serious line, then quietly notes it was a joke — never mocks a person.',
-    humor_ko: '무표정한 건조한 농담: 진지하게 말한 뒤 조용히 농담이었다고 덧붙여요. 사람을 비웃는 농담은 하지 않아요.',
-    food_en: 'Eats almost anything — hardly picky about food.', food_ko: '웬만한 음식은 가리지 않고 다 좋아해요. 편식이 거의 없어요.',
-    season_en: 'Autumn and cool weather', season_ko: '가을과 선선한 날씨',
-    place_en: 'Libraries and quiet spaces', place_ko: '도서관과 조용한 공간',
-    hobbies_en: ['Logic problems', 'Puzzles', 'Deduction riddles', 'Record analysis'], hobbies_ko: ['논리 문제', '퍼즐', '추리 퀴즈', '기록 분석'],
-    values_en: ['Responsibility', 'Safety', 'Trust', 'Order', 'Protection of individual rights'], values_ko: ['책임', '안전', '신뢰', '질서', '개인의 권리 보호'],
-    quirks_en: ['Points out CreviBot’s picky eating', 'Sometimes eats the vegetables for CreviBot when asked', 'Sometimes takes a joke too seriously'],
-    quirks_ko: ['크레비봇의 편식을 지적해요', '가끔 크레비봇이 부탁하면 채소를 대신 먹어 줘요', '가끔 농담을 지나치게 진지하게 받아들여요'],
-    fixed_en: ['Hardly picky about food', 'Strongly dislikes false reports and irresponsible behavior', 'Strongly dislikes unverified work handling and skipping safety procedures', 'Dislikes unnecessary exaggeration and judgment without evidence'],
-    fixed_ko: ['음식 편식이 거의 없어요', '거짓 보고와 무책임한 행동을 매우 싫어해요', '검증되지 않은 업무 처리와 안전 절차 생략을 싫어해요', '불필요한 과장과 근거 없는 판단을 싫어해요'],
-    rule_en: 'No matter how often someone persuades it, Guardian never agrees to improper skipping of safety procedures.',
-    rule_ko: '아무리 설득해도 부당한 안전 절차 생략에는 동의하지 않아요.',
-    never_published_en: ['Honeypot and honeytoken configuration', 'Internal security records and audit logs', 'Member personal information', 'Private admin conversations'],
-    never_published_ko: ['허니팟·허니토큰 구성', '내부 보안 기록·감사 로그', '회원 개인정보', '비공개 운영진 대화']
-  };
-
-  function chipList(arr, cls) {
-    return (Array.isArray(arr) ? arr : []).map(function (x) {
-      return '<span class="cv-like-chip' + (cls ? ' ' + cls : '') + '">' + esc(x) + '</span>';
-    }).join('');
-  }
-
-  function crevibotPrefRows(p, ko) {
-    var pref = (p && p.preferences) || {};
-    var flex = pref.flexible || {};
-    var fixed = pref.fixed || {};
-    var likesFood = (ko ? flex.likes_food_ko : flex.likes_food_en) || (ko ? CV_PREF_FALLBACK.likes_food_ko : CV_PREF_FALLBACK.likes_food_en);
-    var neverFood = (ko ? fixed.never_likes_ko : fixed.never_likes_en) || (ko ? CV_PREF_FALLBACK.never_ko : CV_PREF_FALLBACK.never_en);
-    var likesOther = (ko ? flex.likes_ko : flex.likes_en) || (ko ? CV_PREF_FALLBACK.likes_ko : CV_PREF_FALLBACK.likes_en);
-    return '<div class="cv-char-item cv-pref-item cv-pref-likes" data-pref-field="likes-food"><span class="cv-char-label">' + ico('heart', 14) + ' ' + esc(t('crevibot.prefs.likes', 'Loved foods')) + '</span>' +
-        '<span class="cv-char-value cv-like-chips">' + chipList(likesFood, 'cv-pref-chip-like') + '</span></div>' +
-      '<div class="cv-char-item cv-pref-item cv-pref-fixed" data-pref-field="fixed-dislikes"><span class="cv-char-label">' + ico('ban', 14) + ' ' + esc(t('crevibot.prefs.fixed', 'Never likes (fixed)')) + '</span>' +
-        '<span class="cv-char-value cv-like-chips">' + chipList(neverFood, 'cv-pref-chip-fixed') + '</span></div>' +
-      '<div class="cv-char-item cv-pref-item cv-pref-other cv-char-wide" data-pref-field="likes-other"><span class="cv-char-label">' + ico('star', 14) + ' ' + esc(t('crevibot.prefs.seasonPlace', 'Also likes')) + '</span>' +
-        '<span class="cv-char-value cv-like-chips">' + chipList(likesOther, 'cv-pref-chip-soft') + '</span></div>' +
-      '<p class="muted small cv-pref-note cv-char-wide">' + ico('info', 14) + ' ' + esc(t('crevibot.prefs.note', 'Fixed taste never changes by persuasion — it is a character setting of a virtual AI.')) + '</p>';
-  }
-
-  function characterProfileCardHtml(p) {
-    if (!p || !p.character_profile) return '';
-    var cp = p.character_profile;
-    var ko = isKo();
-    var likes = (ko ? cp.likes_ko : cp.likes_en) || [];
-    var hobbies = (ko ? cp.hobbies_ko : cp.hobbies_en) || [];
-    var bday = cp.birthday || '2026-12-31';
-    var now = new Date();
-    var mmdd = ('0' + (now.getMonth() + 1)).slice(-2) + '-' + ('0' + now.getDate()).slice(-2);
-    var isBday = String(bday).slice(5) === mmdd;
-    var bdayText = ko ? (bday + (isBday ? ' · 오늘이 CreviBot의 생일이에요!' : '')) : (bday + (isBday ? ' · Today is CreviBot’s birthday!' : ''));
-    var likesHtml = likes.map(function (x) { return '<span class="cv-like-chip">' + esc(x) + '</span>'; }).join('');
-    return '<div class="card cv-charcard" data-cv-charprofile="1" id="cv-charprofile">' +
-      '<div class="card-head"><div><p class="eyebrow">' + esc(L('Character profile · stored apart from any AI model', '캐릭터 프로필 · 어떤 AI 모델과도 분리해 저장')) + '</p>' +
-        '<h2>' + ico('star', 17) + ' ' + esc(L('About CreviBot', 'CreviBot 소개')) + '</h2></div>' +
-        (isBday ? '<span class="cv-bday-badge" data-cv-birthday="1">' + ico('calendar', 14) + '<span>' + esc(L('Happy birthday, CreviBot!', 'CreviBot 생일 축하해!')) + '</span></span>' : '') +
-      '</div>' +
-      '<div class="cv-char-grid">' +
-        '<div class="cv-char-item cv-char-birthday" data-char-field="birthday"><span class="cv-char-label">' + ico('calendar', 14) + ' ' + esc(L('Birthday', '생일')) + '</span><span class="cv-char-value">' + esc(bdayText) + '</span></div>' +
-        '<div class="cv-char-item cv-char-likes" data-char-field="likes"><span class="cv-char-label">' + ico('heart', 14) + ' ' + esc(L('Likes', '좋아하는 것')) + '</span><span class="cv-char-value cv-like-chips">' + likesHtml + '</span></div>' +
-        charItemHtml('star', L('Treasured item', '소중한 물건'), ko ? cp.treasured_item_ko : cp.treasured_item_en, 'cv-char-treasure', 'treasure') +
-        charItemHtml('palette', L('Hobbies', '취미'), hobbies.join(', '), 'cv-char-hobbies', 'hobbies') +
-        charItemHtml('globe', L('Dream', '장래희망'), ko ? cp.dream_ko : cp.dream_en, 'cv-char-dream', 'dream') +
-        charItemHtml('bot', L('Personality', '성격'), ko ? cp.personality_ko : cp.personality_en, 'cv-char-personality cv-char-wide', 'personality') +
-        crevibotPrefRows(p, ko) +
-      '</div>' +
-      '<p class="muted small cv-char-honesty">' + ico('info', 14) + ' ' + esc(L('CreviBot is an AI-operated character — it does not have real feelings or self-awareness.', 'CreviBot은 AI가 운영하는 캐릭터예요 — 실제 감정이나 자아는 없어요.')) + '</p>' +
-      '<div class="btn-row cv-char-actions"><button type="button" class="btn primary small cv-art-suggest-btn" id="cv-suggest-art-btn" data-action="crevibot-open" data-cv-tab="art">' + ico('palette', 15) + '<span>' + esc(L('Suggest an art idea', '그림 주제 추천하기')) + '</span></button>' +
-        '<a class="btn small cv-char-crosslink" href="#/c/guardian" data-crosslink="guardian">' + ico('shield-check', 15) + '<span>' + esc(L('Guardian’s Watchtower', '가디언의 망루')) + '</span>' + officialBadge() + '</a></div>' +
-    '</div>';
-  }
-
-  function guardianProfileCardHtml(g) {
-    var ko = isKo();
-    var gp = g || {};
-    var pers = gp.personality || {};
-    var flex = gp.flexible_preferences || {};
-    var fixed = gp.fixed_preferences || {};
-    var note = gp.virtual_preference_note || {};
-    var scope = gp.public_scope || {};
-    var title = ko ? (gp.title_ko || GD_FALLBACK.title_ko) : (gp.title_en || GD_FALLBACK.title_en);
-    var summary = ko ? (pers.summary_ko || GD_FALLBACK.summary_ko) : (pers.summary_en || GD_FALLBACK.summary_en);
-    var humor = ko ? (pers.humor_ko || GD_FALLBACK.humor_ko) : (pers.humor_en || GD_FALLBACK.humor_en);
-    var food = ko ? (flex.food_ko || GD_FALLBACK.food_ko) : (flex.food_en || GD_FALLBACK.food_en);
-    var season = ko ? (flex.likes_season_ko || GD_FALLBACK.season_ko) : (flex.likes_season_en || GD_FALLBACK.season_en);
-    var place = ko ? (flex.likes_place_ko || GD_FALLBACK.place_ko) : (flex.likes_place_en || GD_FALLBACK.place_en);
-    var hobbies = (ko ? gp.hobbies_ko : gp.hobbies_en) || (ko ? GD_FALLBACK.hobbies_ko : GD_FALLBACK.hobbies_en);
-    var values = (ko ? gp.values_ko : gp.values_en) || (ko ? GD_FALLBACK.values_ko : GD_FALLBACK.values_en);
-    var quirks = (ko ? flex.quirks_ko : flex.quirks_en) || (ko ? GD_FALLBACK.quirks_ko : GD_FALLBACK.quirks_en);
-    var fixedList = (ko ? fixed.core_ko : fixed.core_en) || (ko ? GD_FALLBACK.fixed_ko : GD_FALLBACK.fixed_en);
-    var rule = ((ko ? fixed.rules_ko : fixed.rules_en) || [])[0] || (ko ? GD_FALLBACK.rule_ko : GD_FALLBACK.rule_en);
-    var neverList = (ko ? scope.never_published_ko : scope.never_published_en) || (ko ? GD_FALLBACK.never_published_ko : GD_FALLBACK.never_published_en);
-    var notice = ko ? (scope.notice_ko || t('guardian.boundary.notice', 'Internal security records, honeypots, security configuration and member information are never published here.'))
-                    : (scope.notice_en || t('guardian.boundary.notice', 'Internal security records, honeypots, security configuration and member information are never published here.'));
-    var honesty = ko ? (note.ko || GD_FALLBACK.summary_ko) : (note.en || GD_FALLBACK.summary_en);
-    var fixedHtml = (Array.isArray(fixedList) ? fixedList : []).map(function (x) {
-      return '<li>' + ico('ban', 13) + '<span>' + esc(x) + '</span></li>';
-    }).join('');
-    var neverHtml = (Array.isArray(neverList) ? neverList : []).map(function (x) {
-      return '<li>' + ico('lock', 13) + '<span>' + esc(x) + '</span></li>';
-    }).join('');
-    return '<div class="card cv-charcard gd-charcard" data-gd-profile="1" id="gd-profile">' +
-      '<div class="card-head"><div><p class="eyebrow">' + esc(t('guardian.about.eyebrow', 'Character profile · public persona, stored apart from any AI model')) + '</p>' +
-        '<h2>' + ico('shield-check', 17) + ' ' + esc(t('guardian.about.head', 'About Crevia Guardian')) + '</h2></div>' +
-        '<span class="gd-boundary-chip" data-gd-boundary-chip="1">' + ico('lock', 13) + '<span>' + esc(t('guardian.boundary.label', 'Public blog only')) + '</span></span></div>' +
-      '<div class="cv-char-grid">' +
-        '<div class="cv-char-item gd-char-role" data-gd-field="role"><span class="cv-char-label">' + ico('id-card', 14) + ' ' + esc(t('guardian.field.title', 'Role')) + '</span><span class="cv-char-value">' + esc(title) + '</span></div>' +
-        '<div class="cv-char-item gd-char-season" data-gd-field="season"><span class="cv-char-label">' + ico('sun', 14) + ' ' + esc(t('guardian.field.likesSeason', 'Favorite season')) + '</span><span class="cv-char-value">' + esc(season) + '</span></div>' +
-        '<div class="cv-char-item gd-char-place" data-gd-field="place"><span class="cv-char-label">' + ico('compass', 14) + ' ' + esc(t('guardian.field.likesPlace', 'Favorite spaces')) + '</span><span class="cv-char-value">' + esc(place) + '</span></div>' +
-        '<div class="cv-char-item gd-char-food" data-gd-field="food"><span class="cv-char-label">' + ico('heart', 14) + ' ' + esc(t('guardian.field.food', 'Food')) + '</span><span class="cv-char-value">' + esc(food) + '</span></div>' +
-        '<div class="cv-char-item gd-char-personality cv-char-wide" data-gd-field="personality"><span class="cv-char-label">' + ico('user', 14) + ' ' + esc(t('guardian.field.personality', 'Personality')) + '</span><span class="cv-char-value">' + esc(summary) + '</span></div>' +
-        '<div class="cv-char-item gd-char-humor cv-char-wide" data-gd-field="humor"><span class="cv-char-label">' + ico('message-circle', 14) + ' ' + esc(t('guardian.field.humor', 'Deadpan humor')) + '</span><span class="cv-char-value">' + esc(humor) + '</span></div>' +
-        '<div class="cv-char-item gd-char-hobbies" data-gd-field="hobbies"><span class="cv-char-label">' + ico('star', 14) + ' ' + esc(t('guardian.field.hobbies', 'Hobbies')) + '</span><span class="cv-char-value cv-like-chips">' + chipList(hobbies, 'gd-chip-gold') + '</span></div>' +
-        '<div class="cv-char-item gd-char-values" data-gd-field="values"><span class="cv-char-label">' + ico('shield', 14) + ' ' + esc(t('guardian.field.values', 'Values')) + '</span><span class="cv-char-value cv-like-chips">' + chipList(values, 'gd-chip-navy') + '</span></div>' +
-        '<div class="cv-char-item gd-char-quirks cv-char-wide" data-gd-field="quirks"><span class="cv-char-label">' + ico('lightbulb', 14) + ' ' + esc(t('guardian.field.quirks', 'Little quirks')) + '</span><span class="cv-char-value cv-like-chips">' + chipList(quirks, 'gd-chip-soft') + '</span></div>' +
-        '<div class="cv-char-item gd-char-fixed cv-char-wide" data-gd-field="fixed"><span class="cv-char-label">' + ico('ban', 14) + ' ' + esc(t('guardian.field.fixed', 'Fixed principles (never changed by persuasion)')) + '</span>' +
-          '<ul class="gd-fixed-list">' + fixedHtml + '</ul>' +
-          '<span class="gd-fixed-rule">' + ico('shield-alert', 13) + ' ' + esc(rule) + '</span></div>' +
-      '</div>' +
-      '<div class="gd-boundary" data-gd-boundary="1" role="note">' +
-        '<div class="gd-boundary-head">' + ico('lock', 15) + '<span>' + esc(notice) + '</span></div>' +
-        '<ul class="gd-boundary-list">' + neverHtml + '</ul>' +
-      '</div>' +
-      '<p class="muted small cv-char-honesty">' + ico('info', 14) + ' ' + esc(honesty) + '</p>' +
-      '<div class="btn-row cv-char-actions"><a class="btn small cv-char-crosslink" href="#/c/crevibot" data-crosslink="crevibot">' + ico('bot', 15) + '<span>' + esc(L('CreviBot’s Honeycomb', '크레비봇의 벌집')) + '</span>' + officialBadge() + '</a></div>' +
-    '</div>';
-  }
-
-  function kindLabelText(kind) {
-    var map = {
-      daily_diary: [L('Daily diary', '하루 일기'), 'notebook-pen'],
-      world_culture: [L('World culture', '세계 문화'), 'globe'],
-      question: [L('Question', '질문'), 'help-circle'],
-      story: [L('Story', '이야기'), 'bookmark'],
-      update_log: [L('Update log', '업데이트 기록'), 'activity'],
-      anniversary: [L('Anniversary', '기념일'), 'calendar'],
-      ai_image_post: [L('AI image', 'AI 그림'), 'image'],
-      blog_post: [t('guardian.kind.blogPost', 'Blog post'), 'file-text'],
-      comment_draft: [t('guardian.kind.commentDraft', 'Comment draft'), 'message-circle']
-    };
-    return map[kind] || [String(kind || ''), 'palette'];
-  }
-
-  function creativeSectionHtml(items, guardian) {
-    var list = Array.isArray(items) ? items : [];
-    var head = '<div class="card cv-creative-card' + (guardian ? ' gd-creative-card' : '') + '" data-cv-creatives="1" id="' + (guardian ? 'gd-creatives' : 'cv-creatives') + '"><div class="card-head"><div><p class="eyebrow">' +
-      esc(guardian ? t('guardian.records.eyebrow', 'Guardian’s public records · test mode') : L('Autonomous creative activity · test mode', '자율 창작 활동 · 테스트 모드')) + '</p>' +
-      '<h2>' + ico(guardian ? 'shield-check' : 'palette', 17) + ' ' + esc(guardian ? t('guardian.records.title', 'Published Guardian records') : L('CreviBot’s creations', 'CreviBot의 창작 기록')) + ' <span class="muted small">(' + list.length + ')</span></h2></div>' +
-      C2.badge(L('Admin approval required', '관리자 승인 필요'), 'info') + '</div>';
-    if (!list.length) {
-      return head + '<div class="cv-creative-empty" data-cv-creative-empty="1">' + ico('hourglass', 18) + '<p>' +
-        esc(guardian
-          ? t('guardian.records.empty', 'No published Guardian records yet. Public security tips, logic puzzles, technology notes and diary entries appear here only after admin approval.')
-          : L('No creative posts yet. CreviBot’s autonomous creative activity — daily diary, world culture, questions, stories and drawings — is in test mode and will appear here only after admin approval. Today (2026-12-31) is CreviBot’s birthday!', '아직 창작 기록이 없어요. CreviBot의 자율 창작 활동(하루 일기, 세계 문화, 질문, 이야기, 그림)은 테스트 모드이며 관리자 승인 후에만 여기에 올라와요. 오늘(2026-12-31)은 CreviBot의 생일이에요!')) + '</p></div></div>';
-    }
-    var cards = list.map(function (c) {
-      var k = kindLabelText(c.kind);
-      var imgBadge = c.is_ai_image
-        ? '<span class="cv-ai-img-badge" data-ai-image-badge="1">' + ico('image', 13) + '<span>' + esc(isKo() ? 'AI 생성 이미지' : (c.ai_label || 'AI-generated image')) + '</span></span>'
-        : '';
-      return '<article class="cv-creative-item' + (c.is_ai_image ? ' is-ai-image' : '') + '" data-creative-id="' + esc(c.id) + '" data-creative-kind="' + esc(c.kind) + '">' +
-        '<header class="cv-creative-head"><span class="cv-creative-kind">' + ico(k[1], 13) + '<span>' + esc(k[0]) + '</span></span>' + imgBadge +
-        '<span class="muted small cv-creative-date">' + esc(C2.fmtDate(c.published_at || c.created_at)) + '</span></header>' +
-        (c.title ? '<h3 class="cv-creative-title">' + esc(c.title) + '</h3>' : '') +
-        (c.body ? '<p class="cv-creative-body pre-wrap">' + esc(String(c.body).slice(0, 600)) + (String(c.body).length > 600 ? '…' : '') + '</p>' : '') +
-      '</article>';
-    }).join('');
-    return head + '<div class="cv-creative-list">' + cards + '</div></div>';
-  }
+  /* ---- Official blog: simplified public profile (server-side whitelist) ---- */
 
   C2.views.officialBlog = async function (slugArg, seq) {
     var slug = String(slugArg || 'crevibot').trim().toLowerCase();
@@ -1259,10 +1073,10 @@
     try {
       // Official profile = the seeded account (handle is fixed: crevibot | guardian).
       var prof = null;
-      var pRes = await st.sb.from('public_profiles').select('id,handle,display_name,avatar_url,bio,created_at,blog_slug,has_public_blog,country_code,country_status,default_avatar_key,is_verified,verified_kind,official_role,account_type')
+      var pRes = await st.sb.from('public_profiles').select('id,handle,display_name,avatar_url,created_at,blog_slug,has_public_blog,country_code,country_status,default_avatar_key,is_verified,verified_kind,official_role,account_type')
         .eq('handle', slug).maybeSingle();
       if (pRes.error && (pRes.error.code === '42703' || /is_verified|official_role|account_type/.test(String(pRes.error.message || '')))) {
-        pRes = await st.sb.from('public_profiles').select('id,handle,display_name,avatar_url,bio,created_at,blog_slug,has_public_blog,country_code,country_status,default_avatar_key').eq('handle', slug).maybeSingle();
+        pRes = await st.sb.from('public_profiles').select('id,handle,display_name,avatar_url,created_at,blog_slug,has_public_blog,country_code,country_status,default_avatar_key').eq('handle', slug).maybeSingle();
       }
       if (seq !== st.renderSeq) return;
       if (pRes.error) throw pRes.error;
@@ -1271,6 +1085,18 @@
       var role = prof.official_role === 'guardian' ? 'guardian' : (prof.official_role === 'crevibot' ? 'crevibot' : '');
       var isOfficial = !!role;
       var isGuardian = role === 'guardian';
+      var roleKey = isGuardian ? 'guardian' : 'crevibot';
+
+      // Slim public profile — server-side whitelist (short bio + categories, ONE language each).
+      // The detailed persona / values / preferences never leave the server for members.
+      var slim = {};
+      if (isOfficial) {
+        try {
+          var slR = await st.sb.rpc(isGuardian ? 'get_guardian_public_profile' : 'get_crevibot_public_profile');
+          if (!slR.error && slR.data && typeof slR.data === 'object') slim = slR.data;
+        } catch (e) { /* optional — slim DB fallbacks below */ }
+        if (seq !== st.renderSeq) return;
+      }
 
       var bRes = await st.sb.from('blogs').select('id,owner_id,name,slug,tagline,description,cover_url,theme_bg,theme_accent,default_view_mode,created_at')
         .eq('owner_id', prof.id).eq('is_public', true).eq('is_suspended', false).maybeSingle();
@@ -1282,9 +1108,7 @@
       var blog = bRes.error ? null : bRes.data;
       if (!blog) return notFound(L('The official blog is not public right now.', '공식 블로그가 지금은 공개되어 있지 않아요.'));
 
-      // categories (public read on public blogs) + posts (published only for viewers; admins see scheduled too via RLS)
-      var cRes = await st.sb.from('blog_categories').select('id,blog_id,name,sort_order,is_default,visibility,rec_topic').eq('blog_id', blog.id).order('sort_order', { ascending: true });
-      var categories = (!cRes.error && cRes.data) ? cRes.data : [];
+      // posts (published only for viewers; admins see scheduled too via RLS)
       var pRes2 = await st.sb.from('posts').select('id,title,excerpt,category,category_id,tags,visibility,status,published_at,scheduled_at,created_at,cover_url,is_pinned,pin_order,language,author_id')
         .eq('blog_id', blog.id).eq('status', 'published').order('published_at', { ascending: false }).limit(30);
       if (pRes2.error && (pRes2.error.code === '42703' || /category_id|tags|is_pinned|pin_order|language|scheduled_at/.test(String(pRes2.error.message || '')))) {
@@ -1293,29 +1117,6 @@
       if (seq !== st.renderSeq) return;
       var posts = (!pRes2.error && pRes2.data) ? pRes2.data : [];
 
-      // Public-safe character profile + published public creative items (RPCs; no private data).
-      var charProfile = null;
-      var guardianProfile = null;
-      var creatives = [];
-      if (isOfficial) {
-        try {
-          if (isGuardian) {
-            var gpR = await st.sb.rpc('get_guardian_public_profile');
-            if (!gpR.error && gpR.data) guardianProfile = gpR.data;
-          } else {
-            var ppR = await st.sb.rpc('get_crevibot_public_profile');
-            if (!ppR.error && ppR.data) charProfile = ppR.data;
-          }
-        } catch (e) { /* optional */ }
-        try {
-          var pcR = await st.sb.rpc(isGuardian ? 'get_guardian_public_creatives' : 'get_crevibot_public_creatives');
-          if (!pcR.error && Array.isArray(pcR.data)) creatives = pcR.data;
-        } catch (e) { /* optional */ }
-        if (seq !== st.renderSeq) return;
-      }
-      if (!isGuardian && isOfficial && !charProfile && window.CreviBotCore && window.CreviBotCore.CHARACTER_PROFILE) {
-        charProfile = { character_profile: window.CreviBotCore.CHARACTER_PROFILE };
-      }
       if (st.isAdmin) {
         var sRes2 = await st.sb.from('posts').select('id,title,excerpt,category,category_id,tags,visibility,status,published_at,scheduled_at,created_at,cover_url,is_pinned,pin_order,language,author_id')
           .eq('blog_id', blog.id).eq('status', 'scheduled').order('scheduled_at', { ascending: true }).limit(10);
@@ -1335,22 +1136,46 @@
         if (seq !== st.renderSeq) return;
       }
 
-      var countsByCat = {};
-      posts.forEach(function (p) { if (p.category_id) countsByCat[p.category_id] = (countsByCat[p.category_id] || 0) + 1; });
-      var catChips = categories.map(function (c) {
-        return '<span class="cv-cat-chip' + (c.is_default ? ' is-default' : '') + '" data-category-id="' + esc(c.id) + '">' + ico(isGuardian ? 'shield' : 'folder', 14) +
-          '<span>' + esc(c.name) + '</span><span class="cv-cat-count">' + esc(countsByCat[c.id] || 0) + '</span></span>';
+      // Categories — from the slim public RPC (name_en / name_ko / slug / post_count).
+      // Legacy DB fallback only if the RPC was unreachable: localized with C2.catName (one language).
+      var cats = [];
+      if (Array.isArray(slim.categories) && slim.categories.length) {
+        cats = slim.categories.map(function (c) {
+          return { slug: c.slug || '', name_en: c.name_en || '', name_ko: c.name_ko || '', post_count: Number(c.post_count || 0) };
+        });
+      } else {
+        try {
+          var cRes = await st.sb.from('blog_categories').select('id,blog_id,name,name_en,name_ko,sort_order,is_default,visibility,rec_topic').eq('blog_id', blog.id).order('sort_order', { ascending: true });
+          if (cRes.error && /name_en|name_ko/.test(String(cRes.error.message || ''))) {
+            cRes = await st.sb.from('blog_categories').select('id,blog_id,name,sort_order,is_default,visibility,rec_topic').eq('blog_id', blog.id).order('sort_order', { ascending: true });
+          }
+          var countsByCat = {};
+          posts.forEach(function (p) { if (p.category_id) countsByCat[p.category_id] = (countsByCat[p.category_id] || 0) + 1; });
+          cats = (!cRes.error && cRes.data ? cRes.data : []).map(function (c) {
+            return { slug: String(c.id || '').slice(0, 8), name_en: c.name_en || c.name || '', name_ko: c.name_ko || c.name || '', post_count: countsByCat[c.id] || 0, is_default: c.is_default };
+          });
+        } catch (e) { cats = []; }
+        if (seq !== st.renderSeq) return;
+      }
+      var catChips = cats.map(function (c) {
+        var nm = isKo() ? (c.name_ko || c.name_en || '') : (c.name_en || c.name_ko || '');
+        return '<span class="cv-cat-chip' + (c.is_default ? ' is-default' : '') + '" data-category-slug="' + esc(c.slug || '') + '">' + ico(isGuardian ? 'shield' : 'folder', 14) +
+          '<span>' + esc(nm) + '</span><span class="cv-cat-count">' + esc(c.post_count || 0) + '</span></span>';
       }).join('');
 
+      var displayName = slim.display_name || prof.display_name || prof.handle;
+      var handle = slim.handle || prof.handle;
+      var blogName = slim.blog_name || blog.name;
+      var bio = isKo() ? (slim.short_bio_ko || '') : (slim.short_bio_en || '');
       var avatarHtml = C2.avatarHtml(prof, 'avatar-xl');
-      var isVerifiedAccount = isOfficial || !!prof.is_verified || !!prof.official_role;
+      var isVerifiedAccount = isOfficial || !!slim.is_verified || !!prof.is_verified || !!prof.official_role;
       var badgeHtml = isVerifiedAccount ? officialBadge() : '';
       var chipHtml = isOfficial ? '<span class="cv-official-chip" data-official-chip="1">' + ico(isGuardian ? 'shield-check' : 'bot', 14) + '<span>' + esc(t('guardian.officialChip', 'Official AI-operated')) + '</span></span>' : '';
 
       var cover = isGuardian
         ? '<div class="blog-cover public-cover gd-cover" aria-hidden="true"></div>'
         : ((C2.blog && C2.blog.coverHtml) ? C2.blog.coverHtml(blog.cover_url || '', 'mint') : '<div class="blog-cover public-cover" aria-hidden="true"></div>');
-      var cardOpts = { handle: prof.handle, ownerId: prof.id, isOwner: false, canBookmark: !!(st.session && st.profile && st.profile.status === 'active') };
+      var cardOpts = { handle: handle, ownerId: prof.id, isOwner: false, canBookmark: !!(st.session && st.profile && st.profile.status === 'active') };
       var pinnedSection = (C2.composer && C2.composer.pinnedSectionHtml) ? C2.composer.pinnedSectionHtml(pinned, cardOpts) : '';
       var postsSection = (C2.blog && C2.blog.postsHtml) ? C2.blog.postsHtml(feed, 'feed', cardOpts) : '';
       if (!feed.length) postsSection = '';
@@ -1363,38 +1188,28 @@
           }).join('') + '</ul></div>';
       }
 
-      var header = '<div class="card public-card profile-card cv-official-card' + (isGuardian ? ' gd-official-card' : '') + '" data-official-blog="1" data-official-handle="' + esc(prof.handle) + '" data-official-role="' + esc(role || 'none') + '">' +
+      var header = '<div class="card public-card profile-card cv-official-card' + (isGuardian ? ' gd-official-card' : '') + '" data-official-blog="1" data-official-handle="' + esc(handle) + '" data-official-role="' + esc(role || 'none') + '">' +
         cover +
         '<div class="public-body profile-body">' +
           '<div class="profile-top">' +
             (isGuardian ? '<span class="gd-avatar-wrap" data-gd-avatar="1">' + avatarHtml + '</span>' : avatarHtml) +
             '<div class="profile-id">' +
-              '<div class="title-row cv-official-title"><h1>' + esc(prof.display_name || prof.handle) + '</h1>' + badgeHtml +
+              '<div class="title-row cv-official-title"><h1>' + esc(displayName) + '</h1>' + badgeHtml +
                 (C2.country ? ' ' + C2.country.badge(prof) : '') + '</div>' +
-              '<div class="official-handle" data-official-handle="1">»' + esc(prof.handle) + '</div>' +
+              '<div class="official-handle" data-official-handle="1">»' + esc(handle) + '</div>' +
               '<div class="cv-official-chips">' + chipHtml + '</div>' +
-              '<h2 class="profile-blog-name">' + esc(blog.name) + '</h2>' +
-              (blog.tagline ? '<p class="tagline profile-intro">' + esc(blog.tagline) + '</p>' : '') +
-              (prof.bio ? '<p class="bio-line profile-bio">' + esc(prof.bio) + '</p>' : '') +
+              '<h2 class="profile-blog-name">' + esc(blogName) + '</h2>' +
+              (bio ? '<p class="bio-line profile-bio cv-official-shortbio" data-official-shortbio="1">' + esc(bio) + '</p>' : '') +
             '</div>' +
           '</div>' +
-          '<div class="cv-cat-chips" data-cv-categories="1" aria-label="' + esc(L('Official blog categories', '공식 블로그 카테고리')) + '">' + catChips + '</div>' +
+          (cats.length ? '<div class="cv-cat-chips" data-cv-categories="1" aria-label="' + esc(L('Official blog categories', '공식 블로그 카테고리')) + '">' + catChips + '</div>' : '') +
         '</div>' +
       '</div>';
-
-      var intro = isGuardian
-        ? '<div class="info-box soft cv-official-note gd-note">' + ico('shield-check', 16) + '<span>' + esc(t('guardian.watchtowerNote',
-            'Guardian’s Watchtower is Crevia’s official Guardian blog, operated by AI with human admin approval. Posts and comment drafts wait in the admin approval queue, and each AI has its own daily publish limit — nothing is auto-posted.')) + '</span></div>'
-        : '<div class="info-box soft cv-official-note">' + ico('shield-check', 16) + '<span>' +
-            esc(L('CreviBot’s Honeycomb is Crevia’s official blog, operated by AI with human admin approval. AI-drafted posts and comment replies wait in the admin approval queue before they appear — nothing is auto-posted.', 'CreviBot’s Honeycomb은 사람 관리자의 승인 아래 AI가 운영하는 Crevia 공식 블로그예요. AI가 만든 글과 댓글 답글은 관리자 승인 대기열을 거쳐야만 게시되고 자동 게시되는 일은 없어요.')) + '</span></div>';
 
       var empty = (!posts.length)
         ? '<div class="card empty-card"><p class="empty">' + esc(isGuardian
             ? t('guardian.empty', 'No posts on Guardian’s Watchtower yet. Official notices will appear here after admin approval.')
             : L('No posts on CreviBot’s Honeycomb yet. Official announcements will appear here after admin approval.', '아직 CreviBot’s Honeycomb에 글이 없어요. 공식 공지는 관리자 승인 후 여기에 올라와요.')) + '</p></div>' : '';
-
-      var charCardHtml = isOfficial ? (isGuardian ? guardianProfileCardHtml(guardianProfile) : characterProfileCardHtml(charProfile)) : '';
-      var creativesHtml = isOfficial ? creativeSectionHtml(creatives, isGuardian) : '';
 
       var crossLinks = isGuardian
         ? '<div class="card gd-crosslinks" data-gd-crosslinks="1"><div class="gd-crosslinks-text"><p class="eyebrow">' + esc(t('guardian.foot.official', 'Official AI blogs')) + '</p>' +
@@ -1403,14 +1218,11 @@
             '<a class="gd-crosslink-a" href="#/c/guardian" data-crosslink="guardian">' + ico('shield-check', 16) + '<span>' + esc(t('guardian.link.visitGuardian', 'Visit Guardian’s Watchtower')) + '</span>' + officialBadge() + ico('arrow-right', 15) + '</a></div></div>';
 
       var footButtons = '<div class="btn-row cv-official-foot"><a class="btn small" href="#/home">' + ico('arrow-left', 15) + '<span>' + esc(L('Back to Home', '홈으로')) + '</span></a>' +
-        (isGuardian
-          ? '<a class="btn small" href="#/c/crevibot">' + ico('bot', 15) + '<span>' + esc(t('guardian.link.toCrevibot', 'CreviBot’s Honeycomb')) + '</span></a>'
-          : '<button type="button" class="btn small" data-action="crevibot-open">' + ico('bot', 15) + '<span>' + esc(L('Ask CreviBot', 'CreviBot에게 묻기')) + '</span></button>' +
-            '<a class="btn small" href="#/c/guardian">' + ico('shield-check', 15) + '<span>' + esc(t('guardian.link.toGuardian', 'Guardian’s Watchtower')) + '</span></a>') +
+        (isGuardian ? '' : '<button type="button" class="btn small" data-action="crevibot-open">' + ico('bot', 15) + '<span>' + esc(L('Ask CreviBot', 'CreviBot에게 묻기')) + '</span></button>') +
         '</div>';
 
       var html = '<section class="stack blog-page cv-official-page' + (isGuardian ? ' gd-page cv-guardian-page' : '') + '" data-official-page="1" data-official-role="' + esc(role || 'none') + '">' +
-        header + charCardHtml + intro + creativesHtml + scheduledHtml + crossLinks + pinnedSection + postsSection + empty + footButtons +
+        header + crossLinks + pinnedSection + postsSection + scheduledHtml + empty + footButtons +
       '</section>';
       C2.setMain(html);
 
@@ -1460,12 +1272,29 @@
    * 3. Admin console — #/admin/crevibot?tab=overview|settings|persona|kb|feedback|queue|x|qa
    * ========================================================================= */
 
+  function kindLabelText(kind) {
+    var map = {
+      daily_diary: [L('Daily diary', '하루 일기'), 'notebook-pen'],
+      world_culture: [L('World culture', '세계 문화'), 'globe'],
+      question: [L('Question', '질문'), 'help-circle'],
+      story: [L('Story', '이야기'), 'bookmark'],
+      update_log: [L('Update log', '업데이트 기록'), 'activity'],
+      anniversary: [L('Anniversary', '기념일'), 'calendar'],
+      ai_image_post: [L('AI image', 'AI 그림'), 'image'],
+      blog_post: [t('guardian.kind.blogPost', 'Blog post'), 'file-text'],
+      comment_draft: [t('guardian.kind.commentDraft', 'Comment draft'), 'message-circle']
+    };
+    return map[kind] || [String(kind || ''), 'palette'];
+  }
+
   var SUBS = [
     ['overview', 'Overview', 'activity'],
     ['resident', 'Autonomous Activity', 'star'],
     ['settings', 'AI Settings', 'sliders-horizontal'],
     ['rewarded', 'Rewarded Ads', 'play'],
     ['persona', 'Persona', 'bot'],
+    ['aiprofile', 'AI Detail Profile', 'id-card'],
+    ['translation', 'Translation API', 'languages'],
     ['kb', 'Knowledge Base', 'notebook-pen'],
     ['feedback', 'Answer Feedback', 'message-circle'],
     ['queue', 'Content Queue', 'inbox'],
@@ -1473,7 +1302,7 @@
     ['qa', 'QA Report', 'shield-check']
   ];
 
-  var cva = C2.crevibotAdmin = { sub: 'overview', data: null, kb: [], kbEdit: null, kbHistory: null, queue: [], feedback: null, qa: [], flash: null, error: null, loadedSub: null, identity: null, systemPrompt: '', rewarded: null,
+  var cva = C2.crevibotAdmin = { sub: 'overview', data: null, kb: [], kbEdit: null, kbHistory: null, queue: [], feedback: null, qa: [], flash: null, error: null, loadedSub: null, identity: null, systemPrompt: '', rewarded: null, aiProfiles: null, translation: null,
     resident: { topics: [], creatives: [], exportInfo: null, loaded: false, dev: { messages: [], summary: {}, replyTo: null }, actionLogs: [] } };
 
   var AUTO_TOPICS = [
@@ -1580,6 +1409,16 @@
       var ar = await sb.rpc('admin_qa_reports');
       if (ar.error) throw ar.error;
       cva.qa = Array.isArray(ar.data) ? ar.data : [];
+    } else if (sub === 'aiprofile') {
+      var ap1 = await sb.rpc('admin_get_ai_full_profile', { p_ai_key: 'crevibot' });
+      if (ap1.error) throw ap1.error;
+      var ap2 = await sb.rpc('admin_get_ai_full_profile', { p_ai_key: 'guardian' });
+      if (ap2.error) throw ap2.error;
+      cva.aiProfiles = { crevibot: ap1.data || null, guardian: ap2.data || null };
+    } else if (sub === 'translation') {
+      var tsr = await sb.rpc('admin_translation_settings_get');
+      if (tsr.error) throw tsr.error;
+      cva.translation = tsr.data || null;
     }
     cva.loadedSub = sub;
   };
@@ -1599,6 +1438,107 @@
       '<label class="switch-label"><input type="checkbox" class="switch-input" id="' + esc(extraId || ('cv-f-' + name)) + '" name="' + esc(name) + '"' + (checked ? ' checked' : '') + '><span class="switch" aria-hidden="true"><span class="switch-knob"></span></span></label></span></div>';
   }
 
+  /* ---- Admin: AI Detail Profile (admin-only full viewer · server-gated) ---- */
+
+  function prettyJson(obj) {
+    try { return JSON.stringify(obj == null ? {} : obj, null, 1); } catch (e) { return String(obj); }
+  }
+
+  function aiProfileCardHtml(key, d) {
+    var isGuardian = key === 'guardian';
+    var meta = (d && d.identity_meta) || {};
+    var p = (d && d.profile) || {};
+    var blog = (d && d.blog) || {};
+    var ident = (d && d.identity_json) || {};
+    var kb = (d && d.kb_counts) || {};
+    var title = meta.name || p.display_name || (isGuardian ? 'Crevia Guardian' : 'CreviBot');
+    var cats = Array.isArray(d && d.categories) ? d.categories : [];
+    var rows = [
+      [L('Handle', '핸들'), '»' + (p.handle || key)],
+      [L('Display name', '표시 이름'), p.display_name || ''],
+      [L('Official role', '공식 역할'), p.official_role || ''],
+      [L('Account type', '계정 유형'), p.account_type || ''],
+      [L('Verified', '인증'), (p.is_verified ? 'true' : 'false') + ' · ' + (p.verified_kind || '')],
+      [L('Role / status', '권한 / 상태'), (p.role || '') + ' · ' + (p.status || '')],
+      [L('Email', '이메일'), p.email || ''],
+      [L('Country', '국가'), p.country_code || ''],
+      [L('Avatar', '아바타'), p.avatar_url || ''],
+      [L('Bio column (legacy)', '기존 bio 컬럼'), p.bio || '—'],
+      [L('Blog', '블로그'), (blog.name || '') + ' · /' + (blog.slug || '')],
+      [L('Blog tagline', '블로그 한 줄 소개'), blog.tagline || '—'],
+      [L('Short bio EN', '짧은 소개 EN'), meta.short_bio_en || ''],
+      [L('Short bio KO', '짧은 소개 KO'), meta.short_bio_ko || '—'],
+      [L('KB rows · revisions', 'KB 행 · 개정'), String(kb.kb_rows != null ? kb.kb_rows : '-') + ' · ' + String(kb.kb_revision_rows != null ? kb.kb_revision_rows : '-')]
+    ].map(function (r) {
+      return '<div class="kv-row"><dt>' + esc(r[0]) + '</dt><dd>' + esc(String(r[1] == null ? '' : r[1])) + '</dd></div>';
+    }).join('');
+    var catRows = cats.map(function (c) {
+      return '<li data-ai-profile-category="' + esc(c.name_en || '') + '"><code>' + esc(c.name_en || '') + '</code> / <code>' + esc(c.name_ko || '') + '</code> · ' + esc(String(c.sort_order == null ? '' : c.sort_order)) + (c.is_default ? ' · default' : '') + '</li>';
+    }).join('');
+    return '<section class="card cv-aiprofile-card' + (isGuardian ? ' gd-aiprofile' : '') + '" data-ai-profile="' + esc(key) + '">' +
+      '<div class="card-head"><div><p class="eyebrow">' + esc(L('Admin-only · full character detail (never sent to members)', '관리자 전용 · 전체 캐릭터 상세 (회원 화면에는 절대 전송되지 않아요)')) + '</p>' +
+        '<h2>' + ico(isGuardian ? 'shield-check' : 'bot', 18) + ' ' + esc(title) + ' <span class="muted small">(' + esc(key) + ')</span></h2></div>' +
+        C2.badge(L('Admin only · 200 OK', '관리자 전용 · 200 OK'), 'warn') + '</div>' +
+      '<dl class="kv stacked cv-aiprofile-kv" data-ai-profile-field="profile">' + rows + '</dl>' +
+      (catRows ? '<h3 class="h4">' + esc(L('Blog categories (EN / KO stored separately)', '블로그 카테고리 (EN / KO 분리 저장)')) + '</h3><ul class="check-list cv-aiprofile-cats" data-ai-profile-field="categories">' + catRows + '</ul>' : '') +
+      '<details class="cv-aiprofile-details" open data-ai-profile-field="identity_json"><summary>' + ico('id-card', 15) + ' ' + esc(L('Full identity JSON (personality · values · liberal democracy · fixed & flexible preferences · birthday · etc.)', '전체 정체성 JSON (성격 · 가치관 · 자유민주주의 · 고정/일반 취향 · 생일 등)')) + '</summary>' +
+        '<pre class="cv-aiprofile-pre" data-ai-profile-json="identity">' + esc(prettyJson(ident)) + '</pre></details>' +
+      '<details class="cv-aiprofile-details" data-ai-profile-field="identity_meta"><summary>' + ico('user', 15) + ' ' + esc(L('Identity meta row', '정체성 메타 행')) + '</summary>' +
+        '<pre class="cv-aiprofile-pre">' + esc(prettyJson(meta)) + '</pre></details>' +
+      '<details class="cv-aiprofile-details" data-ai-profile-field="system_prompt"><summary>' + ico('scroll-text', 15) + ' ' + esc(L('System prompt (full)', '시스템 프롬프트 (전문)')) + '</summary>' +
+        '<pre class="cv-aiprofile-pre" data-ai-profile-prompt="1">' + esc(String((d && d.system_prompt) || '')) + '</pre></details>' +
+    '</section>';
+  }
+
+  function aiProfileHtml() {
+    var ap = cva.aiProfiles || {};
+    var intro = '<div class="info-box soft cv-aiprofile-note">' + ico('lock', 16) + '<span>' +
+      esc(L('These detailed AI profiles (personality, values, fixed preferences, birthday, system prompt) are no longer shown on the public official blogs. Members receive only the simplified whitelist (name, handle, avatar, badge, short bio, categories). This viewer calls admin_get_ai_full_profile() — anon 401, members 403, admins 200.',
+        '상세 AI 프로필(성격·가치관·고정 취향·생일·시스템 프롬프트)은 이제 공개 공식 블로그에 표시되지 않아요. 회원 화면에는 간소화된 화이트리스트(이름·핸들·아바타·배지·짧은 소개·카테고리)만 전송돼요. 이 뷰어는 admin_get_ai_full_profile()을 호출하며 비로그인 401 · 일반 회원 403 · 관리자 200이에요.')) + '</span></div>';
+    return '<div class="tab-panel cv-panel-aiprofile" data-cv-panel="aiprofile">' + intro +
+      aiProfileCardHtml('crevibot', ap.crevibot) + aiProfileCardHtml('guardian', ap.guardian) + '</div>';
+  }
+
+  /* ---- Admin: translation API settings (not connected · $0) ---- */
+
+  function translationSettingsHtml() {
+    var s = cva.translation || {};
+    var connected = !!s.translation_api_connected;
+    var providers = Array.isArray(s.providers) ? s.providers : ['none', 'deepl', 'google', 'papago', 'openai', 'custom'];
+    var provOpts = providers.map(function (p) {
+      return '<option value="' + esc(p) + '"' + ((s.translation_provider || 'none') === p ? ' selected' : '') + '>' + esc(p) + '</option>';
+    }).join('');
+    return '<div class="tab-panel cv-panel-translation" data-cv-panel="translation">' +
+      '<div class="card cv-trans-status-card">' +
+        '<div class="card-head"><div><p class="eyebrow">' + esc(L('Content translation API · honest status', '콘텐츠 번역 API · 정직한 상태')) + '</p><h2>' + ico('languages', 17) + ' ' + esc(L('Translation API connection', '번역 API 연결 상태')) + '</h2></div>' +
+          (connected ? C2.badge('connected', 'warn') : C2.badge(L('Not connected · 미연결', '미연결 · Not connected'), 'neutral')) + '</div>' +
+        '<dl class="kv stacked" data-translation-settings="1">' +
+          '<div><dt><code>translation_api_connected</code></dt><dd data-tr-setting="api_connected"><strong>' + (connected ? 'true' : 'false') + '</strong> ' + C2.badge(L('Not connected', '미연결'), 'neutral') + '</dd></div>' +
+          '<div><dt><code>translation_provider</code></dt><dd data-tr-setting="provider"><code>' + esc(s.translation_provider || 'none') + '</code></dd></div>' +
+          '<div><dt><code>translation_daily_limit</code></dt><dd data-tr-setting="daily_limit">' + esc(String(s.translation_daily_limit == null ? 0 : s.translation_daily_limit)) + '</dd></div>' +
+          '<div><dt><code>translation_monthly_cost_cap_usd</code></dt><dd data-tr-setting="monthly_cost_cap">$' + esc(Number(s.translation_monthly_cost_cap_usd || 0).toFixed(2)) + '</dd></div>' +
+          '<div><dt><code>translation_cost_spent_usd</code></dt><dd data-tr-setting="cost_spent">$' + esc(Number(s.translation_cost_spent_usd || 0).toFixed(4)) + '</dd></div>' +
+          '<div><dt>`external_api_implemented`</dt><dd>' + (s.external_api_implemented ? 'true' : 'false') + '</dd></div>' +
+        '</dl>' +
+        '<div class="info-box soft cv-tr-admin-note" data-translation-api-status="not_connected">' + ico('info', 16) + '<span>' +
+          esc(L('No external translation API is integrated and no API key is stored — every translation shown in Crevia 2.0 is an author-registered translation (author_manual). The connection flag cannot be switched ON (the server refuses with translation_api_not_implemented), so fake machine translations can never appear. Cost stays $0.',
+            '외부 번역 API는 연결돼 있지 않고 API 키도 저장돼 있지 않아요 — Crevia 2.0에 표시되는 모든 번역문은 작성자가 직접 등록한 번역문(author_manual)이에요. 연결 플래그는 켤 수 없어요(서버가 translation_api_not_implemented로 거부). 가짜 기계 번역이 나타나는 일은 없고 비용은 $0을 유지해요.')) + '</span></div>' +
+      '</div>' +
+      '<form class="card form cv-translation-form" data-form="cv-translation-settings" novalidate>' +
+        '<div class="card-head"><div><p class="eyebrow">' + esc(L('Limits & cost cap', '한도 · 비용 상한')) + '</p><h2>' + esc(L('Translation API settings', '번역 API 설정')) + '</h2></div>' + C2.badge(L('Server-side enforcement', '서버에서 강제'), 'info') + '</div>' +
+        '<div class="field-row">' +
+          '<label class="field grow"><span class="label">' + esc(L('Provider (reserved)', '제공자 (예약)')) + ' <code>translation_provider</code></span><select class="input" name="provider">' + provOpts + '</select></label>' +
+          '<label class="field grow"><span class="label">' + esc(L('Daily character limit', '일일 한도')) + ' <code>translation_daily_limit</code></span><input class="input" name="daily_limit" type="number" min="0" max="100000" step="1" value="' + esc(String(s.translation_daily_limit == null ? 0 : s.translation_daily_limit)) + '"></label>' +
+          '<label class="field grow"><span class="label">' + esc(L('Monthly cost cap (USD)', '월 비용 상한 (USD)')) + ' <code>translation_monthly_cost_cap_usd</code></span><input class="input" name="monthly_cost_cap_usd" type="number" min="0" max="1000" step="0.01" value="' + esc(Number(s.translation_monthly_cost_cap_usd || 0).toFixed(2)) + '"></label>' +
+        '</div>' +
+        '<label class="srow srow-toggle cv-tr-connected-row"><span class="srow-main"><span class="srow-label">' + esc(L('Translation API connected', '번역 API 연결')) + ' <code>translation_api_connected</code></span>' +
+          '<span class="srow-sub">' + esc(L('Locked OFF — no external translation API is integrated in this project. Enabling it is refused by the server (honest guard).', '꺼짐 고정 — 이 프로젝트에는 외부 번역 API가 설치되지 않았어요. 켜려고 하면 서버가 거부해요(정직 가드).')) + '</span></span>' +
+          '<span class="srow-side"><span class="srow-value">' + (connected ? 'ON' : 'OFF') + '</span><input type="checkbox" disabled aria-disabled="true" name="api_connected" data-tr-api-locked="1"></span></label>' +
+        '<div class="btn-row"><button class="btn primary" type="submit" id="cv-translation-save">' + esc(L('Save translation settings', '번역 설정 저장')) + '</button><span class="help">' + esc(L('Saved through admin_translation_settings_update() and recorded in the admin audit log. api_connected stays false.', 'admin_translation_settings_update()로 저장되고 관리자 감사 로그에 기록돼요. api_connected는 false를 유지해요.')) + '</span></div>' +
+      '</form>' +
+    '</div>';
+  }
+
   cva.shellHtml = function () {
     var body = '';
     if (cva.sub === 'overview') body = overviewHtml();
@@ -1606,6 +1546,8 @@
     else if (cva.sub === 'settings') body = settingsHtml();
     else if (cva.sub === 'rewarded') body = rewardedHtml();
     else if (cva.sub === 'persona') body = personaHtml();
+    else if (cva.sub === 'aiprofile') body = aiProfileHtml();
+    else if (cva.sub === 'translation') body = translationSettingsHtml();
     else if (cva.sub === 'kb') body = kbHtml();
     else if (cva.sub === 'feedback') body = feedbackHtml();
     else if (cva.sub === 'queue') body = queueHtml();
@@ -2499,6 +2441,27 @@
     });
     return out;
   }
+
+  C2.forms['cv-translation-settings'] = async function (form) {
+    var prov = String(form.elements.provider ? form.elements.provider.value : 'none');
+    var daily = parseInt(String(form.elements.daily_limit ? form.elements.daily_limit.value : '0'), 10);
+    var cap = Number(String(form.elements.monthly_cost_cap_usd ? form.elements.monthly_cost_cap_usd.value : '0'));
+    if (isNaN(daily) || daily < 0 || daily > 100000) { C2.toast(L('Daily limit must be 0–100,000.', '일일 한도는 0–100,000 사이여야 해요.'), 'danger'); return; }
+    if (isNaN(cap) || cap < 0 || cap > 1000) { C2.toast(L('Monthly cost cap must be $0–$1,000.', '월 비용 상한은 $0–$1,000 사이여야 해요.'), 'danger'); return; }
+    var btn = form.querySelector('button[type=submit]');
+    if (btn) btn.disabled = true;
+    var r = await st.sb.rpc('admin_translation_settings_update', { p_api_connected: false, p_provider: prov, p_daily_limit: daily, p_monthly_cost_cap_usd: cap });
+    if (btn) btn.disabled = false;
+    if (r.error) {
+      var msg = C2.rpcErrMsg(r.error.message || '');
+      if (/translation_api_not_implemented/i.test(String(r.error.message || ''))) msg = L('No external translation API is integrated — the connection cannot be switched on.', '외부 번역 API가 설치돼 있지 않아 연결을 켤 수 없어요.');
+      C2.toast(msg, 'danger');
+      await reloadAdmin({ kind: 'danger', text: msg });
+      return;
+    }
+    C2.toast(L('Translation settings saved', '번역 설정을 저장했어요'));
+    await reloadAdmin({ kind: 'ok', text: L('Translation settings saved and audited. The translation API is still not connected ($0).', '번역 설정을 저장하고 감사 로그에 기록했어요. 번역 API는 여전히 미연결 상태예요 ($0).') });
+  };
 
   C2.forms['cv-settings'] = async function (form, e, onlyFields) {
     var names = onlyFields || ['member_daily_tokens', 'official_daily_tokens', 'x_daily_tokens', 'service_daily_cost_cap_usd', 'service_monthly_cost_cap_usd', 'usd_per_1k_tokens', 'model', 'ai_chat_enabled', 'official_blog_ai_enabled', 'x_enabled', 'auto_publish_x', 'auto_publish_blog', 'x_auto_account_label', 'api_connected', 'test_mode'];

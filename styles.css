@@ -2208,3 +2208,53 @@ html[data-theme="dark"] .gd-crosslink-a .ico { color: #e6c453; }
 .cv-econ-cell strong { font-size: 1.05rem; color: var(--text); }
 .cv-rewarded-next { margin: .3rem 0 0; }
 .ad-slot-row.is-retired { opacity: .72; }
+
+/* ============================================================================
+ * Content translation (016) — see translation / see original / honest notice
+ * + author translation editor sheet + admin AI detail profile viewer
+ * ========================================================================== */
+.tr-controls { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tr-btn { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); background: var(--surface); color: var(--accent-ink); font-size: .76rem; font-weight: 600; line-height: 1.4; cursor: pointer; }
+.tr-btn:hover { background: var(--accent-soft); }
+.tr-badge { display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px; border-radius: 999px; background: var(--ok-soft); color: var(--ok); font-size: .7rem; font-weight: 700; }
+.tr-src { font-size: .7rem; color: var(--muted); }
+.tr-notice { display: inline-flex; align-items: flex-start; gap: 5px; padding: 5px 10px; border-radius: var(--radius-sm); background: var(--accent-soft); color: var(--accent-ink); font-size: .76rem; line-height: 1.45; max-width: 100%; }
+.tr-notice .ico, .tr-stale .ico, .tr-badge .ico, .tr-btn .ico { flex: 0 0 auto; }
+.tr-stale { display: inline-flex; align-items: flex-start; gap: 4px; font-size: .74rem; color: var(--warn); }
+.tr-loading { display: inline-flex; align-items: center; gap: 4px; }
+.tr-register { font-size: .74rem; }
+.post-tr-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
+.profile-tr-row { margin-top: 4px; }
+.comment-tr-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
+.tr-lang-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.tr-lang-row .lang-row-actions { display: inline-flex; align-items: center; gap: 6px; }
+.tr-target-panel .info-box { margin-top: 10px; }
+.tr-editor-sheet { max-width: 560px; }
+.tr-editor-body .field { margin-bottom: 10px; }
+.tr-editor-existing { margin: 8px 0; font-size: .8rem; }
+.tr-lang-chip { display: inline-block; padding: 1px 8px; border-radius: 999px; background: var(--chip); font-size: .73rem; margin-left: 4px; }
+.tr-editor-backdrop { z-index: 80; }
+.tr-editor-sheet { z-index: 81; }
+.composer-translation > summary { cursor: pointer; list-style: none; }
+.composer-translation > summary::-webkit-details-marker { display: none; }
+.composer-translation .composer-tr-summary { display: block; }
+.composer-translation .composer-sec-head { margin-bottom: 0; }
+.composer-translation[open] > summary { margin-bottom: 6px; }
+.tr-inline-note { margin-top: 6px; }
+.cv-aiprofile-card { margin-bottom: 14px; }
+.cv-aiprofile-pre { max-height: 380px; overflow: auto; white-space: pre-wrap; word-break: break-word; font-size: .72rem; line-height: 1.45; background: var(--surface-2); color: var(--text-2); padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid var(--line); }
+.cv-aiprofile-details { margin-top: 10px; }
+.cv-aiprofile-details > summary { cursor: pointer; font-weight: 700; font-size: .84rem; display: flex; align-items: center; gap: 6px; }
+.cv-aiprofile-cats { margin: 4px 0 8px; }
+.cv-aiprofile-kv .kv-row { display: flex; gap: 10px; padding: 3px 0; border-bottom: 1px dashed var(--line); font-size: .82rem; }
+.cv-aiprofile-kv dt { flex: 0 0 130px; color: var(--muted); }
+.cv-aiprofile-kv dd { margin: 0; word-break: break-word; }
+.cv-translation-form { margin-top: 12px; }
+.cv-tr-connected-row { border: 1px dashed var(--line); border-radius: var(--radius-sm); padding: 8px 10px; margin: 8px 0; }
+.cv-tr-connected-row input { opacity: .6; }
+@media (max-width: 480px) {
+  .tr-controls { width: 100%; }
+  .tr-notice { width: 100%; }
+  .cv-aiprofile-kv .kv-row { flex-direction: column; gap: 2px; }
+  .cv-aiprofile-kv dt { flex: none; }
+}

@@ -23,6 +23,9 @@
     // Reading / recommendation languages — separate from the Display Language
     // (language) and from the public country flag. ['all'] = every language equal.
     content_languages: ['all'],
+    // Content translation target language (7 languages: ko,en,ja,zh,fr,de,es).
+    // Stored per member in user_translation_prefs — separate from `language`.
+    translation_lang: 'en',
     notify_comments: true,
     notify_likes: true,
     notify_followers: true,
@@ -115,6 +118,15 @@
   /** Bundled Lucide-style line icon (js/icons.js). Uniform 1.75 stroke, currentColor. */
   C2.icon = function (name, size, cls) {
     return (window.C2_ICONS && window.C2_ICONS.svg) ? window.C2_ICONS.svg(name, size, cls) : '';
+  };
+
+  /** Category display name in ONE language only (UI language):
+   *  KO → name_ko, EN → name_en (legacy `name` as fallback). */
+  C2.catName = function (cat) {
+    if (!cat) return '';
+    var ko = !!(window.C2_I18N && window.C2_I18N.current === 'ko');
+    if (ko) return cat.name_ko || cat.name || cat.name_en || '';
+    return cat.name_en || cat.name || cat.name_ko || '';
   };
 
   C2.esc = function (v) {
@@ -560,6 +572,7 @@
     st.contextUserId = uid;
     if (st.profile) {
       C2.mergePrefs(st.profile.user_preferences);
+      if (C2.translate && C2.translate.loadMyPrefs) { try { await C2.translate.loadMyPrefs(); } catch (e) { /* ignore */ } }
       st.prefsSync = st.profilePrefsSupported ? 'server' : 'local';
       // Zero-cost country check (header-based Edge Function, silent if not deployed).
       // Updates st.profile.country_code / country_status before the first render.

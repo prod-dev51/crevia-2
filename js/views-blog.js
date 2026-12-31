@@ -427,8 +427,12 @@
       var categories = [];
       var postCounts = { all: 0, byCat: {} };
       if (isOwner && blog) {
-        var cRes = await st.sb.from('blog_categories').select('id,blog_id,owner_id,name,sort_order,is_default,visibility,rec_topic,created_at,updated_at')
+        var cRes = await st.sb.from('blog_categories').select('id,blog_id,owner_id,name,name_en,name_ko,sort_order,is_default,visibility,rec_topic,created_at,updated_at')
           .eq('blog_id', blog.id).order('sort_order', { ascending: true });
+        if (cRes.error && /name_en|name_ko/.test(String(cRes.error.message || ''))) {
+          cRes = await st.sb.from('blog_categories').select('id,blog_id,owner_id,name,sort_order,is_default,visibility,rec_topic,created_at,updated_at')
+            .eq('blog_id', blog.id).order('sort_order', { ascending: true });
+        }
         if (!cRes.error && cRes.data) categories = cRes.data;
         var pcRes = await st.sb.from('posts').select('id,category_id,status,visibility').eq('blog_id', blog.id);
         if (!pcRes.error && pcRes.data) {
@@ -514,6 +518,16 @@
         : '';
       if (blog && !feedPosts.length && pinnedPosts.length) postsSection = '';
 
+      // Blog intro (tagline + bio) translation — see translation / author-registered translation only.
+      var bioText = (prof.bio || '') + ' ' + (blog && blog.tagline ? blog.tagline : '');
+      var bioSrc = (C2.translate && blog) ? C2.translate.srcFor('blog_bio', blog.default_language, bioText) : '';
+      var bioTagTr = (C2.translate && blog) ? C2.translate.displayTitle('blog_bio', blog.id) : null;
+      var bioBodyTr = (C2.translate && blog) ? C2.translate.displayBody('blog_bio', blog.id) : null;
+      var shownTagline = (blog && blog.tagline) ? (bioTagTr != null ? bioTagTr : blog.tagline) : '';
+      var shownBio = prof.bio ? (bioBodyTr != null ? bioBodyTr : prof.bio) : '';
+      var bioTrRow = (C2.translate && blog) ? '<div class="post-tr-row profile-tr-row">' + C2.translate.controlsHtml('blog_bio', blog.id, bioSrc) +
+        (isOwner ? C2.translate.registerLink('blog_bio', blog.id, { srcLang: bioSrc }) : '') + '</div>' : '';
+
       var profileCard = '<div class="card public-card profile-card" data-profile-card="1">' +
         coverHtml +
         '<div class="public-body profile-body">' +
@@ -522,8 +536,9 @@
             '<div class="profile-id">' +
               '<div class="title-row"><h1>' + esc(prof.display_name || prof.handle) + '</h1>' + (C2.country ? ' ' + C2.country.badge(prof) : '') + '<span class="handle-pill">»' + esc(prof.handle) + '</span></div>' +
               (blog ? '<h2 class="profile-blog-name">' + esc(blog.name) + '</h2>' : '') +
-              (blog && blog.tagline ? '<p class="tagline profile-intro">' + esc(blog.tagline) + '</p>' : '') +
-              (prof.bio ? '<p class="bio-line profile-bio">' + esc(prof.bio) + '</p>' : '') +
+              (blog && shownTagline ? '<p class="tagline profile-intro">' + esc(shownTagline) + '</p>' : '') +
+              (shownBio ? '<p class="bio-line profile-bio">' + esc(shownBio) + '</p>' : '') +
+              bioTrRow +
             '</div>' +
           '</div>' +
           '<div class="profile-stats" data-profile-stats="1" aria-label="' + esc(t('blog.stat.label', 'Blog stats')) + '">' +

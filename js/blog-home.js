@@ -73,6 +73,14 @@
     return { cat: cat, tags: tags, vis: vis };
   }
 
+  function trSrcForPost(po) {
+    if (!C2.translate) return '';
+    return C2.translate.srcFor('post', po.language, (po.title || '') + ' ' + (po.excerpt || ''));
+  }
+  function trTitleFor(po, fallback) {
+    var tr = C2.translate ? C2.translate.displayTitle('post', po.id) : null;
+    return tr != null ? tr : (fallback != null ? fallback : (po.title || ''));
+  }
   api.postCardHtml = function (po, opts) {
     opts = opts || {};
     var p = postParts(po);
@@ -90,10 +98,19 @@
       var saved = !!(C2.state.bookmarkMap && C2.state.bookmarkMap[po.id]);
       bookmarkBtn = '<button type="button" class="btn small bookmark-btn' + (saved ? ' is-saved' : '') + '" data-action="bookmark-toggle" data-post-id="' + esc(po.id) + '" data-saved="' + (saved ? 'true' : 'false') + '" aria-pressed="' + saved + '" aria-label="' + esc(t('bookmarks.btn.save', 'Save')) + '">' + ico('bookmark', 16) + '<span>' + esc(saved ? t('bookmarks.btn.saved', 'Saved') : t('bookmarks.btn.save', 'Save')) + '</span></button>';
     }
+    // Content translation: see translation / see original / honest not-connected notice.
+    var trSrc = trSrcForPost(po);
+    var trTitle = trTitleFor(po, po.title || '');
+    var trBody = C2.translate ? C2.translate.displayBody('post', po.id) : null;
+    var shownExcerpt = po.excerpt ? (trBody != null ? String(trBody).slice(0, 240) : po.excerpt) : '';
+    var trControls = C2.translate ? C2.translate.controlsHtml('post', po.id, trSrc) : '';
+    var trRegister = (C2.translate && opts.isOwner) ? C2.translate.registerLink('post', po.id, { srcLang: trSrc, title: po.title || '' }) : '';
+    var trRow = (trControls || trRegister) ? '<div class="post-tr-row">' + trControls + trRegister + '</div>' : '';
     return '<article class="card blog-feed-card' + (po.is_pinned ? ' is-pinned' : '') + '" data-post-card="1" data-post-id="' + esc(po.id) + '" data-category-id="' + esc(po.category_id || '') + '" data-pinned="' + (po.is_pinned ? 'true' : 'false') + '" data-visibility="' + esc(po.visibility || 'public') + '">' +
-      '<div class="blog-feed-head"><h3><a class="post-title-link" href="' + href + '">' + esc(po.title || '') + '</a></h3>' + pinnedBadge + p.vis + bookmarkBtn + ownerTools + '</div>' +
-      (po.excerpt ? '<p class="post-excerpt">' + esc(po.excerpt) + '</p>' : '') +
+      '<div class="blog-feed-head"><h3><a class="post-title-link" href="' + href + '">' + esc(trTitle) + '</a></h3>' + pinnedBadge + p.vis + bookmarkBtn + ownerTools + '</div>' +
+      (shownExcerpt ? '<p class="post-excerpt">' + esc(shownExcerpt) + '</p>' : '') +
       '<div class="post-tax">' + p.cat + (p.tags ? ' ' + p.tags : '') + '</div>' +
+      trRow +
       '<p class="post-meta">' + when + '</p>' +
       pollHtml + commentsHtml +
       '</article>';
@@ -113,7 +130,7 @@
       var when = esc(C2.fmtDate(po.published_at || po.created_at, false));
       if (m === 'list') {
         return '<article class="post-row" data-post-row="1" data-post-id="' + esc(po.id) + '" data-category-id="' + esc(po.category_id || '') + '">' +
-          '<div class="post-row-main"><h3 class="post-row-title">' + esc(po.title || '') + '</h3>' +
+          '<div class="post-row-main"><h3 class="post-row-title">' + esc(trTitleFor(po, po.title || '')) + '</h3>' +
             '<p class="post-row-meta">' + when + ' · ' + p.cat + ' ' + p.vis + '</p></div>' +
           '<span class="post-row-chev" aria-hidden="true">' + ico('chevron-right', 16) + '</span></article>';
       }
@@ -121,7 +138,7 @@
         var g = ['a', 'b', 'c', 'd'][idx % 4];
         return '<article class="album-cell album-grad-' + g + '" data-post-card="1" data-post-id="' + esc(po.id) + '" data-category-id="' + esc(po.category_id || '') + '">' +
           '<span class="album-ico" aria-hidden="true">' + ico('file-text', 18) + '</span>' +
-          '<span class="album-title">' + esc(po.title || '') + '</span>' +
+          '<span class="album-title">' + esc(trTitleFor(po, po.title || '')) + '</span>' +
           '<span class="album-date">' + when + '</span></article>';
       }
       return api.postCardHtml(po, opts);
@@ -383,7 +400,7 @@
             '<input type="hidden" name="category_id" value="' + esc(c.id) + '">' +
             '<div class="field-row cat-edit-row">' +
               '<label class="field grow"><span class="label">' + esc(t('blog.cat.name', 'Name')) + '</span>' +
-                '<input class="input" name="name" type="text" maxlength="40" required value="' + esc(c.name) + '"></label>' +
+                '<input class="input" name="name" type="text" maxlength="40" required value="' + esc(C2.catName ? C2.catName(c) : c.name) + '"></label>' +
               '<label class="field"><span class="label">' + esc(t('blog.cat.visibility', 'Visibility')) + '</span>' +
                 '<select class="input" name="visibility">' + visOptions(c.visibility) + '</select></label>' +
               '<label class="field"><span class="label">' + esc(t('blog.cat.recTopic', 'Rec topic')) + '</span>' +
@@ -395,7 +412,7 @@
         : '<div class="cat-row-main">' +
             '<span class="cat-order" aria-hidden="true">' + (i + 1) + '</span>' +
             '<div class="cat-info">' +
-              '<span class="cat-name-row"><strong class="cat-name">' + esc(c.name) + '</strong>' +
+              '<span class="cat-name-row"><strong class="cat-name">' + esc(C2.catName ? C2.catName(c) : c.name) + '</strong>' +
               (c.is_default ? ' ' + C2.badge(t('blog.cat.default', 'Default'), 'info') : '') + ' ' +
               C2.badge(visLabel(c.visibility), visKind(c.visibility)) +
               (c.rec_topic ? ' <span class="topic-chip topic-category" data-rec-topic="' + esc(c.rec_topic) + '">' + esc(t('blog.cat.recTopicShort', 'Topic')) + ': ' + esc(topicLabel(c.rec_topic)) + '</span>' : '') +
@@ -411,7 +428,7 @@
           '</div>';
       var confirmBox = confirming
         ? '<div class="cat-confirm" role="alertdialog" aria-label="' + esc(t('blog.cat.deleteConfirmTitle', 'Delete category')) + '">' +
-            '<p>' + esc(t('blog.cat.deleteConfirmBody', 'Delete “{name}”? {n} posts will move to the default category “All posts”.', { name: c.name, n: cnt })) + '</p>' +
+            '<p>' + esc(t('blog.cat.deleteConfirmBody', 'Delete “{name}”? {n} posts will move to the default category “All posts”.', { name: C2.catName ? C2.catName(c) : c.name, n: cnt })) + '</p>' +
             '<div class="btn-row"><button type="button" class="btn small danger" data-action="blog-cat-delete-confirm" data-id="' + esc(c.id) + '" data-cat-name="' + esc(c.name) + '">' + esc(t('blog.cat.deleteConfirmBtn', 'Delete & move posts')) + '</button>' +
             '<button type="button" class="btn small" data-action="blog-cat-delete-cancel">' + esc(t('common.cancel', 'Cancel')) + '</button></div>' +
           '</div>' : '';

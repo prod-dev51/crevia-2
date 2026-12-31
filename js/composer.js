@@ -210,7 +210,13 @@
     if (masked) {
       bodyHtml = '<p class="comment-body comment-masked" data-comment-masked="1"><span class="private-placeholder" data-private-placeholder="1">' + ico('lock', 14) + '<span>' + esc(t('comments.privatePlaceholder', 'Private comment')) + '</span></span></p>';
     } else {
-      bodyHtml = '<p class="comment-body pre-wrap' + (c.is_private ? ' is-private-visible' : '') + '" data-comment-body="1">' + esc(c.body || '') + '</p>';
+      var cSrc = C2.translate ? C2.translate.srcFor('comment', null, c.body || '') : '';
+      var cTr = C2.translate ? C2.translate.displayBody('comment', c.comment_id) : null;
+      var cShown = (cTr != null) ? cTr : (c.body || '');
+      var cOwn = !!(c.can_delete && st.user && String(c.author_id || '') === String(st.user.id));
+      bodyHtml = '<p class="comment-body pre-wrap' + (c.is_private ? ' is-private-visible' : '') + '" data-comment-body="1">' + esc(cShown) + '</p>' +
+        (C2.translate ? '<div class="comment-tr-row" data-comment-tr="1">' + C2.translate.controlsHtml('comment', c.comment_id, cSrc) +
+          (cOwn ? C2.translate.registerLink('comment', c.comment_id, { srcLang: cSrc }) : '') + '</div>' : '');
     }
     var del = c.can_delete
       ? '<button type="button" class="link-btn comment-delete" data-action="comment-delete" data-comment-id="' + esc(c.comment_id) + '" data-post-id="' + esc(postId) + '" aria-label="' + esc(t('comments.delete', 'Delete')) + '">' + ico('trash-2', 13) + '<span>' + esc(t('comments.delete', 'Delete')) + '</span></button>'
@@ -357,6 +363,7 @@
       loadedKey: null,
       fields: { title: '', content: '', category_id: '', tags: '', language: defaultLang(), visibility: 'public' },
       poll: { enabled: false, question: '', options: ['', ''], allow_multiple: false, ends_at: '' },
+      translation: { lang: '', title: '', body: '', existing: [] },
       scheduleAt: '',
       categories: [],
       drafts: [],
@@ -392,8 +399,12 @@
   async function loadCategories(c) {
     if (!st.blog) { c.categories = []; return; }
     try {
-      var r = await st.sb.from('blog_categories').select('id,blog_id,owner_id,name,sort_order,is_default,visibility,rec_topic')
+      var r = await st.sb.from('blog_categories').select('id,blog_id,owner_id,name,name_en,name_ko,sort_order,is_default,visibility,rec_topic')
         .eq('blog_id', st.blog.id).order('sort_order', { ascending: true });
+      if (r.error && /name_en|name_ko/.test(String(r.error.message || ''))) {
+        r = await st.sb.from('blog_categories').select('id,blog_id,owner_id,name,sort_order,is_default,visibility,rec_topic')
+          .eq('blog_id', st.blog.id).order('sort_order', { ascending: true });
+      }
       if (!r.error && Array.isArray(r.data)) c.categories = r.data;
     } catch (e) { /* keep previous */ }
     if (!c.fields.category_id && c.categories.length) {
@@ -471,6 +482,20 @@
           };
         }
       } catch (e2) { /* no poll */ }
+      c.translation = { lang: '', title: '', body: '', existing: [] };
+      try {
+        var trr = await st.sb.rpc('get_content_translations', { p_entity_type: 'post', p_entity_ids: [p.id] });
+        var trRows = (!trr.error && Array.isArray(trr.data)) ? trr.data.filter(function (x) { return x && x.entity_id === p.id; }) : [];
+        c.translation.existing = trRows;
+        if (trRows.length) {
+          var trEx = trRows[0];
+          var trTarget = C2.translate ? C2.translate.target() : 'en';
+          for (var tri = 0; tri < trRows.length; tri++) if (trRows[tri].target_lang === trTarget) { trEx = trRows[tri]; break; }
+          c.translation.lang = trEx.target_lang;
+          c.translation.title = trEx.translated_title || '';
+          c.translation.body = trEx.translated_body || '';
+        }
+      } catch (e3) { /* optional */ }
       return true;
     } catch (e) {
       c.error = t('composer.error.generic', 'Something went wrong — please try again.');
@@ -490,6 +515,11 @@
     if ((v = val('composer-schedule-at')) !== null) c.scheduleAt = v;
     if ((v = val('poll-question')) !== null) c.poll.question = v;
     if ((v = val('poll-ends-at')) !== null) c.poll.ends_at = v;
+    if (c.translation) {
+      if ((v = val('composer-tr-lang')) !== null && v) c.translation.lang = v;
+      if ((v = val('composer-tr-title')) !== null) c.translation.title = v;
+      if ((v = val('composer-tr-body')) !== null) c.translation.body = v;
+    }
     var optInputs = document.querySelectorAll('[data-input="composer-poll-option"]');
     if (optInputs && optInputs.length) {
       var arr = [];
@@ -563,6 +593,32 @@
       }
     }
     return payload;
+  }
+
+  async function saveTranslationForPost(c) {
+    if (!c.postId || !C2.translate) return;
+    var tr = c.translation || {};
+    var lang = String(tr.lang || '').trim();
+    var title = String(tr.title || '').trim();
+    var body = String(tr.body || '');
+    if (!lang) lang = C2.translate.defaultLangFor(c.fields.language);
+    if (!title && !body.trim()) return;
+    var args = { p_entity_type: 'post', p_entity_id: c.postId, p_target_lang: lang, p_translated_body: body };
+    if (title) args.p_translated_title = title;
+    var r = await st.sb.rpc('upsert_my_translation', args);
+    if (r.error) throw r.error;
+    var rows = (c.translation.existing || []).slice();
+    var found = false;
+    for (var i = 0; i < rows.length; i++) {
+      if (rows[i].target_lang === lang) {
+        found = true;
+        rows[i] = Object.assign({}, rows[i], { translated_title: title || null, translated_body: body || null, status: 'ready', provider: 'author_manual', is_author_provided: true });
+      }
+    }
+    if (!found) rows.push({ target_lang: lang, translated_title: title || null, translated_body: body || null, status: 'ready', provider: 'author_manual', is_author_provided: true });
+    c.translation.existing = rows;
+    c.translation.lang = lang; c.translation.title = title; c.translation.body = body;
+    if (C2.translate.invalidate) C2.translate.invalidate('post', c.postId);
   }
 
   async function savePollForPost(c) {
@@ -643,6 +699,7 @@
         try { history.replaceState(null, '', location.pathname + location.search + '#/write?post=' + encodeURIComponent(c.postId)); } catch (e) { /* ignore */ }
       }
       try { await savePollForPost(c); } catch (pe) { throw pe; }
+      try { await saveTranslationForPost(c); } catch (te2) { c.trError = errMsg(te2 && te2.message ? te2.message : te2); }
     } catch (e) {
       err = errMsg(e && e.message ? e.message : e);
       c.saveState = 'error';
@@ -655,6 +712,7 @@
       c.pendingSave = null;
       if (!err) return savePost(c, next);
     }
+    if (!err && c.trError) return { ok: false, error: t('composer.tr.errOwner', 'The translation could not be saved for this post: {msg}', { msg: c.trError }), postId: c.postId, status: c.status };
     return err ? { ok: false, error: err } : { ok: true, postId: c.postId, status: c.status };
   }
 
@@ -768,6 +826,33 @@
     '</section>';
   }
 
+  function translationBuilderHtml(c) {
+    if (!C2.translate) return '';
+    var tr = c.translation || { lang: '', title: '', body: '', existing: [] };
+    var srcLang = validLang(c.fields.language);
+    var lang = tr.lang || C2.translate.defaultLangFor(srcLang);
+    var ex = Array.isArray(tr.existing) ? tr.existing : [];
+    var exHtml = ex.length
+      ? '<p class="help tr-existing-note" data-composer-tr-existing="' + ex.length + '">' + ico('check', 13) + ' ' +
+        esc(t('composer.tr.existing', 'Saved translations: {list}', { list: ex.map(function (r) { return C2.translate.label(r.target_lang) + (r.status === 'stale' ? ' (' + t('translate.staleShort', 'stale') + ')' : ''); }).join(', ') })) + '</p>'
+      : '';
+    return '<details class="composer-section composer-translation" data-composer-translation="1"' + (ex.length ? ' open' : '') + '>' +
+      '<summary class="composer-tr-summary"><span class="composer-sec-head"><h3>' + ico('translate', 18) + '<span>' + esc(t('composer.tr.title', 'Author translation (optional)')) + '</span></h3>' +
+        '<span class="muted small">' + esc(t('composer.tr.summary', 'Register a translation you wrote yourself')) + '</span></span></summary>' +
+      '<p class="help">' + esc(t('composer.tr.help', 'Optional. Saved as an author-provided translation (author_manual) for the language you choose. The translation API is not connected — nothing is machine-translated.')) + '</p>' +
+      exHtml +
+      '<div class="field-row">' +
+        '<label class="field grow"><span class="label">' + esc(t('composer.tr.lang', 'Translation language')) + '</span>' +
+          '<select class="input" id="composer-tr-lang" name="tr_lang" data-change="composer-tr-field" data-field="lang">' + C2.translate.langOptionsHtml(lang, srcLang) + '</select></label>' +
+      '</div>' +
+      '<label class="field"><span class="label">' + esc(t('translate.titleLabel', 'Translated title')) + '</span>' +
+        '<input class="input" id="composer-tr-title" name="tr_title" type="text" maxlength="300" value="' + esc(tr.title || '') + '" data-input="composer-tr-field" data-field="title" placeholder="' + esc(t('composer.tr.titlePh', 'Title in the selected language')) + '" autocomplete="off"></label>' +
+      '<label class="field"><span class="label">' + esc(t('translate.bodyLabel', 'Translated body')) + '</span>' +
+        '<textarea class="input" id="composer-tr-body" name="tr_body" rows="5" maxlength="20000" data-input="composer-tr-field" data-field="body" placeholder="' + esc(t('composer.tr.bodyPh', 'Write the translation in the selected language…')) + '">' + esc(tr.body || '') + '</textarea></label>' +
+      '<p class="help tr-inline-note" data-tr-inline-note="not_connected">' + esc(t('translate.targetNote', 'The translation API isn’t connected yet — only translations the author registered themselves are shown. No automatic or fake translations are generated.')) + '</p>' +
+    '</details>';
+  }
+
   function composeHtml(c) {
     var f = c.fields;
     var modeBanner = '';
@@ -775,7 +860,7 @@
     else if (c.postId && c.status === 'scheduled') modeBanner = '<div class="composer-mode-banner" data-composer-mode="scheduled">' + ico('clock', 15) + '<span>' + esc(t('composer.badge.scheduled', 'Scheduled post')) + (c.scheduleAt ? ' · ' + esc(fmtLocal(fromLocalInput(c.scheduleAt))) : '') + '</span></div>';
     var catOpts = (c.categories || []).map(function (cat) {
       var vlabel = cat.visibility === 'friends' ? ' · ' + t('blog.vis.friends', 'Friends only') : (cat.visibility === 'private' ? ' · ' + t('blog.vis.private', 'Private') : '');
-      return '<option value="' + esc(cat.id) + '"' + (String(f.category_id) === String(cat.id) ? ' selected' : '') + '>' + esc(cat.name + vlabel) + '</option>';
+      return '<option value="' + esc(cat.id) + '"' + (String(f.category_id) === String(cat.id) ? ' selected' : '') + '>' + esc((C2.catName ? C2.catName(cat) : cat.name) + vlabel) + '</option>';
     }).join('');
     return modeBanner +
       '<form class="form composer-form" data-form="composer" novalidate>' +
@@ -795,6 +880,7 @@
           '<input class="input" id="composer-tags" name="tags" type="text" maxlength="240" value="' + esc(f.tags) + '" data-input="composer-field" data-field="tags" placeholder="' + esc(t('composer.tagsPh', 'tea, morning, calm')) + '" autocomplete="off" autocapitalize="none" spellcheck="false">' +
           '<span class="help">' + esc(t('composer.tagsHelp', 'Up to 10 tags, separated by commas.')) + '</span></label>' +
         pollBuilderHtml(c) +
+        translationBuilderHtml(c) +
         '<section class="composer-section schedule-box" data-schedule-box="1">' +
           '<div class="composer-sec-head"><h3>' + ico('clock', 18) + '<span>' + esc(t('composer.schedule.title', 'Schedule')) + '</span></h3>' +
             '<span class="tz-chip" data-tz-label="schedule">' + esc(tzText()) + '</span></div>' +
@@ -936,6 +1022,16 @@
     c.tab = el.dataset.tab === 'list' ? 'list' : 'compose';
     if (c.tab === 'list') await loadLists(c);
     await C2.rerenderKeepScroll();
+  };
+
+  C2.actions['composer-tr-field'] = function (el) {
+    var c = api.ensure();
+    if (!c.translation) c.translation = { lang: '', title: '', body: '', existing: [] };
+    var f = el.dataset.field;
+    if (f === 'lang') c.translation.lang = el.value;
+    else if (f === 'title') c.translation.title = el.value;
+    else if (f === 'body') c.translation.body = el.value;
+    markDirty(c);
   };
 
   C2.actions['composer-field'] = function (el) {

@@ -85,7 +85,10 @@
     s.categories = [];
     if (!s.blogId || !st.sb) return;
     try {
-      var r = await st.sb.from('blog_categories').select('id,name,sort_order').eq('blog_id', s.blogId).order('sort_order', { ascending: true });
+      var r = await st.sb.from('blog_categories').select('id,name,name_en,name_ko,sort_order').eq('blog_id', s.blogId).order('sort_order', { ascending: true });
+      if (r.error && /name_en|name_ko/.test(String(r.error.message || ''))) {
+        r = await st.sb.from('blog_categories').select('id,name,sort_order').eq('blog_id', s.blogId).order('sort_order', { ascending: true });
+      }
       if (!r.error && Array.isArray(r.data)) s.categories = r.data;
     } catch (e) { /* optional */ }
     // Categories seen on photos but not readable as a list (edge) — add them.
@@ -129,7 +132,7 @@
     var s = g();
     var catOpts = '<option value="">' + esc(t('gallery.filter.allCategories', 'All categories')) + '</option>' +
       s.categories.map(function (c) {
-        return '<option value="' + esc(c.id) + '"' + (String(s.categoryId) === String(c.id) ? ' selected' : '') + '>' + esc(c.name) + '</option>';
+        return '<option value="' + esc(c.id) + '"' + (String(s.categoryId) === String(c.id) ? ' selected' : '') + '>' + esc(C2.catName ? C2.catName(c) : c.name) + '</option>';
       }).join('');
     return '<section class="card gallery-card" id="gallery-root" data-gallery="1" data-gallery-source="' + esc(s.source) + '" data-blog-id="' + esc(s.blogId || '') + '" data-photo-count="' + esc(api.countHtml()) + '" aria-label="' + esc(t('gallery.title', 'Photos')) + '">' +
       '<div class="gallery-head">' +
