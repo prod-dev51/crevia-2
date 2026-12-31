@@ -251,7 +251,8 @@
     var topic = topicFilterOf('explore');
     var cards = exploreCardsHtml(list);
     var filteredCount = filterExplore(list).length;
-    var adSlot = C2.ads ? C2.ads.renderSlot('blog_list') : '';
+    // No banner ads on Explore/Search — allowed banner surfaces are ONLY the
+    // home feed and the public blog/post view (see js/ads.js isSurfaceAllowed).
     var countLabel = t('country.filter.count', '{n} of {total} blogs', { n: filteredCount, total: list.length });
     var html = '<section class="explore-page stack">' +
       '<header class="page-head"><div><p class="eyebrow">' + esc(t('explore.eyebrow')) + '</p><h1>' + esc(t('explore.title')) + '</h1><p class="muted">' + esc(t('explore.sub')) + '</p></div><span id="explore-count">' + C2.badge(countLabel, 'info') + '</span></header>' +
@@ -261,7 +262,6 @@
         '<p class="help">' + esc(t('country.disclosure.scope')) + '</p>' +
       '</div>' +
       '<div id="explore-list" class="blog-grid">' + cards + '</div>' +
-      adSlot +
     '</section>';
     C2.setMain(html);
   };

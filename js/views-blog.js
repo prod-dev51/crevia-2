@@ -239,9 +239,9 @@
     var flashOk = null;
     if (st.supportFlash) { flashOk = st.supportFlash; st.supportFlash = null; }
 
-    var postBottom = C2.ads.renderSlot('post_bottom');
-    var sidebar = C2.ads.renderSlot('desktop_sidebar', { desktopOnly: true });
-    var html = '<section class="with-sidebar' + (sidebar ? ' has-sidebar' : '') + '">' +
+    // Banner ads are NOT placed on My Blog (owner workspace) — only on the
+    // public blog/post view (#/u/<handle>) and the home feed.
+    var html = '<section class="stack my-blog-page">' +
       '<div class="stack">' +
         '<div class="card blog-hero">' +
           '<div class="blog-cover" aria-hidden="true"></div>' +
@@ -280,10 +280,8 @@
         '</div>' +
 
         (C2.country ? C2.country.previewHtml(p) : '') +
-        postBottom +
         C2.supportSectionHtml({ flashOk: flashOk }) +
       '</div>' +
-      (sidebar ? '<aside class="sidebar" aria-label="Sidebar">' + sidebar + '</aside>' : '') +
     '</section>';
     C2.setMain(html);
   };
@@ -468,8 +466,12 @@
         '</div>';
       }
 
+      // Banner ads on the public blog/post view only:
+      //   · desktop (≥1200px & ≥700px tall): 300×600 sticky rail on the right (post_side_sticky)
+      //   · mobile / tablet: responsive banner under the content (post_bottom)
+      // Both return '' when the ad gate is closed → no empty space, single column.
       var postBottom = C2.ads.renderSlot('post_bottom');
-      var sidebar = C2.ads.renderSlot('desktop_sidebar', { desktopOnly: true });
+      var sideRail = C2.ads.renderSlot('post_side_sticky');
 
       var ownerBar = isOwner
         ? '<div class="card owner-bar"><div class="owner-bar-text"><strong>This is your public blog</strong><span class="muted small"> · 1 blog per account · #/u/' + esc(prof.handle) + '</span></div>' +
@@ -542,7 +544,7 @@
 
       var panelRoot = '<div id="blog-panel-root">' + ((C2.blog && C2.blog.panelHtml) ? C2.blog.panelHtml() : '') + '</div>';
 
-      var html = '<section class="with-sidebar' + (sidebar ? ' has-sidebar' : '') + ' blog-page blog-bg-' + bg + ' blog-accent-' + accent + '" data-blog-page="1" data-blog-bg="' + bg + '" data-blog-accent="' + accent + '" data-blog-view-mode="' + viewMode + '" data-blog-owner="' + (isOwner ? 'true' : 'false') + '">' +
+      var html = '<section class="with-sidebar' + (sideRail ? ' has-sidebar ad-rail-layout' : '') + ' blog-page blog-bg-' + bg + ' blog-accent-' + accent + '" data-blog-page="1" data-blog-bg="' + bg + '" data-blog-accent="' + accent + '" data-blog-view-mode="' + viewMode + '" data-blog-owner="' + (isOwner ? 'true' : 'false') + '">' +
         '<div class="stack">' +
           ownerBar +
           profileCard +
@@ -555,7 +557,7 @@
           postBottom +
           panelRoot +
         '</div>' +
-        (sidebar ? '<aside class="sidebar" aria-label="Sidebar">' + sidebar + '</aside>' : '') +
+        (sideRail ? '<aside class="sidebar ad-rail" data-ad-rail="post_side_sticky" aria-label="' + esc(t('ads.label', 'Sponsored')) + '"><div class="ad-rail-sticky">' + sideRail + '</div></aside>' : '') +
       '</section>';
       C2.setMain(html);
       // Deep link from a Home card (#/u/<handle>?post=<id>): bring that post

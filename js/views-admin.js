@@ -704,8 +704,9 @@
     var provider = s.ad_provider || 'none';
 
     var slotRows = slots.map(function (slot) {
-      return '<div class="ad-slot-row card" data-slot-key="' + esc(slot.key) + '">' +
-        '<div class="srow-main"><span class="srow-label">' + esc(slot.label) + ' <code>' + esc(slot.key) + '</code></span><span class="srow-sub">' + esc(slot.description || '') + '</span></div>' +
+      var retired = (C2.ads.RETIRED_SLOTS || []).indexOf(slot.key) >= 0;
+      return '<div class="ad-slot-row card' + (retired ? ' is-retired' : '') + '" data-slot-key="' + esc(slot.key) + '" data-slot-retired="' + (retired ? 'true' : 'false') + '">' +
+        '<div class="srow-main"><span class="srow-label">' + esc(slot.label) + ' <code>' + esc(slot.key) + '</code> ' + (retired ? C2.badge('Retired · not rendered anywhere', 'neutral') : '') + '</span><span class="srow-sub">' + esc(slot.description || '') + '</span></div>' +
         '<span class="srow-side"><span class="srow-value srow-value-mint">' + (slot.is_enabled ? 'ON' : 'OFF') + '</span>' +
         '<button type="button" role="switch" class="switch" aria-checked="' + (slot.is_enabled ? 'true' : 'false') + '" data-action="ad-slot-toggle" data-key="' + esc(slot.key) + '" aria-label="Ad slot ' + esc(slot.key) + '">' +
         '<span class="switch-knob" aria-hidden="true"></span></button></span></div>';
@@ -719,7 +720,9 @@
 
     return '<div class="tab-panel">' +
       '<div class="info-box soft"><strong>Ads &amp; Monetization — free, ad-supported platform.</strong> No forced video ads · No interstitials · Future revenue modules pluggable. ' +
-      '<strong>Real ads render only when Ads Master = ON <em>and</em> Ad Review Approved = ON</strong> (plus a provider selected and the slot switched ON). Until then normal members see nothing at all.</div>' +
+      '<strong>Real ads render only when Ads Master = ON <em>and</em> Ad Review Approved = ON</strong> (plus a provider selected and the slot switched ON). Until then normal members see nothing at all. ' +
+      '<br><strong>Banner ads appear ONLY on the Home feed and the public blog/post view</strong> (300×600 desktop sticky rail ≥1200px + responsive mobile bottom banner). They are never placed on Messages, AI chat sheets (CreviBot / Guardian), Write (#/write) or Admin pages (#/admin/*), and there is at most one fixed ad per screen. ' +
+      'Rewarded ads for AI usage recovery are a separate system — <a class="inline-link" href="#/admin/crevibot?tab=rewarded">Rewarded Ads</a>.</div>' +
       '<form class="card form" data-form="admin-ads" novalidate>' +
         '<div class="card-head"><div><p class="eyebrow">Safety gate</p><h2>Global ad switches &amp; provider</h2></div>' + (live ? C2.badge('ADS LIVE', 'ok') : C2.badge('Ads blocked', 'warn')) + '</div>' +
         '<div class="srow srow-toggle">' +
@@ -749,14 +752,14 @@
       '</form>' +
 
       '<div class="card">' +
-        '<div class="card-head"><div><p class="eyebrow">Non-intrusive slots only</p><h2>Ad slots <span class="muted small">(toggle each placement)</span></h2></div>' + C2.badge('4 slots · no interstitials', 'info') + '</div>' +
+        '<div class="card-head"><div><p class="eyebrow">Non-intrusive slots only</p><h2>Ad slots <span class="muted small">(toggle each placement)</span></h2></div>' + C2.badge('Allowed surfaces: Home feed + public post only', 'info') + '</div>' +
         '<div class="ad-slot-list">' + (slotRows || '<p class="muted">Slots table unavailable — apply 001_phase1_patch.sql.</p>') + '</div>' +
-        '<label class="checkbox-row" for="ad-preview-toggle"><input type="checkbox" id="ad-preview-toggle" data-change="ad-preview-toggle"' + (C2.ads.isPreview() ? ' checked' : '') + '> <span><strong>Preview slots on pages</strong> — show dashed admin-only placeholders on My Blog and public blog pages (normal members never see previews).</span></label>' +
+        '<label class="checkbox-row" for="ad-preview-toggle"><input type="checkbox" id="ad-preview-toggle" data-change="ad-preview-toggle"' + (C2.ads.isPreview() ? ' checked' : '') + '> <span><strong>Preview slots on pages (admin only)</strong> — on the Home feed and the public blog/post view, show dashed admin-only placeholders: 300×600 sticky rail on PC (≥1200px & ≥700px tall) and the bottom banner on mobile/tablet. Normal members and visitors never see previews.</span></label>' +
       '</div>' +
 
       '<div class="card">' +
         '<div class="card-head"><div><p class="eyebrow">Admin-only preview</p><h2>Slot placement preview</h2></div>' + C2.badge('Not live · preview', 'neutral') + '</div>' +
-        '<p class="muted small">Dashed boxes show where ads will sit once the safety gate opens. Reading this preview never enables real ads.</p>' +
+        '<p class="muted small">Dashed boxes show where ads will sit once the safety gate opens. Reading this preview never enables real ads. Retired slots (blog_list, desktop_sidebar) are kept in the table for history but are no longer rendered.</p>' +
         '<div class="ad-preview-grid">' + previews + '</div>' +
       '</div>' +
     '</div>';

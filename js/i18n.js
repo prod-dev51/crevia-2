@@ -1261,7 +1261,32 @@
       "crevibot.prefs.likes": "Loved foods",
       "crevibot.prefs.fixed": "Never likes (fixed)",
       "crevibot.prefs.seasonPlace": "Also likes",
-      "crevibot.prefs.note": "Fixed taste never changes by persuasion — it is a character setting of a virtual AI."
+      "crevibot.prefs.note": "Fixed taste never changes by persuasion — it is a character setting of a virtual AI.",
+
+      /* ---- banner ads (home feed + public post view only) ---- */
+      "ads.label": "Sponsored",
+      "ads.adminPreview": "Admin preview · not live",
+      "ads.railNote": "Test mock ad · $0 real revenue",
+
+      /* ---- rewarded ad usage recovery (mock test mode) ---- */
+      "rewarded.title": "Rewarded ad · usage recovery",
+      "rewarded.watch": "Watch ad to recover {pct}%",
+      "rewarded.watchRemaining": "{remaining}/{max} left today",
+      "rewarded.done": "Recovered today",
+      "rewarded.mockNote": "Test mock ad · $0 real revenue · no real ad is served",
+      "rewarded.modalTitle": "Mock Rewarded Ad (test)",
+      "rewarded.modalHonest": "This is a test simulation. No real ad is served and real ad revenue is $0. Real rewarded ads (Google Ad Manager) will be switched on only after separate approval.",
+      "rewarded.btnEarned": "Reward earned (Earned)",
+      "rewarded.btnClosed": "Close early (no reward)",
+      "rewarded.btnNoFill": "No ad available (No-fill)",
+      "rewarded.grantedToast": "Recovered {pct}% of today's usage · +{tokens} tokens",
+      "rewarded.closedToast": "You closed the ad early — no reward was granted (0 tokens). Today's remaining count stays the same.",
+      "rewarded.noFillMsg": "No ad is available right now. No reward was granted. Please try again later.",
+      "rewarded.limitReached": "Today's recovery is complete",
+      "rewarded.commonPool": "CreviBot · Guardian common daily limit",
+      "rewarded.bonusIncluded": "Includes today's rewarded bonus +{tokens} tokens",
+      "rewarded.carryOver": "Bonus is valid only for today (UTC) — unused recovery does not carry over.",
+      "rewarded.claimNote": "Server checks: one-time key, one grant per day, unique DB constraint — refresh or multiple devices cannot double-grant."
     },
 
     ko: {
@@ -2511,7 +2536,32 @@
       "crevibot.prefs.likes": "좋아하는 음식",
       "crevibot.prefs.fixed": "고정 싫어하는 음식",
       "crevibot.prefs.seasonPlace": "그 밖에 좋아하는 것",
-      "crevibot.prefs.note": "고정 취향은 설득해도 바뀌지 않아요 — 가상 AI 캐릭터 설정이에요."
+      "crevibot.prefs.note": "고정 취향은 설득해도 바뀌지 않아요 — 가상 AI 캐릭터 설정이에요.",
+
+      /* ---- 배너 광고 (홈 피드 + 공개 게시글에서만) ---- */
+      "ads.label": "광고",
+      "ads.adminPreview": "관리자 미리보기 · 실제 송출 아님",
+      "ads.railNote": "테스트용 모의 광고 · 실제 수익 $0",
+
+      /* ---- 보상형 광고 사용량 회복 (모의 테스트 모드) ---- */
+      "rewarded.title": "보상형 광고 · 사용량 회복",
+      "rewarded.watch": "광고 보고 사용량 {pct}% 회복",
+      "rewarded.watchRemaining": "오늘 {remaining}/{max}회 남음",
+      "rewarded.done": "오늘 회복 완료",
+      "rewarded.mockNote": "테스트용 모의 광고 · 실제 수익 $0 · 실제 광고 송출 없음",
+      "rewarded.modalTitle": "모의 광고 플레이어 (테스트)",
+      "rewarded.modalHonest": "테스트용 시뮬레이션이에요. 실제 광고는 송출되지 않고 실제 광고 수익도 $0이에요. 실제 보상형 광고(Google Ad Manager)는 별도 승인 이후에만 켜져요.",
+      "rewarded.btnEarned": "보상 획득 완료 (Earned)",
+      "rewarded.btnClosed": "중도 닫기 (미획득)",
+      "rewarded.btnNoFill": "광고 없음 (No-fill)",
+      "rewarded.grantedToast": "오늘 사용량 {pct}% 회복 완료 · +{tokens} 토큰",
+      "rewarded.closedToast": "광고를 끝까지 보지 않아 보상이 지급되지 않았어요 (0 토큰). 오늘 남은 횟수는 그대로예요.",
+      "rewarded.noFillMsg": "지금은 이용할 수 있는 광고가 없어요. 보상은 지급되지 않았어요. 잠시 후 다시 시도해 주세요.",
+      "rewarded.limitReached": "오늘 회복 완료",
+      "rewarded.commonPool": "CreviBot · Guardian 공통 일일 한도",
+      "rewarded.bonusIncluded": "오늘 보상 보너스 +{tokens} 토큰 포함",
+      "rewarded.carryOver": "보너스는 오늘(UTC) 하루만 유효 — 쓰지 않은 회복분은 다음 날로 이월되지 않아요.",
+      "rewarded.claimNote": "서버 확인: 1회용 키 · 하루 1회 · DB 유니크 제약 — 새로고침·여러 기기로 같은 보상을 두 번 받을 수 없어요."
     }
   };
 

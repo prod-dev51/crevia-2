@@ -59,6 +59,7 @@
     sending: false,
     error: null,
     loadedFor: null,
+    ad: { open: false, loading: false, busy: false, key: null, expiresAt: null, error: null, message: null, outcome: null },
     mem: { loadedFor: null, loading: false, enabled: false, memories: [], editingId: null, error: null },
     art: { loadedFor: null, loading: false, category: 'flower_garden', suggestions: [], error: null }
   };
@@ -75,6 +76,7 @@
   function resetCv() {
     cv.tab = 'chat'; cv.mode = 'support'; cv.messages = []; cv.usage = null; cv.usageLoading = false;
     cv.sending = false; cv.error = null; cv.loadedFor = null;
+    cv.ad = { open: false, loading: false, busy: false, key: null, expiresAt: null, error: null, message: null, outcome: null };
     cv.mem = { loadedFor: null, loading: false, enabled: false, memories: [], editingId: null, error: null };
     cv.art = { loadedFor: null, loading: false, category: 'flower_garden', suggestions: [], error: null };
   }
@@ -125,8 +127,13 @@
     if (cv.usageLoading) return cv.usage;
     cv.usageLoading = true;
     try {
-      var r = await st.sb.rpc('get_my_ai_usage');
-      if (!r.error && r.data) cv.usage = r.data;
+      // Combined CreviBot + Guardian member pool + today's rewarded-ad bonus + grant counters.
+      var r = await st.sb.rpc('get_my_ai_usage_with_recovery');
+      if (r.error) {
+        // Graceful fallback if the 015 migration is not applied on this project yet.
+        var r2 = await st.sb.rpc('get_my_ai_usage');
+        if (!r2.error && r2.data) cv.usage = r2.data;
+      } else if (r.data) cv.usage = r.data;
       cv.loadedFor = st.user.id;
     } catch (e) { /* keep previous usage */ }
     cv.usageLoading = false;
@@ -150,7 +157,9 @@
     var u = usage || {};
     var pct = Math.max(0, Math.min(100, Number(u.percent || 0)));
     var used = Number(u.used_tokens || 0), limit = Number(u.limit_tokens || 20000), remain = Number(u.remaining || 0);
-    return '<div class="cv-gauge" data-cv-gauge="1">' +
+    var bonus = Number(u.bonus_tokens_today || 0);
+    var base = Number(u.base_daily_limit != null ? u.base_daily_limit : limit);
+    return '<div class="cv-gauge" data-cv-gauge="1" data-cv-used="' + used + '" data-cv-limit="' + limit + '" data-cv-base="' + base + '" data-cv-bonus="' + bonus + '">' +
       '<div class="cv-gauge-head"><span class="cv-gauge-label">' + esc(L('Mint usage gauge', '민트 사용량 게이지')) + '</span>' +
         '<strong class="cv-gauge-pct" id="cv-gauge-pct">' + esc(pct.toFixed(1)) + '%</strong></div>' +
       '<div class="cv-gauge-track" role="img" aria-label="' + esc(L('CreviBot daily token usage', 'CreviBot 일일 토큰 사용량')) + ' ' + esc(pct.toFixed(1)) + '%">' +
@@ -161,9 +170,98 @@
         '<span id="cv-usage-used" data-cv-used="' + used + '">' + esc(fmtNum(used)) + '</span> / <span id="cv-usage-limit" data-cv-limit="' + limit + '">' + esc(fmtNum(limit)) + '</span> ' + esc(L('tokens used today', '오늘 사용한 토큰')) +
         ' · <span id="cv-usage-remain" data-cv-remain="' + remain + '">' + esc(fmtNum(remain)) + '</span> ' + esc(L('remaining', '남음')) +
       '</div>' +
+      (bonus > 0 ? '<div class="cv-gauge-bonus" data-cv-gauge-bonus="' + bonus + '">' + ico('circle-check', 13) + '<span>' + esc(t('rewarded.bonusIncluded', L("Includes today's rewarded bonus +{tokens} tokens", '오늘 보상 보너스 +{tokens} 토큰 포함'), { tokens: fmtNum(bonus) })) + ' <span class="muted">(' + esc(L('base', '기본')) + ' ' + esc(fmtNum(base)) + ')</span></span></div>' : '') +
       '<p class="cv-gauge-reset">' + ico('clock', 14) + '<span id="cv-reset" data-reset-utc="' + esc(u.resets_at_utc || '') + '">' +
-        esc(L('Resets at ', '초기화: ')) + esc(localReset(u.resets_at_utc)) + ' (' + esc(L('your local time', '내 기기 시간')) + ')</span></p>' +
+        esc(L('Resets at ', '초기화: ')) + esc(localReset(u.resets_at_utc)) + ' (' + esc(L('your local time', '내 기기 시간')) + ') · ' + esc(t('rewarded.commonPool', L('CreviBot · Guardian common daily limit', 'CreviBot · Guardian 공통 일일 한도'))) + '</span></p>' +
     '</div>';
+  }
+
+  /* ---- Rewarded ad usage recovery (MOCK test mode only — see 015 migration) ----
+   * Separate from banner ads (js/ads.js / platform_settings.ads_*). Real ad
+   * serving stays OFF until approved; the player is an honest test simulation. */
+
+  function rewardedPct(u) { return Number(u && u.recovery_pct != null ? u.recovery_pct : 50); }
+  function rewardedAvailable(u) {
+    if (!u) return false;
+    if (typeof u.rewarded_ads_available === 'boolean') return u.rewarded_ads_available;
+    if (typeof u.rewarded_ads_mock_enabled === 'boolean' || typeof u.rewarded_ads_enabled === 'boolean') {
+      return !!(u.rewarded_ads_mock_enabled || (u.rewarded_ads_enabled && u.rewarded_ad_provider === 'gam'));
+    }
+    return false; // old usage RPC (no recovery fields) → hide the box entirely
+  }
+
+  function rewardedBoxHtml(u, big) {
+    if (!rewardedAvailable(u)) return '';
+    var pct = rewardedPct(u);
+    var used = Number(u.grants_used_today || 0), max = Number(u.grants_max_today != null ? u.grants_max_today : 1);
+    var remaining = Math.max(0, max - used);
+    var can = !!u.can_watch_ad;
+    var done = max > 0 && used >= max;
+    var next = Number(u.next_grant_tokens != null ? u.next_grant_tokens : Math.floor(Number(u.base_daily_limit || 0) * pct / 100));
+    var btn;
+    if (done) {
+      btn = '<button type="button" class="btn cv-ad-btn is-done" disabled data-cv-ad-btn="done">' + ico('circle-check', 16) + '<span>' + esc(t('rewarded.done', L('Recovered today', '오늘 회복 완료'))) + '</span></button>';
+    } else if (can) {
+      btn = '<button type="button" class="btn primary cv-ad-btn" data-action="cv-ad-open" data-cv-ad-open="1">' + ico('play', 16) + '<span>' + esc(t('rewarded.watch', L('Watch ad to recover {pct}%', '광고 보고 사용량 {pct}% 회복'), { pct: pct })) + '</span></button>';
+    } else {
+      var why = u.cost_cap_blocked ? L('Paused — service cost cap reached', '일시 중지 — 서비스 비용 상한 도달')
+        : (max <= 0 ? L('Rewarded ad recovery is switched off', '보상형 광고 회복이 꺼져 있어요') : L('Rewarded ad recovery is unavailable right now', '지금은 보상형 광고 회복을 사용할 수 없어요'));
+      btn = '<button type="button" class="btn cv-ad-btn" disabled data-cv-ad-btn="off">' + ico('play', 16) + '<span>' + esc(why) + '</span></button>';
+    }
+    var bonus = Number(u.bonus_tokens_today || 0);
+    return '<div class="cv-ad-box' + (big ? ' cv-ad-box-big' : '') + '" data-cv-ad-box="1" data-cv-ad-can="' + (can ? '1' : '0') + '" data-cv-ad-used="' + used + '" data-cv-ad-max="' + max + '" data-cv-ad-pct="' + pct + '">' +
+      '<div class="cv-ad-head"><span class="cv-ad-title">' + ico('play', 14) + '<span>' + esc(t('rewarded.title', L('Rewarded ad · usage recovery', '보상형 광고 · 사용량 회복'))) + '</span></span>' +
+        '<span class="cv-ad-gain" data-cv-ad-gain="' + next + '">+' + esc(fmtNum(next)) + ' ' + esc(L('tokens', '토큰')) + ' (' + esc(pct) + '%)</span></div>' +
+      btn +
+      '<div class="cv-ad-meta"><span class="cv-ad-count" data-cv-ad-count="' + remaining + '">' + esc(t('rewarded.watchRemaining', L('{remaining}/{max} left today', '오늘 {remaining}/{max}회 남음'), { remaining: remaining, max: max })) + '</span>' +
+        '<span class="cv-ad-honest" data-cv-ad-honest="1">' + ico('info', 12) + '<span>' + esc(t('rewarded.mockNote', L('Test mock ad · $0 real revenue · no real ad is served', '테스트용 모의 광고 · 실제 수익 $0 · 실제 광고 송출 없음'))) + '</span></span></div>' +
+      (bonus > 0 ? '<p class="cv-ad-bonus" data-cv-ad-bonus="' + bonus + '">' + esc(t('rewarded.bonusIncluded', L("Includes today's rewarded bonus +{tokens} tokens", '오늘 보상 보너스 +{tokens} 토큰 포함'), { tokens: fmtNum(bonus) })) + '</p>' : '') +
+      '</div>';
+  }
+
+  function adModalHtml() {
+    if (!cv.ad.open) return '';
+    var u = cv.usage || {};
+    var pct = rewardedPct(u);
+    var next = Number(u.next_grant_tokens != null ? u.next_grant_tokens : 0);
+    var busy = cv.ad.busy;
+    var noFill = cv.ad.outcome === 'no_fill';
+    var rewardLine = isKo()
+      ? '보상 획득 시: +' + fmtNum(next) + ' 토큰 (기본 일일 한도의 ' + pct + '%). ' + t('rewarded.claimNote', '서버 확인: 1회용 키 · 하루 1회 · DB 유니크 제약 — 새로고침·여러 기기로 같은 보상을 두 번 받을 수 없어요.')
+      : 'Reward on Earned: +' + fmtNum(next) + ' tokens (' + pct + '% of the base daily limit). ' + t('rewarded.claimNote', 'Server checks: one-time key, one grant per day, unique DB constraint — refresh or multiple devices cannot double-grant.');
+    return '<div class="cv-admodal-backdrop" data-action="cv-ad-close" aria-hidden="true"></div>' +
+      '<section class="cv-admodal" role="dialog" aria-modal="true" aria-labelledby="cv-admodal-title" data-cv-ad-modal="1" data-cv-ad-outcome="' + esc(cv.ad.outcome || '') + '" data-cv-ad-busy="' + (busy ? '1' : '0') + '">' +
+        '<header class="cv-admodal-head"><div><p class="eyebrow">' + esc(L('Test mode · $0', '테스트 모드 · $0')) + '</p><h3 id="cv-admodal-title">' + esc(t('rewarded.modalTitle', L('Mock Rewarded Ad (test)', '모의 광고 플레이어 (테스트)'))) + '</h3></div>' +
+          '<button type="button" class="icon-btn cv-admodal-x" data-action="cv-ad-close" aria-label="' + esc(C2.t('common.close')) + '">' + ico('x', 18) + '</button></header>' +
+        '<div class="cv-admodal-body">' +
+          '<div class="cv-admodal-honest" data-cv-ad-modal-honest="1">' + ico('info', 16) + '<span>' + esc(t('rewarded.modalHonest', L('This is a test simulation. No real ad is served and real ad revenue is $0. Real rewarded ads (Google Ad Manager) will be switched on only after separate approval.', '테스트용 시뮬레이션이에요. 실제 광고는 송출되지 않고 실제 광고 수익도 $0이에요. 실제 보상형 광고(Google Ad Manager)는 별도 승인 이후에만 켜져요.'))) + '</span></div>' +
+          '<div class="cv-admock" aria-hidden="true" data-cv-ad-mock="1">' +
+            '<span class="cv-admock-tag">' + esc(L('MOCK AD · TEST ONLY', '모의 광고 · 테스트 전용')) + '</span>' +
+            '<div class="cv-admock-art">' + ico('play', 34) + '</div>' +
+            '<p class="cv-admock-title">' + esc(L('Mock Rewarded Ad', '모의 보상형 광고')) + '</p>' +
+            '<p class="cv-admock-copy">' + esc(L('No network request · no real advertiser · revenue $0.00', '네트워크 요청 없음 · 실제 광고주 없음 · 수익 $0.00')) + '</p>' +
+          '</div>' +
+          (cv.ad.loading ? '<div class="cv-admodal-msg" data-cv-ad-modal-msg="loading" role="status">' + ico('hourglass', 16) + '<span>' + esc(L('Preparing a one-time ad session…', '1회용 광고 세션을 준비하는 중…')) + '</span></div>' : '') +
+          (cv.ad.message ? '<div class="cv-admodal-msg" data-cv-ad-modal-msg="' + esc(cv.ad.outcome || 'info') + '" role="status">' + ico(normalizeMsgIcon(cv.ad.outcome), 16) + '<span>' + esc(cv.ad.message) + '</span></div>' : '') +
+          (cv.ad.error ? C2.alertHtml('danger', cv.ad.error) : '') +
+          (cv.ad.loading || noFill ? '' :
+          '<p class="cv-admodal-q">' + esc(L('Choose the simulated outcome (test buttons):', '광고 결과를 시뮬레이션해 보세요 (테스트 버튼):')) + '</p>' +
+          '<div class="cv-admodal-btns">' +
+            '<button type="button" class="btn primary cv-ad-outcome-btn" data-action="cv-ad-outcome" data-outcome="earned" data-cv-ad-outcome-btn="earned"' + (busy ? ' disabled' : '') + '>' + ico('circle-check', 16) + '<span>' + esc(t('rewarded.btnEarned', L('Reward earned (Earned)', '보상 획득 완료 (Earned)'))) + '</span></button>' +
+            '<button type="button" class="btn cv-ad-outcome-btn" data-action="cv-ad-outcome" data-outcome="closed_early" data-cv-ad-outcome-btn="closed_early"' + (busy ? ' disabled' : '') + '>' + ico('x', 16) + '<span>' + esc(t('rewarded.btnClosed', L('Close early (no reward)', '중도 닫기 (미획득)'))) + '</span></button>' +
+            '<button type="button" class="btn cv-ad-outcome-btn" data-action="cv-ad-outcome" data-outcome="no_fill" data-cv-ad-outcome-btn="no_fill"' + (busy ? ' disabled' : '') + '>' + ico('ban', 16) + '<span>' + esc(t('rewarded.btnNoFill', L('No ad available (No-fill)', '광고 없음 (No-fill)'))) + '</span></button>' +
+          '</div>') +
+          (noFill ? '<div class="btn-row cv-admodal-retry"><button type="button" class="btn small" data-action="cv-ad-open" data-cv-ad-retry="1">' + ico('refresh-cw', 14) + '<span>' + esc(L('Try again', '다시 시도')) + '</span></button><button type="button" class="btn small" data-action="cv-ad-close">' + esc(C2.t('common.close')) + '</button></div>' : '') +
+          '<p class="cv-admodal-note">' + esc(rewardLine) + '</p>' +
+        '</div>' +
+      '</section>';
+  }
+
+  function normalizeMsgIcon(outcome) {
+    if (outcome === 'granted') return 'circle-check';
+    if (outcome === 'closed_early' || outcome === 'aborted') return 'triangle-alert';
+    if (outcome === 'no_fill' || outcome === 'limit_reached') return 'ban';
+    return 'info';
   }
 
   function faqPanelHtml() {
@@ -239,11 +337,13 @@
         esc(L('CreviBot is not publicly switched on. The FAQ, Quick Guide and Contact Support below stay available.', 'CreviBot AI 채팅은 아직 공개되지 않았어요. 아래 자주 묻는 질문과 빠른 안내, 고객센터는 계속 이용할 수 있어요.')) + '</p></div></div>';
       html += warningBanner(u.warning || null, false);
       html += usageMiniHtml(u);
+      html += rewardedBoxHtml(u, false);
       html += faqPanelHtml() + '</div>';
       return html;
     }
     if (enabled && !testMode) html += warningBanner(u.warning || null, true);
     html += usageMiniHtml(u);
+    html += rewardedBoxHtml(u, false);
     html += '<div class="cv-messages" id="cv-messages" aria-live="polite">';
     if (!cv.messages.length) {
       html += '<div class="cv-empty">' + ico('bot', 22) + '<p>' + esc(cv.mode === 'casual'
@@ -428,7 +528,7 @@
 
   function usageMiniHtml(u) {
     var pct = Math.max(0, Math.min(100, Number(u.percent || 0)));
-    return '<button type="button" class="cv-usage-mini" data-action="cv-tab" data-cv-tab="usage" aria-label="' + esc(L('Open usage gauge', '사용량 게이지 열기')) + '">' +
+    return '<button type="button" class="cv-usage-mini" data-action="cv-tab" data-cv-tab="usage" data-cv-mini-used="' + Number(u.used_tokens || 0) + '" data-cv-mini-limit="' + Number(u.limit_tokens || 0) + '" data-cv-mini-base="' + Number(u.base_daily_limit != null ? u.base_daily_limit : (u.limit_tokens || 0)) + '" data-cv-mini-bonus="' + Number(u.bonus_tokens_today || 0) + '" aria-label="' + esc(L('Open usage gauge', '사용량 게이지 열기')) + '">' +
       '<span class="cv-usage-mini-track"><span class="cv-usage-mini-fill" id="cv-mini-fill" style="width:' + pct.toFixed(1) + '%"></span></span>' +
       '<span class="cv-usage-mini-text"><strong id="cv-mini-percent">' + esc(pct.toFixed(1)) + '%</strong> · ' + esc(fmtNum(u.used_tokens || 0)) + ' / ' + esc(fmtNum(u.limit_tokens || 20000)) + ' ' + esc(L('tokens', '토큰')) + '</span>' +
       ico('chevron-right', 16) + '</button>';
@@ -444,16 +544,20 @@
     }
     return '<div class="cv-panel cv-panel-usage" data-cv-panel="usage">' +
       gaugeHtml(u) +
+      rewardedBoxHtml(u, true) +
       warningBanner(u.warning || null, true) +
       '<ul class="cv-usage-list">' +
         '<li><span>' + esc(L('Mode', '모드')) + '</span><strong>' + (u.is_test_mode !== false ? esc(L('Test mode (no AI model connected)', '테스트 모드 (AI 모델 미연결)')) : esc(L('Live', '실서비스'))) + '</strong></li>' +
         '<li><span>' + esc(L('API connected', 'API 연결')) + '</span><strong>' + (u.api_connected ? esc(L('Yes', '예')) : esc(L('No — $0, mock only', '아니요 — $0, 모의 응답만'))) + '</strong></li>' +
         '<li><span>' + esc(L('Model label', '모델 표시')) + '</span><strong>' + esc(u.model || 'test-model') + '</strong></li>' +
         '<li><span>' + esc(L('Requests today', '오늘 요청 수')) + '</span><strong>' + esc(fmtNum(u.requests || 0)) + '</strong></li>' +
-        '<li><span>' + esc(L('Daily limit per member', '회원 1인 일일 한도')) + '</span><strong>' + esc(fmtNum(u.limit_tokens || 0)) + ' ' + esc(L('tokens', '토큰')) + '</strong></li>' +
+        '<li><span>' + esc(L('Base daily limit', '기본 일일 한도')) + '</span><strong>' + esc(fmtNum(u.base_daily_limit != null ? u.base_daily_limit : (u.limit_tokens || 0))) + ' ' + esc(L('tokens', '토큰')) + '</strong></li>' +
+        '<li data-cv-usage-bonus-row="1"><span>' + esc(L('Rewarded bonus today', '오늘 보상 보너스')) + '</span><strong data-cv-usage-bonus="' + esc(Number(u.bonus_tokens_today || 0)) + '">+' + esc(fmtNum(u.bonus_tokens_today || 0)) + ' ' + esc(L('tokens', '토큰')) + '</strong></li>' +
+        '<li><span>' + esc(L('Effective daily limit', '적용 일일 한도')) + '</span><strong>' + esc(fmtNum(u.effective_daily_limit != null ? u.effective_daily_limit : (u.limit_tokens || 0))) + ' ' + esc(L('tokens', '토큰')) + '</strong></li>' +
+        '<li><span>' + esc(L('Rewarded grants today', '오늘 보상 횟수')) + '</span><strong>' + esc(Number(u.grants_used_today || 0) + ' / ' + Number(u.grants_max_today != null ? u.grants_max_today : 0)) + '</strong></li>' +
       '</ul>' +
       '<div class="cv-usage-actions"><button type="button" class="btn small" data-action="cv-usage-refresh">' + ico('refresh-cw', 14) + '<span>' + esc(L('Refresh', '새로고침')) + '</span></button></div>' +
-      '<p class="cv-gauge-reset">' + ico('info', 14) + '<span>' + esc(L('Usage is stored on the server per UTC day — signing out, reinstalling, or switching devices does not reset it.', '사용량은 UTC 날짜 기준으로 서버에 저장돼요 — 로그아웃·재설치·기기 변경으로 초기화되지 않아요.')) + '</span></p>' +
+      '<p class="cv-gauge-reset">' + ico('info', 14) + '<span>' + esc(L('Usage is stored on the server per UTC day — signing out, reinstalling, or switching devices does not reset it. ', '사용량은 UTC 날짜 기준으로 서버에 저장돼요 — 로그아웃·재설치·기기 변경으로 초기화되지 않아요. ')) + t('rewarded.carryOver', L('Bonus is valid only for today (UTC) — unused recovery does not carry over.', '보너스는 오늘(UTC) 하루만 유효 — 쓰지 않은 회복분은 다음 날로 이월되지 않아요.')) + '</span></p>' +
       contactRowHtml() +
     '</div>';
   }
@@ -503,7 +607,7 @@
       document.documentElement.classList.remove('crevibot-open');
       return;
     }
-    root.innerHTML = sheetHtml();
+    root.innerHTML = sheetHtml() + adModalHtml();
     document.documentElement.classList.add('crevibot-open');
     if (st.session && (!cv.usage || cv.loadedFor !== st.user.id) && !cv.usageLoading) {
       refreshUsage().then(function () { if (st.creviBotOpen) repaint(); });
@@ -579,6 +683,101 @@
     await refreshUsage(true);
     if (st.creviBotOpen) cv.render();
     C2.toast(L('Usage refreshed', '사용량을 새로고침했어요'));
+  };
+
+  /* ---- Rewarded ad recovery actions (MOCK rewarded ad — test mode, $0) ---- */
+
+  async function openRewardedAd() {
+    if (!st.session || !st.sb) { C2.toast(L('Sign in to use rewarded ad recovery.', '보상형 광고 회복을 쓰려면 로그인하세요.'), 'danger'); return; }
+    var ad = cv.ad;
+    ad.open = true; ad.loading = true; ad.busy = false; ad.key = null; ad.expiresAt = null; ad.error = null; ad.message = null; ad.outcome = null;
+    if (st.creviBotOpen) cv.render();
+    var r = await st.sb.rpc('start_rewarded_ad_session');
+    ad.loading = false;
+    if (r.error) {
+      ad.error = C2.rpcErrMsg(r.error.message || '') || L('Could not start a rewarded ad session. Please try again.', '보상형 광고 세션을 시작하지 못했어요. 다시 시도해 주세요.');
+      if (st.creviBotOpen) cv.render();
+      return;
+    }
+    var d = r.data || {};
+    if (d.usage) cv.usage = d.usage;
+    if (d.status !== 'ok') {
+      ad.outcome = (d.status === 'limit_reached' ? 'limit_reached' : 'no_fill');
+      if (d.status === 'limit_reached') ad.message = t('rewarded.limitReached', L("Today's recovery is already complete", '오늘 회복 완료')) + (d.reason === 'too_many_attempts' ? ' — ' + L('too many attempts today, please try again later.', '오늘 시도 횟수가 많아요. 잠시 후 다시 시도해 주세요.') : '');
+      else if (d.status === 'cost_cap_reached') ad.message = L('Rewarded ads are paused while the service-wide cost cap is reached.', '서비스 전체 비용 상한에 도달해 보상형 광고가 잠시 멈춰 있어요.');
+      else ad.message = L('Rewarded ads are not available right now.', '지금은 보상형 광고를 사용할 수 없어요.');
+      if (st.creviBotOpen) cv.render();
+      return;
+    }
+    ad.key = d.idempotency_key || null;
+    ad.expiresAt = d.expires_at || null;
+    if (st.creviBotOpen) cv.render();
+  }
+
+  async function claimRewardedAd(outcome) {
+    var ad = cv.ad;
+    if (!ad.open || ad.busy) return;
+    if (!ad.key) { ad.open = false; if (st.creviBotOpen) cv.render(); return; }
+    if (outcome !== 'earned' && outcome !== 'closed_early' && outcome !== 'no_fill') return;
+    ad.busy = true; ad.outcome = outcome; ad.error = null; ad.message = null;
+    if (st.creviBotOpen) cv.render();
+    var provider = (cv.usage && cv.usage.mock_mode === false && cv.usage.rewarded_ad_provider === 'gam') ? 'gam' : 'mock';
+    var r = await st.sb.rpc('claim_rewarded_ad_recovery', { p_idempotency_key: ad.key, p_outcome: outcome, p_provider: provider });
+    ad.busy = false;
+    if (r.error) {
+      ad.error = C2.rpcErrMsg(r.error.message || '') || L('Could not record the ad result. Please try again.', '광고 결과를 기록하지 못했어요. 다시 시도해 주세요.');
+      if (st.creviBotOpen) cv.render();
+      return;
+    }
+    var d = r.data || {};
+    if (d.usage) cv.usage = d.usage; else await refreshUsage(true);
+    ad.key = null; // one-time server key is now consumed
+    if (d.status === 'granted') {
+      var txt = t('rewarded.grantedToast', L("Recovered {pct}% of today's usage · +{tokens} tokens", "오늘 사용량 {pct}% 회복 완료 · +{tokens} 토큰"), { pct: d.recovery_pct != null ? d.recovery_pct : rewardedPct(cv.usage), tokens: fmtNum(d.tokens_granted || 0) });
+      ad.open = false; ad.outcome = 'granted';
+      C2.toast(txt);
+      if (st.creviBotOpen) repaint();
+      return;
+    }
+    if (d.status === 'aborted' || outcome === 'closed_early') {
+      ad.open = false; ad.outcome = 'closed_early';
+      C2.toast(t('rewarded.closedToast', L("You closed the ad early — no reward was granted (0 tokens). Today's remaining count stays the same.", '광고를 끝까지 보지 않아 보상이 지급되지 않았어요 (0 토큰). 오늘 남은 횟수는 그대로예요.')));
+      if (st.creviBotOpen) repaint();
+      return;
+    }
+    if (d.status === 'no_fill') {
+      ad.outcome = 'no_fill';
+      ad.message = t('rewarded.noFillMsg', L('No ad is available right now. No reward was granted. Please try again later.', '지금은 이용할 수 있는 광고가 없어요. 보상은 지급되지 않았어요. 잠시 후 다시 시도해 주세요.'));
+      if (st.creviBotOpen) repaint();
+      return;
+    }
+    if (d.status === 'limit_reached') {
+      ad.outcome = 'no_fill';
+      ad.message = L("Today's reward limit has been reached — no tokens were granted.", '오늘 보상 횟수 한도에 도달했어요 — 토큰은 지급되지 않았어요.');
+      if (st.creviBotOpen) repaint();
+      return;
+    }
+    if (d.status === 'rejected_duplicate') {
+      ad.outcome = 'no_fill';
+      ad.message = L('This ad session was already processed — duplicate rewards are blocked on the server.', '이미 처리된 광고 세션이에요 — 중복 보상은 서버에서 차단돼요.');
+      if (st.creviBotOpen) repaint();
+      return;
+    }
+    ad.outcome = 'no_fill';
+    ad.message = L('Rewarded ads are not available right now.', '지금은 보상형 광고를 사용할 수 없어요.');
+    if (st.creviBotOpen) repaint();
+  }
+
+  C2.actions['cv-ad-open'] = function () { openRewardedAd(); };
+  C2.actions['cv-ad-outcome'] = function (el) { claimRewardedAd(el.dataset.outcome || 'closed_early'); };
+  C2.actions['cv-ad-close'] = function () {
+    var ad = cv.ad;
+    if (!ad.open) return;
+    if (ad.busy) return;
+    // Closing the player voluntarily while a session key is active = "closed early" (0 tokens, audited).
+    if (ad.key && ad.outcome !== 'no_fill' && ad.outcome !== 'limit_reached') { claimRewardedAd('closed_early'); return; }
+    ad.open = false;
+    if (st.creviBotOpen) repaint();
   };
 
   /* ---- CreviBot Reasoning Engine (test mode, client-side, $0, no paid API) ----
@@ -1265,6 +1464,7 @@
     ['overview', 'Overview', 'activity'],
     ['resident', 'Autonomous Activity', 'star'],
     ['settings', 'AI Settings', 'sliders-horizontal'],
+    ['rewarded', 'Rewarded Ads', 'play'],
     ['persona', 'Persona', 'bot'],
     ['kb', 'Knowledge Base', 'notebook-pen'],
     ['feedback', 'Answer Feedback', 'message-circle'],
@@ -1273,7 +1473,7 @@
     ['qa', 'QA Report', 'shield-check']
   ];
 
-  var cva = C2.crevibotAdmin = { sub: 'overview', data: null, kb: [], kbEdit: null, kbHistory: null, queue: [], feedback: null, qa: [], flash: null, error: null, loadedSub: null, identity: null, systemPrompt: '',
+  var cva = C2.crevibotAdmin = { sub: 'overview', data: null, kb: [], kbEdit: null, kbHistory: null, queue: [], feedback: null, qa: [], flash: null, error: null, loadedSub: null, identity: null, systemPrompt: '', rewarded: null,
     resident: { topics: [], creatives: [], exportInfo: null, loaded: false, dev: { messages: [], summary: {}, replyTo: null }, actionLogs: [] } };
 
   var AUTO_TOPICS = [
@@ -1327,10 +1527,15 @@
 
   cva.load = async function (sub) {
     var sb = st.sb;
-    if (sub === 'overview' || sub === 'settings' || sub === 'persona' || sub === 'x' || sub === 'resident') {
+    if (sub === 'overview' || sub === 'settings' || sub === 'persona' || sub === 'x' || sub === 'resident' || sub === 'rewarded') {
       var r = await sb.rpc('admin_ai_overview');
       if (r.error) throw r.error;
       cva.data = r.data || null;
+      if (sub === 'rewarded') {
+        var rr = await sb.rpc('admin_rewarded_ad_overview');
+        if (rr.error) throw rr.error;
+        cva.rewarded = rr.data || null;
+      }
       if (sub === 'resident') {
         var tr = await sb.from('crevibot_image_topic_suggestions').select('id,user_id,topic,category,status,created_at,reviewed_at').order('created_at', { ascending: false }).limit(100);
         if (tr.error) throw tr.error;
@@ -1399,6 +1604,7 @@
     if (cva.sub === 'overview') body = overviewHtml();
     else if (cva.sub === 'resident') body = residentHtml();
     else if (cva.sub === 'settings') body = settingsHtml();
+    else if (cva.sub === 'rewarded') body = rewardedHtml();
     else if (cva.sub === 'persona') body = personaHtml();
     else if (cva.sub === 'kb') body = kbHtml();
     else if (cva.sub === 'feedback') body = feedbackHtml();
@@ -1524,6 +1730,139 @@
         '</fieldset>' +
         '<div class="btn-row"><button class="btn primary" type="submit">' + esc(L('Save AI settings', 'AI 설정 저장')) + '</button><span class="help">' + esc(L('Saved through admin_update_ai_settings() and recorded in admin_audit_logs.', 'admin_update_ai_settings()로 저장되고 admin_audit_logs에 기록돼요.')) + '</span></div>' +
       '</form>' +
+    '</div>';
+  }
+
+  /* ---- Admin: Rewarded ad usage recovery (separate from banner ads) ---- */
+
+  function grantStatusBadge(status) {
+    if (status === 'granted') return C2.badge(L('granted', '지급 완료'), 'ok');
+    if (status === 'aborted') return C2.badge(L('aborted · closed early', '중도 종료 · 미지급'), 'warn');
+    if (status === 'no_fill') return C2.badge(L('no_fill · no ad', '광고 없음 · 미지급'), 'neutral');
+    if (status === 'limit_reached') return C2.badge(L('limit_reached', '한도 초과 차단'), 'danger');
+    if (status === 'rejected_duplicate') return C2.badge(L('rejected_duplicate', '중복 차단'), 'danger');
+    return C2.badge(String(status || '-'), 'neutral');
+  }
+
+  function usd(n) { return '$' + Number(n || 0).toFixed(2); }
+
+  function rewardedHtml() {
+    var d = cva.rewarded || {};
+    var s = d.settings || {};
+    var stt = d.stats || {};
+    var eco = d.economics || {};
+    var cap = d.cost_cap || {};
+    var recent = Array.isArray(d.recent_grants) ? d.recent_grants : [];
+    var daily = Array.isArray(d.daily_7d) ? d.daily_7d : [];
+    var realOn = !!s.rewarded_ads_enabled;
+    var mockOn = !!s.rewarded_ads_mock_enabled;
+    var realReady = realOn && (s.rewarded_ad_provider === 'gam') && !!(s.rewarded_ad_unit_path && String(s.rewarded_ad_unit_path).trim());
+    var mockMode = mockOn && !realReady;
+    var provider = s.rewarded_ad_provider || 'mock';
+    var pct = Number(s.rewarded_ad_recovery_pct != null ? s.rewarded_ad_recovery_pct : 50);
+    var max = Number(s.rewarded_ad_daily_max != null ? s.rewarded_ad_daily_max : 1);
+    var base = Number(s.member_daily_tokens != null ? s.member_daily_tokens : 20000);
+    var next = Number(s.next_grant_tokens != null ? s.next_grant_tokens : Math.floor(base * pct / 100));
+
+    var rows = recent.map(function (g) {
+      var who = g.handle ? ('»' + g.handle) : (g.user_id ? String(g.user_id).slice(0, 8) + '…' : '-');
+      return '<tr data-grant-id="' + esc(g.id) + '" data-grant-status="' + esc(g.status) + '">' +
+        '<td class="nowrap">' + C2.timeHtml(g.created_at) + '</td>' +
+        '<td>' + esc(who) + (g.display_name ? ' <span class="muted small">' + esc(g.display_name) + '</span>' : '') + '</td>' +
+        '<td>' + grantStatusBadge(g.status) + '</td>' +
+        '<td>' + esc(fmtNum(g.tokens_granted || 0)) + '</td>' +
+        '<td>' + esc(Number(g.recovery_pct || 0)) + '%</td>' +
+        '<td><code>' + esc(g.provider || 'mock') + '</code></td>' +
+        '<td>#' + esc(g.grant_seq || 0) + '</td>' +
+        '<td>$' + esc(Number(g.estimated_revenue_usd || 0).toFixed(2)) + '</td>' +
+        '<td class="mono small">' + esc(g.device_hint || '—') + '</td></tr>';
+    }).join('');
+
+    var dailyRows = daily.map(function (x) {
+      return '<tr data-rewarded-day="' + esc(x.usage_date) + '"><td>' + esc(String(x.usage_date).slice(0, 10)) + '</td><td>' + esc(fmtNum(x.granted || 0)) + '</td><td>' + esc(fmtNum(x.tokens_granted || 0)) + '</td><td>' + esc(fmtNum(x.attempts || 0)) + '</td><td>$' + esc(Number(x.revenue_usd || 0).toFixed(2)) + '</td></tr>';
+    }).join('');
+
+    var dayPct = Number(cap.daily_cap || 0) > 0 ? Math.min(100, (Number(cap.daily_used || 0) / Number(cap.daily_cap)) * 100) : 0;
+    var monPct = Number(cap.monthly_cap || 0) > 0 ? Math.min(100, (Number(cap.monthly_used || 0) / Number(cap.monthly_cap)) * 100) : 0;
+
+    return '<div class="tab-panel cv-panel-rewarded" data-cv-panel="rewarded" data-cv-admin-rewarded="1">' +
+      '<div class="info-box soft cv-rewarded-sep"><strong>' + esc(L('Rewarded ad usage recovery — MOCK test mode only.', '보상형 광고 사용량 회복 — 모의 테스트 모드 전용.')) + '</strong> ' +
+        esc(L('Separate from the normal banner ads (those live in Ads & Monetization, #/admin/ads, with ads_enabled / ads_approved / ad_slots). Real rewarded ad serving (Google Ad Manager) stays OFF until separate approval — the mock test player is controlled by its own switch.', '일반 배너 광고와는 완전히 별도예요(배너 광고는 Ads & Monetization, #/admin/ads의 ads_enabled / ads_approved / ad_slots). 실제 보상형 광고(Google Ad Manager)는 별도 승인 전까지 꺼져 있고, 테스트용 모의 플레이어는 별도 스위치로 제어해요.')) +
+        ' <a class="inline-link" href="#/admin/ads">' + esc(L('Banner ads settings', '배너 광고 설정')) + ' ' + ico('arrow-right', 14) + '</a></div>' +
+
+      '<div class="stat-grid">' +
+        statCard(L('Rewarded grants today', '오늘 보상 지급'), fmtNum(stt.grants_today || 0) + ' / ' + fmtNum(stt.members_today || 0) + ' ' + L('members', '명'), 'UTC ' + (d.today_date_utc || '')) +
+        statCard(L('Tokens granted today', '오늘 지급 토큰'), fmtNum(stt.tokens_granted_today || 0), L('bonus only valid that UTC day', '그 UTC 날짜에만 유효')) +
+        statCard(L('Attempts today', '오늘 시도'), fmtNum(stt.attempts_today || 0), L('closed early ', '중도 종료 ') + fmtNum(stt.aborted_today || 0) + ' · no-fill ' + fmtNum(stt.no_fill_today || 0) + ' · limit ' + fmtNum(stt.limit_reached_today || 0)) +
+        statCard(L('Total grants', '누적 지급'), fmtNum(stt.grants_total || 0), fmtNum(stt.tokens_granted_total || 0) + ' ' + L('tokens', '토큰')) +
+      '</div>' +
+
+      '<div class="card cv-rewarded-econ" data-cv-rewarded-economics="1" data-revenue-today="' + esc(eco.estimated_ad_revenue_today_usd || 0) + '" data-ai-cost-today="' + esc(eco.ai_api_cost_today_usd || 0) + '">' +
+        '<div class="card-head"><div><p class="eyebrow">' + esc(L('Estimated ad revenue vs AI API cost', '추정 광고 수익 vs AI API 비용')) + '</p><h2>' + esc(L('Revenue & cost comparison', '수익 · 비용 비교')) + '</h2></div>' +
+          C2.badge(L('Mock ads $0.00 · test-mode AI $0.00', '모의 광고 $0.00 · 테스트 AI $0.00'), 'info') + '</div>' +
+        '<div class="cv-econ-grid">' +
+          '<div class="cv-econ-cell" data-cv-econ="revenue-today"><span>' + esc(L('Est. ad revenue today', '오늘 추정 광고 수익')) + '</span><strong>' + usd(eco.estimated_ad_revenue_today_usd) + '</strong></div>' +
+          '<div class="cv-econ-cell" data-cv-econ="ai-cost-today"><span>' + esc(L('AI API cost today', '오늘 AI API 비용')) + '</span><strong>' + usd(eco.ai_api_cost_today_usd) + '</strong></div>' +
+          '<div class="cv-econ-cell" data-cv-econ="revenue-month"><span>' + esc(L('Est. ad revenue this month', '이번 달 추정 광고 수익')) + '</span><strong>' + usd(eco.estimated_ad_revenue_month_usd) + '</strong></div>' +
+          '<div class="cv-econ-cell" data-cv-econ="ai-cost-month"><span>' + esc(L('AI API cost this month', '이번 달 AI API 비용')) + '</span><strong>' + usd(eco.ai_api_cost_month_usd) + '</strong></div>' +
+          '<div class="cv-econ-cell" data-cv-econ="revenue-total"><span>' + esc(L('Est. ad revenue total', '누적 추정 광고 수익')) + '</span><strong>' + usd(eco.estimated_ad_revenue_total_usd) + '</strong></div>' +
+          '<div class="cv-econ-cell" data-cv-econ="net-today"><span>' + esc(L('Net today (rev − cost)', '오늘 순수익 (수익 − 비용)')) + '</span><strong>' + usd(eco.net_today_usd) + '</strong></div>' +
+        '</div>' +
+        '<p class="muted small">' + esc(eco.note || L('Mock rewarded ads earn $0.00 (no network ad is served) and test-mode AI costs $0.00 — both stay $0.00 until real ads / paid AI are approved.', '모의 보상형 광고는 수익 $0.00(실제 광고 송출 없음), 테스트 모드 AI 비용도 $0.00 — 실제 광고·유료 AI 승인 전까지 둘 다 $0.00이에요.')) + '</p>' +
+      '</div>' +
+
+      '<div class="card cv-caps-card"><div class="card-head"><div><p class="eyebrow">' + esc(L('Service-wide cost cap & emergency stop', '서비스 전체 비용 상한 · 긴급 중단')) + '</p><h2>' + esc(L('AI cost limit linked to the kill switch', 'AI 비용 한도 · 킬 스위치 연동')) + '</h2></div>' +
+        (cap.blocked ? C2.badge(L('BLOCKED — cap reached', '차단됨 — 상한 도달'), 'danger') : C2.badge(L('Within cap', '상한 이내'), 'ok')) + '</div>' +
+        '<div class="cv-cap-row"><span>' + esc(L('Daily', '일일')) + ' ' + usd(cap.daily_used) + ' / ' + usd(cap.daily_cap) + '</span><div class="meter meter-sm"><span class="meter-fill" style="width:' + dayPct.toFixed(1) + '%"></span></div></div>' +
+        '<div class="cv-cap-row"><span>' + esc(L('Monthly', '월간')) + ' ' + usd(cap.monthly_used) + ' / ' + usd(cap.monthly_cap) + '</span><div class="meter meter-sm"><span class="meter-fill" style="width:' + monPct.toFixed(1) + '%"></span></div></div>' +
+        '<p class="muted small">' + esc(L('While the cost cap is blocked, rewarded ad recovery is paused automatically. Pressing the Kill Switch (Overview tab) turns OFF rewarded_ads_enabled and rewarded_ads_mock_enabled together with every CreviBot switch.', '비용 상한에 걸리면 보상형 광고 회복도 자동으로 멈춰요. Overview 탭의 킬 스위치를 누르면 rewarded_ads_enabled와 rewarded_ads_mock_enabled가 다른 CreviBot 스위치와 함께 꺼져요.')) + '</p>' +
+        '<div class="btn-row"><button type="button" class="btn danger" data-action="cv-kill-switch">' + ico('octagon-alert', 15) + '<span>' + esc(L('Kill Switch — turn everything OFF', '킬 스위치 — 전부 끄기')) + '</span></button>' +
+          '<a class="btn small" href="#/admin/crevibot?tab=overview">' + esc(L('Open Overview', 'Overview 열기')) + '</a></div>' +
+      '</div>' +
+
+      '<form class="card form cv-rewarded-form" data-form="cv-rewarded-settings" novalidate>' +
+        '<div class="card-head"><div><p class="eyebrow">' + esc(L('Rewarded ad switches — all server enforced', '보상형 광고 스위치 — 서버에서 강제')) + '</p><h2>' + esc(L('Rewarded ad recovery settings', '보상형 광고 회복 설정')) + '</h2></div>' +
+          (mockMode ? C2.badge(L('Mock test mode', '모의 테스트 모드'), 'info') : (realReady ? C2.badge(L('Real rewarded ads ON', '실제 보상형 광고 ON'), 'ok') : C2.badge(L('Rewarded ads OFF', '보상형 광고 꺼짐'), 'neutral'))) + '</div>' +
+        '<fieldset class="fieldset cv-toggle-set"><legend>' + esc(L('Switches', '스위치')) + '</legend>' +
+          toggleRow('rewarded_ads_enabled', L('Real rewarded ads (Google Ad Manager)', '실제 보상형 광고 (Google Ad Manager)'), L('OFF until separate approval. Turning it ON requires provider = gam and an ad unit path — real network code is not wired yet.', '별도 승인 전까지 꺼짐. 켜려면 provider = gam과 광고 단위 경로가 필요해요 — 실제 네트워크 광고 코드는 아직 연결되지 않았어요.'), realOn) +
+          toggleRow('rewarded_ads_mock_enabled', L('Mock rewarded ad test mode', '모의 보상형 광고 테스트 모드'), L('Allows the built-in Mock Rewarded Ad player (test buttons: Earned / Close early / No-fill). Honest label: test mock ad · $0 real revenue.', '내장 모의 보상형 광고 플레이어를 허용해요(테스트 버튼: 보상 획득 / 중도 닫기 / 광고 없음). 정직 표시: 테스트용 모의 광고 · 실제 수익 $0.'), mockOn) +
+        '</fieldset>' +
+        '<div class="field-row">' +
+          '<label class="field grow"><span class="label">' + esc(L('Provider (reserved)', '제공자 (자리)')) + ' <code>rewarded_ad_provider</code></span>' +
+            '<select class="input" name="rewarded_ad_provider" id="cv-rewarded-provider">' +
+              '<option value="mock"' + (provider === 'mock' ? ' selected' : '') + '>mock — test player only</option>' +
+              '<option value="gam"' + (provider === 'gam' ? ' selected' : '') + '>gam — Google Ad Manager (future)</option>' +
+              '<option value="none"' + (provider === 'none' ? ' selected' : '') + '>none — disabled</option>' +
+            '</select></label>' +
+          '<label class="field grow"><span class="label">' + esc(L('GAM ad unit path (reserved, empty)', 'GAM 광고 단위 경로 (자리, 비어 있음)')) + ' <code>rewarded_ad_unit_path</code></span>' +
+            '<input class="input" name="rewarded_ad_unit_path" id="cv-rewarded-unit" type="text" maxlength="200" value="' + esc(s.rewarded_ad_unit_path || '') + '" placeholder="/12345678/crevia_rewarded_web"></label>' +
+        '</div>' +
+        '<div class="field-row">' +
+          '<label class="field grow"><span class="label">' + esc(L('Base daily tokens (member)', '기본 일일 한도 (회원 토큰)')) + ' <code>member_daily_tokens</code></span>' +
+            '<input class="input" name="member_daily_tokens" id="cv-rewarded-base" type="number" min="0" max="1000000" step="1000" value="' + esc(base) + '"></label>' +
+          '<label class="field grow"><span class="label">' + esc(L('Recovery percent (%)', '보상 비율 (%)')) + ' <code>rewarded_ad_recovery_pct</code></span>' +
+            '<input class="input" name="rewarded_ad_recovery_pct" id="cv-rewarded-pct" type="number" min="10" max="100" step="5" value="' + esc(pct) + '"></label>' +
+          '<label class="field grow"><span class="label">' + esc(L('Max rewards per day', '하루 최대 횟수')) + ' <code>rewarded_ad_daily_max</code></span>' +
+            '<input class="input" name="rewarded_ad_daily_max" id="cv-rewarded-max" type="number" min="0" max="5" step="1" value="' + esc(max) + '"></label>' +
+        '</div>' +
+        '<p class="help cv-rewarded-next" data-cv-rewarded-next="' + next + '">' + esc(L('Next reward per earned ad: +', '보상 획득 1회당 지급: +')) + ' <strong>' + esc(fmtNum(next)) + ' ' + esc(L('tokens', '토큰')) + '</strong> (' + esc(pct) + '% ' + esc(L('of the base daily limit; UTC day only, no carry-over; max', '× 기본 일일 한도; UTC 당일만, 이월 없음; 하루 최대 ')) + ' ' + esc(max) + ' ' + esc(L('per member).', '회).')) + '</p>' +
+        '<p class="help">' + esc(L('Saved through admin_rewarded_ad_update_settings() (is_admin() only) and recorded in admin_audit_logs. Range checks: percent 10–100, max 0–5, base 0–1,000,000.', 'admin_rewarded_ad_update_settings()(is_admin() 전용)로 저장되고 admin_audit_logs에 기록돼요. 범위 검사: 비율 10–100, 횟수 0–5, 기본 한도 0–1,000,000.')) + '</p>' +
+        '<div class="btn-row"><button class="btn primary" type="submit">' + esc(L('Save rewarded ad settings', '보상형 광고 설정 저장')) + '</button></div>' +
+      '</form>' +
+
+      '<div class="card">' +
+        '<div class="card-head"><div><p class="eyebrow">' + esc(L('Ledger · latest 50', '지급 내역 · 최근 50건')) + '</p><h2>' + esc(L('Rewarded ad grants & audit', '보상형 광고 지급 · 감사 기록')) + ' <span class="muted small">(' + recent.length + ')</span></h2></div>' + C2.badge(L('Server one-time key + unique (user, UTC date, seq)', '서버 1회용 키 + UNIQUE(회원, UTC 날짜, 순번)'), 'neutral') + '</div>' +
+        (recent.length
+          ? '<div class="table-wrap"><table class="audit-table cv-usage-table" data-cv-rewarded-grants="1"><thead><tr><th>' + esc(L('Time', '시각')) + '</th><th>' + esc(L('Member', '회원')) + '</th><th>' + esc(L('Status', '상태')) + '</th><th>' + esc(L('Tokens', '토큰')) + '</th><th>' + esc(L('Percent', '비율')) + '</th><th>' + esc(L('Provider', '제공자')) + '</th><th>Seq</th><th>' + esc(L('Est. revenue', '추정 수익')) + '</th><th>' + esc(L('Device hint', '기기 힌트')) + '</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
+          : '<p class="empty" data-cv-rewarded-empty="1">' + esc(L('No rewarded ad grants yet. In mock test mode an “earned” test run adds one row here (duplicate keys are rejected by the database).', '아직 보상형 광고 지급 내역이 없어요. 모의 테스트 모드에서 “보상 획득”을 실행하면 여기에 한 줄이 기록돼요(중복 키는 DB에서 거부).')) + '</p>') +
+      '</div>' +
+
+      '<div class="card">' +
+        '<div class="card-head"><div><p class="eyebrow">' + esc(L('Last 7 UTC days', '최근 7일 (UTC)')) + '</p><h2>' + esc(L('Daily rewarded ad summary', '일별 보상형 광고 요약')) + '</h2></div></div>' +
+        (daily.length
+          ? '<div class="table-wrap"><table class="audit-table cv-usage-table"><thead><tr><th>' + esc(L('UTC date', 'UTC 날짜')) + '</th><th>' + esc(L('Granted', '지급')) + '</th><th>' + esc(L('Tokens', '토큰')) + '</th><th>' + esc(L('Attempts', '시도')) + '</th><th>' + esc(L('Est. revenue', '추정 수익')) + '</th></tr></thead><tbody>' + dailyRows + '</tbody></table></div>'
+          : '<p class="empty">' + esc(L('No daily data yet.', '아직 일별 데이터가 없어요.')) + '</p>') +
+      '</div>' +
     '</div>';
   }
 
@@ -2059,7 +2398,7 @@
   };
 
   C2.actions['cv-kill-switch'] = async function () {
-    if (!window.confirm(L('Turn OFF every CreviBot switch now? (ai_chat_enabled, official_blog_ai_enabled, x_enabled, auto_publish_x, auto_publish_blog, autonomous_blog_enabled, autonomous_auto_publish · require_admin_approval back ON)', '모든 CreviBot 스위치를 지금 끌까요? (ai_chat_enabled, official_blog_ai_enabled, x_enabled, auto_publish_x, auto_publish_blog, autonomous_blog_enabled, autonomous_auto_publish · require_admin_approval 다시 켜짐)'))) return;
+    if (!window.confirm(L('Turn OFF every CreviBot switch now? (ai_chat_enabled, official_blog_ai_enabled, x_enabled, auto_publish_x, auto_publish_blog, autonomous_blog_enabled, autonomous_auto_publish, rewarded_ads_enabled, rewarded_ads_mock_enabled · require_admin_approval back ON)', '모든 CreviBot 스위치를 지금 끌까요? (ai_chat_enabled, official_blog_ai_enabled, x_enabled, auto_publish_x, auto_publish_blog, autonomous_blog_enabled, autonomous_auto_publish, rewarded_ads_enabled, rewarded_ads_mock_enabled · require_admin_approval 다시 켜짐)'))) return;
     var r = await st.sb.rpc('admin_ai_kill_switch');
     if (r.error) { C2.toast(C2.rpcErrMsg(r.error.message || ''), 'danger'); return; }
     C2.toast(L('Kill switch pressed — every CreviBot switch is OFF', '킬 스위치 작동 — 모든 CreviBot 스위치를 껐어요'));
@@ -2171,6 +2510,34 @@
     if (r.error) { C2.toast(C2.rpcErrMsg(r.error.message || ''), 'danger'); cva.flash = { kind: 'danger', text: C2.rpcErrMsg(r.error.message || '') }; await C2.render(); return; }
     C2.toast(L('CreviBot AI settings saved', 'CreviBot AI 설정을 저장했어요'));
     await reloadAdmin({ kind: 'ok', text: L('AI settings saved and audited.', 'AI 설정을 저장하고 감사 로그에 기록했어요.') });
+  };
+
+  C2.forms['cv-rewarded-settings'] = async function (form) {
+    var d = {
+      rewarded_ads_enabled: !!form.elements.rewarded_ads_enabled.checked,
+      rewarded_ads_mock_enabled: !!form.elements.rewarded_ads_mock_enabled.checked,
+      rewarded_ad_provider: String(form.elements.rewarded_ad_provider.value || 'mock'),
+      rewarded_ad_unit_path: String(form.elements.rewarded_ad_unit_path.value || '').trim(),
+      rewarded_ad_recovery_pct: parseInt(String(form.elements.rewarded_ad_recovery_pct.value || ''), 10),
+      rewarded_ad_daily_max: parseInt(String(form.elements.rewarded_ad_daily_max.value || ''), 10),
+      member_daily_tokens: parseInt(String(form.elements.member_daily_tokens.value || ''), 10)
+    };
+    if (isNaN(d.rewarded_ad_recovery_pct) || d.rewarded_ad_recovery_pct < 10 || d.rewarded_ad_recovery_pct > 100) { C2.toast(L('Recovery percent must be 10–100.', '보상 비율은 10–100 사이여야 해요.'), 'danger'); return; }
+    if (isNaN(d.rewarded_ad_daily_max) || d.rewarded_ad_daily_max < 0 || d.rewarded_ad_daily_max > 5) { C2.toast(L('Max rewards per day must be 0–5.', '하루 최대 횟수는 0–5 사이여야 해요.'), 'danger'); return; }
+    if (isNaN(d.member_daily_tokens) || d.member_daily_tokens < 0 || d.member_daily_tokens > 1000000) { C2.toast(L('Base daily tokens must be 0–1,000,000.', '기본 일일 한도는 0–1,000,000 사이여야 해요.'), 'danger'); return; }
+    var btn = form.querySelector('button[type=submit]');
+    if (btn) btn.disabled = true;
+    var r = await st.sb.rpc('admin_rewarded_ad_update_settings', { p_settings: d });
+    if (btn) btn.disabled = false;
+    if (r.error) {
+      var msg = C2.rpcErrMsg(r.error.message || '');
+      if (/real_rewarded_ads_not_configured/i.test(String(r.error.message || ''))) msg = L('Real rewarded ads need provider = gam + an ad unit path first. Real serving stays OFF until approved.', '실제 보상형 광고를 켜려면 먼저 provider = gam과 광고 단위 경로가 필요해요. 실제 송출은 승인 전까지 꺼져 있어요.');
+      C2.toast(msg, 'danger'); cva.flash = { kind: 'danger', text: msg }; await C2.render(); return;
+    }
+    cva.rewarded = (r.data && r.data.overview) ? r.data.overview : cva.rewarded;
+    var txt = L('Rewarded ad settings saved and audited.', '보상형 광고 설정을 저장하고 감사 로그에 기록했어요.');
+    C2.toast(txt);
+    await reloadAdmin({ kind: 'ok', text: txt });
   };
 
   C2.forms['cv-persona'] = async function (form) {
