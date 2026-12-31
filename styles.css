@@ -2334,6 +2334,7 @@ html[data-theme="dark"] .crv-room-page {
   --crv-line: rgba(155, 233, 205, .28);
   --crv-shadow: rgba(0, 0, 0, .45);
 }
+.crv-room-page .eyebrow { text-transform: none; }
 .crv-room-head { display: flex; flex-direction: column; gap: .25rem; }
 .crv-room-head-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .45rem; margin-bottom: .35rem; }
 .crv-room-badges { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
