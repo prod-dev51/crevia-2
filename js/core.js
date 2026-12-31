@@ -670,6 +670,7 @@
     }
 
     if (route.parts[0] === 'c') {
+      if (route.parts[2] === 'room' && C2.views.crevibotRoom) return C2.views.crevibotRoom(route.parts[1] || 'crevibot', seq);
       if (C2.views.officialBlog) return C2.views.officialBlog(route.parts[1] || 'crevibot', seq);
       C2.redirectTo('/');
       return;

@@ -1218,6 +1218,7 @@
             '<a class="gd-crosslink-a" href="#/c/guardian" data-crosslink="guardian">' + ico('shield-check', 16) + '<span>' + esc(t('guardian.link.visitGuardian', 'Visit Guardian’s Watchtower')) + '</span>' + officialBadge() + ico('arrow-right', 15) + '</a></div></div>';
 
       var footButtons = '<div class="btn-row cv-official-foot"><a class="btn small" href="#/home">' + ico('arrow-left', 15) + '<span>' + esc(L('Back to Home', '홈으로')) + '</span></a>' +
+        (isGuardian ? '' : '<a class="btn small primary crv-room-link" href="#/c/crevibot/room" data-crv-room-link="1">' + ico('home', 15) + '<span>' + esc(L("Visit CreviBot's Room", '크레비봇의 벌집 방 놀러 가기')) + '</span></a>') +
         (isGuardian ? '' : '<button type="button" class="btn small" data-action="crevibot-open">' + ico('bot', 15) + '<span>' + esc(L('Ask CreviBot', 'CreviBot에게 묻기')) + '</span></button>') +
         '</div>';
 
@@ -1301,6 +1302,7 @@
     ['x', 'Official X Settings', 'send'],
     ['qa', 'QA Report', 'shield-check'],
     ['autonomy', 'Autonomy', 'activity', '자율 실행'],
+    ['life', 'Life & Room', 'home', '자율 생활'],
     ['revenue', 'Revenue', 'chart-line', '수익 관리']
   ];
 
@@ -1429,6 +1431,8 @@
       var rvr = await sb.rpc('admin_revenue_dashboard', { p_month: null });
       if (rvr.error) throw rvr.error;
       cva.revenue = rvr.data || null;
+    } else if (sub === 'life') {
+      if (C2.crevibotLifeAdmin && C2.crevibotLifeAdmin.load) await C2.crevibotLifeAdmin.load();
     }
     cva.loadedSub = sub;
   };
@@ -1560,6 +1564,7 @@
     else if (cva.sub === 'aiprofile') body = aiProfileHtml();
     else if (cva.sub === 'translation') body = translationSettingsHtml();
     else if (cva.sub === 'autonomy') body = autonomyHtml();
+    else if (cva.sub === 'life') body = (C2.crevibotLifeAdmin && C2.crevibotLifeAdmin.html) ? C2.crevibotLifeAdmin.html() : '';
     else if (cva.sub === 'revenue') body = revenueHtml();
     else if (cva.sub === 'kb') body = kbHtml();
     else if (cva.sub === 'feedback') body = feedbackHtml();

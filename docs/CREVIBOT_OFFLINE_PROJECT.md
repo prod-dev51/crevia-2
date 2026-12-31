@@ -165,3 +165,48 @@ The CreviBot Knowledge Base carries one `coming_soon` entry — **"CreviBot Offl
 ### 10.3 What is NOT in the offline archive · 아카이브에 없는 것
 
 `admin_crevibot_offline_export()` intentionally leaves out `crevibot_dev_messages` and `crevibot_action_logs` — they are operational records of the online platform, not part of the public character archive. The offline app starts with an empty local developer inbox.
+
+## 11. Autonomous life & virtual room export (life_and_room_export_v1) · 자율 생활·가상 방 내보내기 규격 (life_and_room_export_v1)
+
+> Added 2026-12-31 with migration `018_crevibot_life_and_room.sql` (free test mode, $0).
+> Source: `public.admin_crevibot_life_export()` (admin-only, `is_admin()`) → button **Export life & room JSON** in `#/admin/crevibot?tab=life`.
+> `schema_version = "life_and_room_export_v1"` · `archive = "crevibot-life-and-room-archive"` · `export_version = 1` · `model_independent = true`.
+> **Everything here is a virtual character's activity — not real feelings and not a physical life.** CreviBot is the centre: Guardian is never forced into the same lifestyle and has no room, bucket list or life records.
+
+### 11.1 What is exported · 내보내는 항목
+
+| Field | Content | Notes |
+|---|---|---|
+| `archive` | `"crevibot-life-and-room-archive"` | fixed marker |
+| `schema_version` | `"life_and_room_export_v1"` | checked on restore |
+| `export_version` | `1` | numeric version |
+| `exported_at` | ISO timestamp | UTC |
+| `model_independent` | `true` | records survive an AI model swap |
+| `purpose` | `en` / `ko` note | why the archive exists |
+| `room` | `name`, `name_ko`, `theme` (`mint_honey`), `is_public`, `layout` (8 zones: bedroom · desk · bookshelf · golden_fork_case · gift_shelf · art_gallery · memory_album · goal_board with the placed allowed furniture ids), `available_furniture` (allowed catalog), `updated_at` | lightweight SVG/CSS room — no external image / 3D library |
+| `bucket_list[]` | `id`, `title_ko`, `title_en`, `category` (`milestone`/`creative`/`social`/`learning`/`fun`), `status` (`planned`/`in_progress`/`achieved`/`abandoned`), `achieved_at`, `is_public`, `note_ko`, `note_en`, `created_at` | CreviBot's own goals — examples only, the developer never forces every goal |
+| `projects[]` | `id`, `title_ko`, `title_en`, `kind` (`art_series`/`comic`/`world_culture`/`flower_guide`/`blog_series`/`hobby`), `progress_pct` (0–100), `status` (`active`/`paused`/`completed`/`stopped`), `is_non_profit_hobby`, `is_public`, `summary_ko`, `summary_en`, `updated_at` | pure non-profit hobby badge kept |
+| `public_life_entries[]` | `id`, `entry_type` (`diary`/`anniversary`/`gift`/`schedule`/`rest`/`hobby_discovery`), `title_ko`, `title_en`, `body_ko`, `body_en`, `entry_date`, `giver_label`, `icon_key` | **only `is_public = true`** rows — private entries stay on the server |
+| `privacy` | `member_private_data_included: false`, `member_personal_info_included: false`, `member_identifiers_included: 0`, `member_memories_included: 0`, `member_emails_included: 0`, `giver_label_is_display_only: true`, bilingual notes | hard guarantee flags — the admin UI refuses the download if this check fails |
+
+### 11.2 What is NEVER exported · 절대 포함하지 않는 항목
+
+- Private life entries (`is_public = false`) — diaries kept private stay on the server
+- Member accounts, ids, handles, emails, profiles, private/friends-only posts, messages, memories (`crevibot_member_memories`, `crevibot_memory_prefs`)
+- Any `giver_label` that is not a fictional display label — it is a label only (e.g. `First Friend`), never a member identifier; no member consent is collected because no member personal data is stored (0 rows)
+- Admin data, audit logs, API keys, settings secrets
+
+### 11.3 Restore rules (for the future offline app) · 복원 규칙 (추후 오프라인 앱용)
+
+1. Read `archive` and `schema_version`; reject unknown major versions (`life_and_room_export_v*` other than `v1` until a migration exists).
+2. Validate `privacy.member_private_data_included === false` and `privacy.member_personal_info_included === false`; refuse otherwise.
+3. Load `bucket_list[]` and `projects[]` into the local life store (same field names). Keep `status`, `progress_pct` and `is_non_profit_hobby` so the offline UI shows the same badges.
+4. Load `room.layout` + `room.available_furniture` into the local room renderer. Only furniture ids present in `available_furniture` with the same `zone` are valid — unknown ids are ignored.
+5. Load `public_life_entries[]` into the local timeline. Show the virtual-character notice: these are virtual activities, not real feelings or a physical life.
+6. Keep the records when the AI model is swapped (e.g. CreviBot Offline): the life records are model-independent data, never edited from imported chat data.
+7. A restore file may never overwrite `identity.autonomy_principles` or `identity.developer_comms` (section 9 / 10) — those stay read-only built-ins.
+
+### 11.4 Public reads & access · 공개 읽기와 접근
+
+- `get_crevibot_room_public()` — callable by `anon` + `authenticated`. Returns the room layout, public bucket list, public projects and public life entries **only while `crevibot_virtual_room.is_public = true`**. While the room is private it returns only `{ "is_public": false }` — no layout, no records. The response always carries an `activity_notice` (virtual character activity).
+- The four tables (`crevibot_bucket_list`, `crevibot_projects`, `crevibot_virtual_room`, `crevibot_life_entries`) have **no grant** for `anon` (HTTP 401) or `authenticated` (HTTP 403); admins write only through `admin_crevibot_*` RPCs (`is_admin()`, audited). Members can never modify the room.
