@@ -92,6 +92,9 @@
     suspendedNote: null,
     wizardDraft: null,
     wizardError: null,
+    wizardFile: null,
+    wizardFileError: null,
+    wizardAvatarPreview: null,
     requestError: null,
     requestNotice: null,
     supportFlash: null,
@@ -143,6 +146,52 @@
       if (x.protocol === 'https:' || x.protocol === 'http:') return x.href;
     } catch (e) { /* ignore */ }
     return null;
+  };
+
+  /* Strict absolute http(s) URL — unlike safeUrl it NEVER resolves a relative
+   * string ("abc" / "h") against the current page, so half-typed image URLs
+   * are rejected instead of being saved as a broken link. */
+  C2.strictHttpUrl = function (v) {
+    var s = String(v == null ? '' : v).trim();
+    if (!/^https?:\/\/[^\s]+$/i.test(s)) return null;
+    try {
+      var x = new URL(s);
+      if (x.protocol === 'https:' || x.protocol === 'http:') return x.href;
+    } catch (e) { /* ignore */ }
+    return null;
+  };
+
+  /* Avatar image upload rules — shared by the blog-creation wizard and
+   * Edit Home: PNG / JPG / JPEG / WebP / GIF, 5 MiB (5,242,880 bytes) max. */
+  C2.AVATAR_MAX_BYTES = 5242880;
+  C2.AVATAR_MIME = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+  C2.avatarFileMax = function () {
+    var q = (C2.state && C2.state.entitlements && C2.state.entitlements.per_account_quota_bytes) || 52428800;
+    return Math.min(q, C2.AVATAR_MAX_BYTES);
+  };
+  /* Normalise a picked File to a canonical MIME + extension. Android galleries
+   * sometimes report an empty type or the non-standard image/jpg, so the file
+   * extension is used as the fallback. Returns null when neither matches. */
+  C2.imageFileKind = function (file) {
+    var byExt = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif' };
+    var t = String((file && file.type) || '').toLowerCase().trim();
+    if (t === 'image/jpg' || t === 'image/pjpeg') t = 'image/jpeg';
+    if (C2.AVATAR_MIME.indexOf(t) >= 0) return { mime: t, ext: t === 'image/jpeg' ? 'jpg' : t.split('/')[1] };
+    var ext = String((file && file.name) || '').split('.').pop().toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (byExt[ext]) return { mime: byExt[ext], ext: ext === 'jpeg' ? 'jpg' : ext };
+    return null;
+  };
+  /* Read a picked image into a data URL for an instant local preview. */
+  C2.readImagePreview = function (file) {
+    return new Promise(function (resolve, reject) {
+      try {
+        var reader = new FileReader();
+        reader.onload = function () { resolve(String(reader.result || '')); };
+        reader.onerror = function () { reject(new Error('read_failed')); };
+        reader.onabort = function () { reject(new Error('read_aborted')); };
+        reader.readAsDataURL(file);
+      } catch (e) { reject(e); }
+    });
   };
 
   C2.fmtDate = function (iso, withTime) {
@@ -476,6 +525,7 @@
     st.isAdmin = false; st.entitlements = null; st.usage = null; st.tickets = [];
     st.adConfig = null;
     st.contextUserId = null; st.suspendedNote = null; st.wizardDraft = null; st.wizardError = null;
+    st.wizardFile = null; st.wizardFileError = null; st.wizardAvatarPreview = null;
     st.requestError = null; st.requestNotice = null; st.requestDraft = null; st.requestSubmitting = false;
     st.signupCheckedAt = 0;
     try { sessionStorage.removeItem('crevia2_req_draft'); } catch (e) { /* ignore */ }
@@ -1236,8 +1286,15 @@
         var prev = st.session && st.session.user && st.session.user.id;
         st.session = session;
         st.user = session.user;
-        if (prev !== session.user.id) st.contextUserId = null;
-        C2.requestRender();
+        // Only repaint when the signed-in account actually changed. A token
+        // refresh (fired whenever the tab becomes visible again after the
+        // Android gallery/camera picker or after ~1h) must NOT rebuild the
+        // page — doing so wiped in-progress forms and reset a chosen file
+        // input back to “No file selected”.
+        if (prev !== session.user.id) {
+          st.contextUserId = null;
+          C2.requestRender();
+        }
       }
     });
 

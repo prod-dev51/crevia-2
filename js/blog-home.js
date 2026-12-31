@@ -167,6 +167,7 @@
       bio: p.bio || '',
       default_avatar_key: C2.avatars ? C2.avatars.normalize(p.default_avatar_key) : 'bee-mint',
       avatar_url: p.avatar_url || '',
+      avatar_preview: '',
       cover_url: b.cover_url || '',
       theme_bg: BG_PRESETS.indexOf(b.theme_bg) >= 0 ? b.theme_bg : 'mint',
       theme_accent: ACCENT_PRESETS.indexOf(b.theme_accent) >= 0 ? b.theme_accent : 'mint',
@@ -227,11 +228,16 @@
   function editHomeBody(panel) {
     var d = panel.draft;
     var avatarChoices = C2.avatars ? C2.avatars.pickerHtml(d.default_avatar_key, { label: t('blog.avatar.label', 'Default avatar') }) : '';
+    function coverPresetLabel(p) {
+      if (p === 'auto') return t('blog.cover.auto', 'Auto');
+      var fallback = p.charAt(0).toUpperCase() + p.slice(1);
+      return t('blog.cover.' + p, fallback);
+    }
     var coverBtns = COVER_PRESETS.map(function (p) {
       var val = p === 'auto' ? '' : ('preset:' + p);
       var on = (d.cover_url || '') === val;
-      return '<button type="button" class="cover-swatch cover-swatch-' + esc(p) + (on ? ' is-selected' : '') + '" role="radio" aria-checked="' + on + '" data-action="blog-pick-cover" data-cover-preset="' + esc(p) + '" title="' + esc(p === 'auto' ? t('blog.cover.auto', 'Theme gradient') : p) + '">' +
-        '<span class="cover-swatch-dot" aria-hidden="true"></span><span class="cover-swatch-label">' + esc(p === 'auto' ? t('blog.cover.auto', 'Auto') : p.charAt(0).toUpperCase() + p.slice(1)) + '</span></button>';
+      return '<button type="button" class="cover-swatch cover-swatch-' + esc(p) + (on ? ' is-selected' : '') + '" role="radio" aria-checked="' + on + '" data-action="blog-pick-cover" data-cover-preset="' + esc(p) + '" title="' + esc(coverPresetLabel(p)) + '">' +
+        '<span class="cover-swatch-dot" aria-hidden="true"></span><span class="cover-swatch-label">' + esc(coverPresetLabel(p)) + '</span></button>';
     }).join('');
     var bgBtns = BG_PRESETS.map(function (b) {
       var on = d.theme_bg === b;
@@ -248,7 +254,10 @@
       return '<button type="button" class="seg-btn' + (on ? ' active' : '') + '" role="radio" aria-checked="' + on + '" data-action="blog-pick-view" data-view-mode="' + esc(m) + '" data-view-choice="' + esc(m) + '">' +
         ico(viewIcon(m), 16) + '<span>' + esc(viewLabel(m)) + '</span></button>';
     }).join('');
-    var hasCustom = !!d.avatar_url;
+    var hasCustom = !!(d.avatar_url || d.avatar_preview);
+    var avatarStateText = d.avatar_preview && !d.avatar_url
+      ? t('blog.avatar.previewUploading', 'Preview ready — uploading…')
+      : (hasCustom ? t('blog.avatar.currentCustom', 'Custom avatar in use') : t('blog.avatar.currentDefault', 'Using a default honeybee'));
 
     return '<form class="form blog-edit-form" data-form="blog-edit-home" novalidate>' +
       '<div class="edit-home-grid">' +
@@ -263,11 +272,15 @@
           '<fieldset class="blog-edit-section"><legend>' + esc(t('blog.edit.avatarSection', 'Avatar')) + '</legend>' +
             avatarChoices +
             '<div class="avatar-custom-row">' +
-              '<label class="btn small upload-btn" for="blog-avatar-file">' + ico('upload', 16) + '<span>' + esc(t('blog.avatar.upload', 'Upload custom avatar')) + '</span>' +
-                '<input class="sr-only" id="blog-avatar-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-change="blog-avatar-file"></label>' +
-              '<span class="avatar-custom-state" data-custom-avatar-state="' + (hasCustom ? 'custom' : 'default') + '">' + esc(hasCustom ? t('blog.avatar.currentCustom', 'Custom avatar in use') : t('blog.avatar.currentDefault', 'Using a default honeybee')) + '</span>' +
+              '<label class="btn small upload-btn file-btn-wrap" for="blog-avatar-file">' + ico('upload', 16) + '<span>' + esc(t('blog.avatar.chooseFile', 'Choose image')) + '</span>' +
+                '<input class="file-input-overlay" id="blog-avatar-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-change="blog-avatar-file" aria-label="' + esc(t('blog.avatar.chooseFile', 'Choose image')) + '"></label>' +
+              '<span class="avatar-file-name' + (hasCustom ? ' has-file' : '') + '" id="edit-avatar-file-name" data-edit-file-name="1" data-edit-file-state="' + (hasCustom ? 'file' : 'none') + '">' + esc(hasCustom ? t('blog.avatar.currentCustom', 'Custom avatar in use') : t('blog.avatar.fileNone', 'No file selected')) + '</span>' +
+              '<span class="avatar-custom-state" data-custom-avatar-state="' + (hasCustom ? 'custom' : 'default') + '">' + esc(avatarStateText) + '</span>' +
               (hasCustom ? '<button type="button" class="btn small danger-outline" data-action="blog-remove-avatar" id="blog-remove-avatar-btn">' + ico('trash-2', 16) + '<span>' + esc(t('blog.avatar.remove', 'Delete custom avatar')) + '</span></button>' : '') +
             '</div>' +
+            '<label class="field"><span class="label">' + esc(t('blog.avatar.urlLabel', 'Avatar image URL (https://…)')) + '</span>' +
+              '<input class="input" id="edit-avatar-url" name="avatar_url" type="url" maxlength="500" value="' + esc(d.avatar_url) + '" data-input="blog-edit-input" data-field="avatar_url" placeholder="' + esc(t('blog.avatar.urlPh', 'Paste an https:// image URL')) + '" autocomplete="off" inputmode="url"></label>' +
+            '<p class="help">' + esc(t('blog.avatar.fileOrUrl', 'Choosing a file uploads it and replaces the URL; typing a URL replaces the file.')) + '</p>' +
             '<p class="help">' + esc(t('blog.avatar.help', 'The 3 honeybee avatars are built in and use 0 bytes of storage. A custom upload wins; deleting it — or a broken image — restores your honeybee.')) + '</p>' +
             '<p class="help" id="edit-home-msg" role="status"></p>' +
           '</fieldset>' +
@@ -305,8 +318,18 @@
     var posts = (st.blogData && st.blogData.posts) || [];
     var profPreview = {
       display_name: p.display_name, handle: p.handle, country_code: p.country_code, country_status: p.country_status,
-      avatar_url: d.avatar_url || null, default_avatar_key: d.default_avatar_key
+      avatar_url: C2.strictHttpUrl(d.avatar_url) || null, default_avatar_key: d.default_avatar_key
     };
+    var previewAvatarHtml;
+    if (d.avatar_preview) {
+      previewAvatarHtml = '<span class="avatar avatar-resolved avatar-custom avatar-lg" data-avatar-kind="custom" data-avatar-key="' + esc(d.default_avatar_key || 'bee-mint') + '"><img src="' + esc(d.avatar_preview) + '" alt="" data-edit-preview-img="file"></span>';
+    } else {
+      previewAvatarHtml = C2.avatarHtml(profPreview, 'avatar-lg');
+      if (d.avatar_url && C2.strictHttpUrl(d.avatar_url)) {
+        var beeFb = (C2.avatars && C2.avatars.urlFor) ? C2.avatars.urlFor(d.default_avatar_key) : 'assets/avatars/bee-mint.svg';
+        previewAvatarHtml = previewAvatarHtml.replace('data-avatar-img="1"', 'data-avatar-img="1" data-edit-url-img="1" data-edit-bee="' + esc(beeFb) + '"');
+      }
+    }
     var bg = BG_PRESETS.indexOf(d.theme_bg) >= 0 ? d.theme_bg : 'mint';
     var accent = ACCENT_PRESETS.indexOf(d.theme_accent) >= 0 ? d.theme_accent : 'mint';
     var mode = VIEW_MODES.indexOf(d.default_view_mode) >= 0 ? d.default_view_mode : 'feed';
@@ -328,7 +351,7 @@
         return '<div class="card blog-feed-card"><h3>' + esc(po.title || '') + '</h3>' + (po.excerpt ? '<p class="post-excerpt">' + esc(po.excerpt) + '</p>' : '') + '</div>';
       }).join('') + '</div>';
     }
-    var coverSrc = d.cover_url ? C2.safeUrl(d.cover_url) : null;
+    var coverSrc = d.cover_url ? C2.strictHttpUrl(d.cover_url) : null;
     var cover = coverSrc
       ? '<div class="blog-cover public-cover cover-img-wrap"><img class="cover-img" src="' + esc(coverSrc) + '" alt="" data-cover-img="1" data-cover-bg="' + esc(bg) + '"></div>'
       : '<div class="blog-cover public-cover ' + api.coverGradientClass(d.cover_url, bg) + '" aria-hidden="true"></div>';
@@ -336,7 +359,7 @@
       '<div class="card public-card profile-card preview-card">' +
         cover +
         '<div class="public-body profile-body">' +
-          '<div class="profile-top">' + C2.avatarHtml(profPreview, 'avatar-lg') +
+          '<div class="profile-top">' + previewAvatarHtml +
             '<div class="profile-id">' +
               '<div class="title-row"><h1 class="preview-h1">' + esc(p.display_name || p.handle || '') + '</h1>' + (C2.country ? ' ' + C2.country.badge(p, { size: 'sm' }) : '') + '<span class="handle-pill">»' + esc(p.handle || '') + '</span></div>' +
               '<h2 class="profile-blog-name" data-preview-blog-name="1">' + esc(d.blog_name || t('blog.edit.untitled', 'Your blog')) + '</h2>' +
@@ -530,6 +553,15 @@
     var field = el.dataset.field || el.name;
     if (!field) return;
     panel.draft[field] = el.value;
+    if (field === 'avatar_url') {
+      var v = String(el.value || '').trim();
+      if (v) { panel.draft.avatar_preview = ''; panel.draft.avatar_file_name = ''; }
+      var msgEl = document.getElementById('edit-home-msg');
+      if (msgEl) {
+        if (v && !C2.strictHttpUrl(v)) { msgEl.textContent = t('blog.avatar.urlInvalid', 'Avatar URL must start with https://'); msgEl.className = 'help field-error-strong'; }
+        else { msgEl.textContent = ''; msgEl.className = 'help'; }
+      }
+    }
     api.refreshEditPreview();
   };
 
@@ -540,6 +572,8 @@
     if (!key) return;
     panel.draft.default_avatar_key = key;
     panel.draft.avatar_url = ''; // choosing a honeybee replaces any custom upload
+    panel.draft.avatar_preview = '';
+    panel.draft.avatar_file_name = '';
     api.paint();
   };
 
@@ -547,43 +581,76 @@
     var panel = st.blogPanel;
     if (!panel || panel.kind !== 'edit-home') return;
     panel.draft.avatar_url = '';
+    panel.draft.avatar_preview = '';
+    panel.draft.avatar_file_name = '';
     C2.toast(t('blog.avatar.removed', 'Custom avatar removed — your honeybee will be restored when you save.'));
     api.paint();
   };
+
+  function editMsg(txt, bad) {
+    var msgEl = document.getElementById('edit-home-msg');
+    if (msgEl) { msgEl.textContent = txt; msgEl.className = 'help' + (bad ? ' field-error-strong' : ''); }
+  }
 
   C2.actions['blog-avatar-file'] = async function (el) {
     var panel = st.blogPanel;
     if (!panel || panel.kind !== 'edit-home') return;
     var file = el.files && el.files[0];
     if (!file) return;
-    var msgEl = document.getElementById('edit-home-msg');
-    function msg(txt, bad) { if (msgEl) { msgEl.textContent = txt; msgEl.className = 'help' + (bad ? ' field-error-strong' : ''); } }
-    var quota = (st.entitlements && st.entitlements.per_account_quota_bytes) || 52428800;
-    var maxAvatar = Math.min(quota, 5242880);
+    var d = panel.draft;
+    var maxAvatar = C2.avatarFileMax();
+    var kind = C2.imageFileKind(file);
+    if (!kind) {
+      el.value = '';
+      return editMsg(t('blog.avatar.badType', 'Unsupported image format — use PNG, JPG, JPEG, WebP or GIF.'), true);
+    }
     if (file.size > maxAvatar) {
       el.value = '';
-      return msg(t('blog.avatar.tooLarge', 'That image is {size} — avatars can be at most {max}.', { size: C2.fmtBytes(file.size), max: C2.fmtBytes(maxAvatar) }), true);
+      return editMsg(t('blog.avatar.tooLarge', 'That image is {size} — avatars can be at most {max}.', { size: C2.fmtBytes(file.size), max: C2.fmtBytes(maxAvatar) }), true);
     }
-    msg(t('blog.avatar.uploading', 'Uploading…'), false);
+    // 1) Instant local preview (before any network round-trip)
+    var prevPreview = d.avatar_preview;
+    var prevUrl = d.avatar_url;
+    try {
+      var dataUrl = await C2.readImagePreview(file);
+      d.avatar_preview = dataUrl;
+      d.avatar_file_name = file.name;
+      d.avatar_url = ''; // the upload replaces any pasted URL
+      api.paint();
+      editMsg(t('blog.avatar.previewUploading', 'Preview ready — uploading…'), false);
+    } catch (e) {
+      return editMsg(t('blog.avatar.readFailed', 'Could not read this image. Please try another file.'), true);
+    }
+    // 2) Upload to the owner-folder bucket with a canonical MIME
     try {
       var chk = await st.sb.rpc('check_upload_allowed', { p_user_id: st.user.id, p_bytes: file.size, p_is_video: false });
       if (!chk.error && chk.data && chk.data.allowed === false) {
-        return msg(t('blog.avatar.blocked', 'Upload blocked: {reason}', { reason: chk.data.reason || 'not allowed' }), true);
+        d.avatar_preview = prevPreview || ''; d.avatar_url = prevUrl || '';
+        api.paint();
+        return editMsg(t('blog.avatar.blocked', 'Upload blocked: {reason}', { reason: chk.data.reason || 'not allowed' }), true);
       }
-      var ext = (file.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '') || 'png';
-      var path = st.user.id + '/avatar-' + Date.now() + '.' + ext;
-      var up = await st.sb.storage.from('crevia2-avatars').upload(path, file, { upsert: true, contentType: file.type || 'image/png', cacheControl: '3600' });
-      if (up.error) return msg(t('blog.avatar.uploadFailed', 'Avatar upload failed: {msg}', { msg: up.error.message || 'storage unavailable' }), true);
+      var path = st.user.id + '/avatar-' + Date.now() + '.' + kind.ext;
+      var up = await st.sb.storage.from('crevia2-avatars').upload(path, file, { upsert: true, contentType: kind.mime, cacheControl: '3600' });
+      if (up.error) {
+        d.avatar_preview = prevPreview || ''; d.avatar_url = prevUrl || '';
+        api.paint();
+        return editMsg(t('blog.avatar.uploadFailed', 'Avatar upload failed: {msg}', { msg: (up.error && up.error.message) || 'storage unavailable' }), true);
+      }
       var pub = st.sb.storage.from('crevia2-avatars').getPublicUrl(path);
       var url = (pub && pub.data && pub.data.publicUrl) || '';
-      if (!url) return msg(t('blog.avatar.uploadFailed', 'Avatar upload failed: {msg}', { msg: 'no public URL' }), true);
-      panel.draft.avatar_url = url;
+      if (!url) {
+        d.avatar_preview = prevPreview || ''; d.avatar_url = prevUrl || '';
+        api.paint();
+        return editMsg(t('blog.avatar.uploadFailed', 'Avatar upload failed: {msg}', { msg: 'no public URL' }), true);
+      }
+      d.avatar_url = url;
       C2.toast(t('blog.avatar.uploaded', 'Custom avatar ready — press Save to keep it.'));
       api.paint();
-      var m2 = document.getElementById('edit-home-msg');
-      if (m2) { m2.textContent = t('blog.avatar.uploaded', 'Custom avatar ready — press Save to keep it.'); m2.className = 'help'; }
+      editMsg(t('blog.avatar.uploaded', 'Custom avatar ready — press Save to keep it.'), false);
     } catch (e) {
-      msg(t('blog.avatar.uploadFailed', 'Avatar upload failed: {msg}', { msg: (e && e.message) || String(e) }), true);
+      d.avatar_preview = prevPreview || ''; d.avatar_url = prevUrl || '';
+      api.paint();
+      editMsg(t('blog.avatar.uploadFailed', 'Avatar upload failed: {msg}', { msg: (e && e.message) || String(e) }), true);
     }
   };
 
@@ -636,11 +703,15 @@
       C2.toast(msg, 'danger');
     }
     if (errEl) errEl.hidden = true;
+    if (d.avatar_preview && !d.avatar_url) return fail(t('blog.avatar.uploading', 'Uploading…'));
     if (!d.blog_name) return fail(t('blog.error.invalid_blog_name', 'Please enter a blog name (1–80 characters).'));
     if (d.intro.length > 160) return fail(t('blog.error.invalid_intro', 'Intro must be 160 characters or fewer.'));
     if (d.bio.length > 500) return fail(t('blog.error.invalid_bio', 'Bio must be 500 characters or fewer.'));
-    if (d.cover_url && !/^preset:(mint|honey|sky|lavender|dusk)$/.test(d.cover_url) && !C2.safeUrl(d.cover_url)) {
+    if (d.cover_url && !/^preset:(mint|honey|sky|lavender|dusk)$/.test(d.cover_url) && !C2.strictHttpUrl(d.cover_url)) {
       return fail(t('blog.error.invalid_cover_url', 'Cover must be a preset or an https:// image URL.'));
+    }
+    if (d.avatar_url && !C2.strictHttpUrl(d.avatar_url)) {
+      return fail(t('blog.error.invalid_avatar_url', 'Avatar URL must start with https://'));
     }
     var btn = form.querySelector('button[type=submit]');
     if (btn) { btn.disabled = true; btn.textContent = t('common.saving', 'Saving…'); }

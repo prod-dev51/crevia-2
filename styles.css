@@ -1165,6 +1165,15 @@ button.topic-pick.is-active { background: var(--accent-soft); color: var(--accen
 .avatar-custom-row { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; margin-top: .55rem; }
 .avatar-custom-state { font-size: .78rem; color: var(--muted); font-weight: 600; }
 .upload-btn { cursor: pointer; }
+/* File picker button: the real <input type=file> sits invisibly over the button so
+ * Android Chrome opens the gallery/camera sheet natively and the browser's own
+ * “No file selected” text is never shown — the chosen file name comes from state. */
+.file-btn-wrap { position: relative; overflow: hidden; }
+.file-btn-wrap .file-input-overlay { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; cursor: pointer; font-size: 0; border: 0; }
+.avatar-upload-row { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
+.avatar-file-name { font-size: .8rem; color: var(--muted); font-weight: 600; overflow-wrap: anywhere; }
+.avatar-file-name.has-file { color: var(--accent-ink, var(--text)); }
+.field-error-strong { color: var(--danger, #b42318); }
 
 /* ---- themed blog page ---- */
 .blog-page {

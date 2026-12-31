@@ -9,23 +9,74 @@
   var st = C2.state;
   function t(key, fallback, vars) { return window.C2_I18N.t(key, fallback, vars); }
 
-  var FREE_PERKS = [
-    ['50 MB', 'storage quota per account'],
-    ['20 MB', 'max video size per file'],
-    ['Light & dark', 'themes free for everyone'],
-    ['Basic analytics', 'visitor & post stats, free']
-  ];
-
-  function freePerksHtml() {
-    return '<div class="perk-grid">' + FREE_PERKS.map(function (p) {
-      return '<div class="perk"><strong>' + esc(p[0]) + '</strong><span>' + esc(p[1]) + '</span></div>';
-    }).join('') + '</div>';
-  }
-
   /* ---------------------------------------------------------- blog wizard */
 
   function slugFromHandle(h) {
     return String(h || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 32);
+  }
+
+  var FREE_PERKS = [
+    ['50 MB', 'storage quota per account', '50 MB', '계정당 저장 공간'],
+    ['20 MB', 'max video size per file', '20 MB', '동영상 파일당 최대 크기'],
+    ['Light & dark', 'themes free for everyone', '라이트·다크', '테마 모두 무료'],
+    ['Basic analytics', 'visitor & post stats, free', '기본 통계', '방문자·글 통계 무료']
+  ];
+
+  function freePerksHtml() {
+    return '<div class="perk-grid">' + FREE_PERKS.map(function (p) {
+      var ko = window.C2_I18N && window.C2_I18N.current === 'ko';
+      return '<div class="perk"><strong>' + esc(ko ? p[2] : p[0]) + '</strong><span>' + esc(ko ? p[3] : p[1]) + '</span></div>';
+    }).join('') + '</div>';
+  }
+
+  /* Selected avatar file lives in C2.state (st.wizardFile + st.wizardAvatarPreview),
+   * NOT only in the <input type="file"> DOM node. Any repaint (orientation change,
+   * auth event, route back/forward) rebuilds the input element and the browser
+   * shows “No file selected” again — but the chosen File stays here and is still
+   * uploaded when the form is submitted. */
+  function wizBeeSrc() {
+    var p = st.profile || {};
+    var key = p.default_avatar_key || 'bee-mint';
+    return (C2.avatars && C2.avatars.urlFor) ? C2.avatars.urlFor(key) : 'assets/avatars/bee-mint.svg';
+  }
+
+  function wizPreviewInner() {
+    if (st.wizardFile && st.wizardAvatarPreview) {
+      return '<img src="' + esc(st.wizardAvatarPreview) + '" alt="" data-wiz-preview-img="file">';
+    }
+    var d = st.wizardDraft || {};
+    var p = st.profile || {};
+    var u = C2.strictHttpUrl(d.avatar_url != null ? d.avatar_url : (p.avatar_url || ''));
+    if (u) {
+      return '<img src="' + esc(u) + '" alt="" data-wiz-url-img="1" data-wiz-bee="' + esc(wizBeeSrc()) + '">';
+    }
+    return '<img src="' + esc(wizBeeSrc()) + '" alt="">';
+  }
+
+  function wizFileRowText() {
+    if (!st.wizardFile) return t('wizard.avatarNoFile', 'No file selected');
+    return st.wizardFile.name + ' · ' + C2.fmtBytes(st.wizardFile.size);
+  }
+
+  function paintWizFileRow() {
+    var nameEl = document.getElementById('wiz-avatar-file-name');
+    var clearBtn = document.getElementById('wiz-avatar-clear');
+    if (nameEl) {
+      nameEl.textContent = wizFileRowText();
+      nameEl.setAttribute('data-wiz-file-state', st.wizardFile ? 'file' : 'none');
+      nameEl.className = 'avatar-file-name' + (st.wizardFile ? ' has-file' : '');
+    }
+    if (clearBtn) clearBtn.hidden = !st.wizardFile;
+  }
+
+  function paintWizPreview() {
+    var box = document.getElementById('wiz-avatar-preview');
+    if (box) box.innerHTML = wizPreviewInner();
+  }
+
+  function wizAvatarMsg(text, bad) {
+    var msg = document.getElementById('wiz-avatar-msg');
+    if (msg) { msg.textContent = text; msg.className = 'help' + (bad ? ' field-error-strong' : ''); }
   }
 
   C2.views.blogWizard = function (g) {
@@ -35,115 +86,233 @@
     var handle = d.handle != null ? d.handle : (p.handle || req.requested_handle || '');
     var display = d.display_name != null ? d.display_name : (p.display_name || req.display_name || '');
     var bio = d.bio != null ? d.bio : (p.bio || '');
-    var blogName = d.blog_name != null ? d.blog_name : (display ? display + '’s Blog' : '');
+    var blogName = d.blog_name != null ? d.blog_name : (display ? display + (window.C2_I18N && window.C2_I18N.current === 'ko' ? '의 블로그' : '’s Blog') : '');
     var slug = d.slug != null ? d.slug : slugFromHandle(handle);
     var tagline = d.tagline != null ? d.tagline : '';
     var desc = d.description != null ? d.description : '';
     var avatarUrl = d.avatar_url != null ? d.avatar_url : (p.avatar_url || '');
-    var err = st.wizardError;
-    var quota = (st.entitlements && st.entitlements.per_account_quota_bytes) || 52428800;
-    var maxAvatar = Math.min(quota, 5242880);
+    var err = st.wizardError || st.wizardFileError;
+    var maxAvatar = C2.avatarFileMax();
+    var fileMsg;
+    if (st.wizardFileError) fileMsg = st.wizardFileError;
+    else if (st.wizardFile) fileMsg = t('wizard.avatarReady', 'Preview ready: {name} ({size}). It uploads when you press “Create my blog”.', { name: st.wizardFile.name, size: C2.fmtBytes(st.wizardFile.size) });
+    else fileMsg = t('wizard.avatarHelp', 'Leave empty to use your default honeybee avatar (0 bytes of storage). Uploads are checked against your storage guardrails before sending.');
 
     var html = '<section class="stack narrow">' +
-      '<div class="card wizard-card">' +
-        '<div class="card-head"><div><p class="eyebrow">Approved · one last step</p><h1>Create your personal blog</h1></div>' + C2.badge('1 blog per account', 'info') + '</div>' +
-        '<p class="lede">Your account is approved. Set up your identity and blog details — you can only have one personal blog (enforced by the database), so choose your handle and URL carefully.</p>' +
-        '<ol class="steps" aria-label="Wizard steps"><li><span>1</span>Identity</li><li><span>2</span>Blog details</li><li><span>3</span>Avatar</li></ol>' +
-        (err ? C2.alertHtml('danger', err) : '') +
+      '<div class="card wizard-card" data-blog-wizard="1">' +
+        '<div class="card-head"><div><p class="eyebrow">' + esc(t('wizard.eyebrow', 'Approved · one last step')) + '</p><h1>' + esc(t('wizard.title', 'Create your personal blog')) + '</h1></div>' + C2.badge(t('wizard.badge', '1 blog per account'), 'info') + '</div>' +
+        '<p class="lede">' + esc(t('wizard.lede', 'Your account is approved. Set up your identity and blog details — you can only have one personal blog (enforced by the database), so choose your handle and URL carefully.')) + '</p>' +
+        '<ol class="steps" aria-label="' + esc(t('wizard.stepsAria', 'Wizard steps')) + '"><li><span>1</span>' + esc(t('wizard.step1', 'Identity')) + '</li><li><span>2</span>' + esc(t('wizard.step2', 'Blog details')) + '</li><li><span>3</span>' + esc(t('wizard.step3', 'Avatar')) + '</li></ol>' +
+        '<div id="wiz-error" role="alert"' + (err ? '' : ' hidden') + '>' + (err ? C2.alertHtml('danger', err) : '') + '</div>' +
         '<form class="form" data-form="create-blog" novalidate>' +
-          '<fieldset class="fieldset"><legend>1 · Identity &amp; profile</legend>' +
+          '<fieldset class="fieldset"><legend>' + esc(t('wizard.s1', '1 · Identity & profile')) + '</legend>' +
             '<div class="field-row">' +
-              '<label class="field grow"><span class="label">Handle</span>' +
+              '<label class="field grow"><span class="label">' + esc(t('wizard.handle', 'Handle')) + '</span>' +
                 '<span class="input-prefix"><span class="prefix">»</span><input class="input" id="wiz-handle" name="handle" type="text" maxlength="24" required value="' + esc(handle) + '" placeholder="mint_notes" autocomplete="off" autocapitalize="none" spellcheck="false" data-input="wiz-handle"></span>' +
-                '<span class="help">3–24 lowercase letters, numbers or underscores · public page <code id="wiz-url-preview">#/u/' + esc(handle || 'handle') + '</code></span>' +
+                '<span class="help">' + esc(t('wizard.handleHelp', '3–24 lowercase letters, numbers or underscores · public page')) + ' <code id="wiz-url-preview">#/u/' + esc(handle || 'handle') + '</code></span>' +
               '</label>' +
-              '<label class="field grow"><span class="label">Display name / nickname</span>' +
-                '<input class="input" id="wiz-display" name="display_name" type="text" maxlength="80" required value="' + esc(display) + '"></label>' +
+              '<label class="field grow"><span class="label">' + esc(t('wizard.display', 'Display name / nickname')) + '</span>' +
+                '<input class="input" id="wiz-display" name="display_name" type="text" maxlength="80" required value="' + esc(display) + '" data-input="wiz-draft"></label>' +
             '</div>' +
-            '<label class="field"><span class="label">Bio / intro <span class="muted">(<span id="wiz-bio-count">' + bio.length + '</span>/500)</span></span>' +
-              '<textarea class="input" id="wiz-bio" name="bio" rows="2" maxlength="500" placeholder="A sentence about you and what you write" data-input="wiz-bio-count">' + esc(bio) + '</textarea></label>' +
+            '<label class="field"><span class="label">' + esc(t('wizard.bio', 'Bio / intro')) + ' <span class="muted">(<span id="wiz-bio-count">' + bio.length + '</span>/500)</span></span>' +
+              '<textarea class="input" id="wiz-bio" name="bio" rows="2" maxlength="500" placeholder="' + esc(t('wizard.bioPh', 'A sentence about you and what you write')) + '" data-input="wiz-bio-count">' + esc(bio) + '</textarea></label>' +
           '</fieldset>' +
-          '<fieldset class="fieldset"><legend>2 · Blog details</legend>' +
+          '<fieldset class="fieldset"><legend>' + esc(t('wizard.s2', '2 · Blog details')) + '</legend>' +
             '<div class="field-row">' +
-              '<label class="field grow"><span class="label">Blog title</span>' +
-                '<input class="input" id="wiz-blog-name" name="blog_name" type="text" maxlength="80" required value="' + esc(blogName) + '" placeholder="Mint Notes"></label>' +
-              '<label class="field grow"><span class="label">Blog URL slug</span>' +
+              '<label class="field grow"><span class="label">' + esc(t('wizard.blogName', 'Blog title')) + '</span>' +
+                '<input class="input" id="wiz-blog-name" name="blog_name" type="text" maxlength="80" required value="' + esc(blogName) + '" placeholder="Mint Notes" data-input="wiz-draft"></label>' +
+              '<label class="field grow"><span class="label">' + esc(t('wizard.slug', 'Blog URL slug')) + '</span>' +
                 '<input class="input" id="wiz-slug" name="slug" type="text" maxlength="32" required value="' + esc(slug) + '" placeholder="mint-notes" autocomplete="off" autocapitalize="none" spellcheck="false" data-input="wiz-slug">' +
-                '<span class="help">3–32 lowercase letters, numbers or hyphens · must be unique</span></label>' +
+                '<span class="help">' + esc(t('wizard.slugHelp', '3–32 lowercase letters, numbers or hyphens · must be unique')) + '</span></label>' +
             '</div>' +
-            '<label class="field"><span class="label">Tagline <span class="muted">(optional · 160 max)</span></span>' +
-              '<input class="input" name="tagline" type="text" maxlength="160" value="' + esc(tagline) + '" placeholder="Short one-liner under the blog title"></label>' +
-            '<label class="field"><span class="label">Description <span class="muted">(optional · 1000 max)</span></span>' +
-              '<textarea class="input" name="description" rows="3" maxlength="1000" placeholder="What is this blog about?">' + esc(desc) + '</textarea></label>' +
+            '<label class="field"><span class="label">' + esc(t('wizard.tagline', 'Tagline')) + ' <span class="muted">(' + esc(t('wizard.optional160', 'optional · 160 max')) + ')</span></span>' +
+              '<input class="input" id="wiz-tagline" name="tagline" type="text" maxlength="160" value="' + esc(tagline) + '" placeholder="' + esc(t('wizard.taglinePh', 'Short one-liner under the blog title')) + '" data-input="wiz-draft"></label>' +
+            '<label class="field"><span class="label">' + esc(t('wizard.description', 'Description')) + ' <span class="muted">(' + esc(t('wizard.optional1000', 'optional · 1000 max')) + ')</span></span>' +
+              '<textarea class="input" id="wiz-description" name="description" rows="3" maxlength="1000" placeholder="' + esc(t('wizard.descriptionPh', 'What is this blog about?')) + '" data-input="wiz-draft">' + esc(desc) + '</textarea></label>' +
           '</fieldset>' +
-          '<fieldset class="fieldset"><legend>3 · Avatar <span class="muted">(optional)</span></legend>' +
+          '<fieldset class="fieldset"><legend>' + esc(t('wizard.s3', '3 · Avatar')) + ' <span class="muted">(' + esc(t('wizard.optional', 'optional')) + ')</span></legend>' +
             '<div class="avatar-picker">' +
-              '<span class="avatar avatar-lg avatar-resolved" id="wiz-avatar-preview">' + (avatarUrl && C2.safeUrl(avatarUrl) ? '<img src="' + esc(C2.safeUrl(avatarUrl)) + '" alt="">' : C2.avatarHtml({ display_name: display || handle, default_avatar_key: (p.default_avatar_key || 'bee-mint') }, '').replace(/^<span[^>]*>|<\/span>$/g, '')) + '</span>' +
+              '<span class="avatar avatar-lg avatar-resolved" id="wiz-avatar-preview">' + wizPreviewInner() + '</span>' +
               '<div class="avatar-controls">' +
-                '<label class="field"><span class="label">Upload an image <span class="muted">(PNG, JPG, WebP or GIF · max ' + esc(C2.fmtBytes(maxAvatar)) + ')</span></span>' +
-                  '<input class="input file-input" id="wiz-avatar-file" name="avatar_file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-change="wiz-avatar-file"></label>' +
-                '<label class="field"><span class="label">…or paste an image URL</span>' +
-                  '<input class="input" id="wiz-avatar-url" name="avatar_url" type="url" maxlength="500" value="' + esc(avatarUrl) + '" placeholder="https://…" data-input="wiz-avatar-url"></label>' +
+                '<div class="field"><span class="label">' + esc(t('wizard.uploadLabel', 'Upload an image')) + ' <span class="muted">(' + esc(t('wizard.uploadTypes', 'PNG, JPG, WebP or GIF · max {max}', { max: C2.fmtBytes(maxAvatar) })) + ')</span></span>' +
+                  '<div class="avatar-upload-row">' +
+                    '<label class="btn small upload-btn file-btn-wrap" for="wiz-avatar-file">' + C2.icon('upload', 16) + '<span>' + esc(t('wizard.chooseImage', 'Choose image')) + '</span>' +
+                      '<input class="file-input-overlay" id="wiz-avatar-file" name="avatar_file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-change="wiz-avatar-file" aria-label="' + esc(t('wizard.chooseImage', 'Choose image')) + '"></label>' +
+                    '<span class="avatar-file-name' + (st.wizardFile ? ' has-file' : '') + '" id="wiz-avatar-file-name" data-wiz-file-name="1" data-wiz-file-state="' + (st.wizardFile ? 'file' : 'none') + '">' + esc(wizFileRowText()) + '</span>' +
+                    '<button type="button" class="btn small" id="wiz-avatar-clear" data-action="wiz-avatar-file-clear"' + (st.wizardFile ? '' : ' hidden') + '>' + C2.icon('x', 14) + '<span>' + esc(t('wizard.removeFile', 'Remove')) + '</span></button>' +
+                  '</div>' +
+                '</div>' +
+                '<label class="field"><span class="label">' + esc(t('wizard.urlLabel', '…or paste an image URL')) + '</span>' +
+                  '<input class="input" id="wiz-avatar-url" name="avatar_url" type="url" maxlength="500" value="' + esc(avatarUrl) + '" placeholder="https://…" data-input="wiz-avatar-url" autocomplete="off" inputmode="url"></label>' +
               '</div>' +
             '</div>' +
-            '<p class="help" id="wiz-avatar-msg">Leave empty to use your default honeybee avatar (0 bytes of storage). Uploads are checked against your storage guardrails before sending.</p>' +
+            '<p class="help' + (st.wizardFileError ? ' field-error-strong' : '') + '" id="wiz-avatar-msg" role="status">' + esc(fileMsg) + '</p>' +
           '</fieldset>' +
-          '<div class="btn-row"><button class="btn primary" type="submit">Create my blog</button><span class="help">Profile + blog are saved to Supabase with RLS. Duplicate handles or slugs are rejected by unique constraints.</span></div>' +
+          '<div class="btn-row"><button class="btn primary" id="wiz-submit" type="submit">' + esc(t('wizard.submit', 'Create my blog')) + '</button><span class="help">' + esc(t('wizard.submitHelp', 'Profile + blog are saved to Supabase with RLS. Duplicate handles or slugs are rejected by unique constraints.')) + '</span></div>' +
         '</form>' +
       '</div>' +
-      '<div class="card soft-card"><h2 class="h3">Free for every member</h2>' + freePerksHtml() + '</div>' +
+      '<div class="card soft-card"><h2 class="h3">' + esc(t('wizard.freeTitle', 'Free for every member')) + '</h2>' + freePerksHtml() + '</div>' +
     '</section>';
     C2.setMain(html);
+  };
+
+  C2.actions['wiz-draft'] = function (el) {
+    var d = st.wizardDraft || (st.wizardDraft = {});
+    if (el.name) d[el.name] = el.value;
   };
 
   C2.actions['wiz-handle'] = function (el) {
     var v = String(el.value || '').toLowerCase().replace(/[^a-z0-9_]/g, '');
     if (v !== el.value) el.value = v;
+    var d = st.wizardDraft || (st.wizardDraft = {});
+    d.handle = v;
     var prev = document.getElementById('wiz-url-preview');
     if (prev) prev.textContent = '#/u/' + (v || 'handle');
     var slugEl = document.getElementById('wiz-slug');
-    if (slugEl && !slugEl.dataset.touched) slugEl.value = slugFromHandle(v);
+    if (slugEl && !slugEl.dataset.touched) { slugEl.value = slugFromHandle(v); d.slug = slugEl.value; }
   };
 
   C2.actions['wiz-slug'] = function (el) {
     el.dataset.touched = '1';
     var v = String(el.value || '').toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-');
     if (v !== el.value) el.value = v;
+    var d = st.wizardDraft || (st.wizardDraft = {});
+    d.slug = v;
   };
 
   C2.actions['wiz-bio-count'] = function (el) {
     var c = document.getElementById('wiz-bio-count');
     if (c) c.textContent = String(el.value || '').length;
+    var d = st.wizardDraft || (st.wizardDraft = {});
+    d.bio = el.value;
   };
 
   C2.actions['wiz-avatar-url'] = function (el) {
-    var box = document.getElementById('wiz-avatar-preview');
-    if (!box) return;
-    var u = C2.safeUrl(String(el.value || '').trim());
-    var display = (document.getElementById('wiz-display') || {}).value || '';
-    var handle = (document.getElementById('wiz-handle') || {}).value || '';
-    box.innerHTML = u ? '<img src="' + esc(u) + '" alt="">' : C2.avatarHtml({ display_name: display, default_avatar_key: (p.default_avatar_key || 'bee-mint') }, '').replace(/^<span[^>]*>|<\/span>$/g, '');
+    var d = st.wizardDraft || (st.wizardDraft = {});
+    d.avatar_url = el.value;
+    var v = String(el.value || '').trim();
+    // Typing an image URL takes over from a previously chosen file.
+    if (v && st.wizardFile) {
+      st.wizardFile = null; st.wizardAvatarPreview = null; st.wizardFileError = null;
+      var fi = document.getElementById('wiz-avatar-file');
+      if (fi) fi.value = '';
+      paintWizFileRow();
+    }
+    paintWizPreview();
+    if (!v) { wizAvatarMsg(t('wizard.avatarHelp', 'Leave empty to use your default honeybee avatar (0 bytes of storage). Uploads are checked against your storage guardrails before sending.'), false); return; }
+    if (C2.strictHttpUrl(v)) wizAvatarMsg(t('wizard.avatarUrlReady', 'Image URL ready — the preview loads from that address.'), false);
+    else wizAvatarMsg(t('wizard.err.url', 'Avatar URL must start with https://'), true);
   };
 
-  C2.actions['wiz-avatar-file'] = function (el) {
+  C2.actions['wiz-avatar-file'] = async function (el) {
     var file = el.files && el.files[0];
-    var msg = document.getElementById('wiz-avatar-msg');
-    var box = document.getElementById('wiz-avatar-preview');
     if (!file) return;
-    var quota = (st.entitlements && st.entitlements.per_account_quota_bytes) || 52428800;
-    var maxAvatar = Math.min(quota, 5242880);
-    if (file.size > maxAvatar) {
+    var maxAvatar = C2.avatarFileMax();
+    var kind = C2.imageFileKind(file);
+    if (!kind) {
+      st.wizardFile = null; st.wizardAvatarPreview = null;
+      st.wizardFileError = t('wizard.err.fileType', 'Unsupported image format — use PNG, JPG, JPEG, WebP or GIF.');
       el.value = '';
-      if (msg) { msg.textContent = 'That image is ' + C2.fmtBytes(file.size) + ' — avatars can be at most ' + C2.fmtBytes(maxAvatar) + '. Please pick a smaller one.'; msg.className = 'help field-error-strong'; }
+      paintWizFileRow(); paintWizPreview();
+      wizAvatarMsg(st.wizardFileError, true);
       return;
     }
-    if (msg) { msg.textContent = 'Selected: ' + file.name + ' (' + C2.fmtBytes(file.size) + '). It uploads when you press “Create my blog”.'; msg.className = 'help'; }
+    // Keep the File object in state — it survives any repaint and is what the
+    // submit handler uploads (never read back from the DOM input alone).
+    st.wizardFile = file;
+    st.wizardFileError = null;
+    paintWizFileRow();
+    wizAvatarMsg(t('wizard.avatarReading', 'Reading image…'), false);
     try {
-      var reader = new FileReader();
-      reader.onload = function () { if (box) box.innerHTML = '<img src="' + esc(String(reader.result)) + '" alt="Avatar preview">'; };
-      reader.readAsDataURL(file);
-    } catch (e) { /* ignore preview errors */ }
+      var dataUrl = await C2.readImagePreview(file);
+      if (st.wizardFile !== file) return;
+      st.wizardAvatarPreview = dataUrl;
+      paintWizPreview();
+      if (file.size > maxAvatar) {
+        st.wizardFileError = t('wizard.err.fileTooLarge', 'Avatar image is too large — max {max}.', { max: C2.fmtBytes(maxAvatar) });
+        wizAvatarMsg(t('wizard.avatarTooLarge', 'That image is {size} — avatars can be at most {max}. Please pick a smaller one.', { size: C2.fmtBytes(file.size), max: C2.fmtBytes(maxAvatar) }), true);
+      } else {
+        wizAvatarMsg(t('wizard.avatarReady', 'Preview ready: {name} ({size}). It uploads when you press “Create my blog”.', { name: file.name, size: C2.fmtBytes(file.size) }), false);
+      }
+    } catch (e) {
+      st.wizardFile = null; st.wizardAvatarPreview = null;
+      st.wizardFileError = t('wizard.err.fileRead', 'Could not read this image. Please try another file.');
+      paintWizFileRow(); paintWizPreview();
+      wizAvatarMsg(st.wizardFileError, true);
+    }
   };
+
+  C2.actions['wiz-avatar-file-clear'] = function () {
+    st.wizardFile = null; st.wizardAvatarPreview = null; st.wizardFileError = null;
+    var fi = document.getElementById('wiz-avatar-file');
+    if (fi) fi.value = '';
+    paintWizFileRow(); paintWizPreview();
+    wizAvatarMsg(t('wizard.avatarHelp', 'Leave empty to use your default honeybee avatar (0 bytes of storage). Uploads are checked against your storage guardrails before sending.'), false);
+  };
+
+  /* Broken URL preview → fall back to the honeybee and say so (capture phase
+   * so it also works for images rebuilt by any repaint). */
+  if (document && document.addEventListener && !C2._wizImgErrBound) {
+    C2._wizImgErrBound = true;
+    document.addEventListener('error', function (e) {
+      var img = e.target;
+      if (!img || img.tagName !== 'IMG') return;
+      if (img.getAttribute('data-wiz-url-img') === '1') {
+        img.removeAttribute('data-wiz-url-img');
+        var bee = img.getAttribute('data-wiz-bee');
+        if (bee) img.src = bee;
+        wizAvatarMsg(t('wizard.err.urlLoad', 'This image URL could not be loaded. Check the address or upload a file instead.'), true);
+      }
+      if (img.getAttribute('data-edit-url-img') === '1') {
+        img.removeAttribute('data-edit-url-img');
+        var bee2 = img.getAttribute('data-edit-bee');
+        if (bee2) img.src = bee2;
+        var msg = document.getElementById('edit-home-msg');
+        if (msg) { msg.textContent = t('blog.avatar.urlLoadFailed', 'This image URL could not be loaded. Check the address or upload a file instead.'); msg.className = 'help field-error-strong'; }
+      }
+    }, true);
+  }
+
+  function uploadBlockedReason(code) {
+    var map = {
+      account_not_active: ['account is not active', '계정이 활성 상태가 아니에요'],
+      uploads_locked: ['uploads are currently locked by an admin', '지금은 관리자가 업로드를 잠가 두었어요'],
+      account_quota_exceeded: ['your storage quota is full', '내 저장 공간이 가득 찼어요'],
+      global_free_tier_blocked: ['the shared free storage is nearly full', '공용 저장 공간이 거의 가득 찼어요'],
+      invalid_size: ['invalid file size', '파일 크기가 올바르지 않아요'],
+      not_authorized: ['not authorized', '권한이 없어요'],
+      profile_not_found: ['profile not found', '프로필을 찾을 수 없어요'],
+      plan_not_found: ['plan not found', '요금제 정보를 찾을 수 없어요']
+    };
+    var ko = window.C2_I18N && window.C2_I18N.current === 'ko';
+    var hit = map[code];
+    return hit ? (ko ? hit[1] : hit[0]) : String(code || (ko ? '허용되지 않음' : 'not allowed'));
+  }
+
+  function uploadErrorMessage(err) {
+    var raw = String((err && err.message) || err || '');
+    var ko = window.C2_I18N && window.C2_I18N.current === 'ko';
+    if (/bucket not found|not found/i.test(raw)) {
+      return ko ? '아바타 저장소(crevia2-avatars)를 찾을 수 없어요 — 잠시 후 다시 시도해 주세요.' : 'The avatar storage bucket (crevia2-avatars) could not be found — please try again shortly.';
+    }
+    if (/exceeded the maximum allowed size|payload too large|413/i.test(raw)) {
+      return ko ? '이미지가 5 MB 제한을 넘어요 — 더 작은 사진을 골라 주세요.' : 'The image is larger than the 5 MB limit — please pick a smaller photo.';
+    }
+    if (/mime type|invalid mime|not supported/i.test(raw)) {
+      return ko ? '저장소가 지원하지 않는 이미지 형식이에요 — PNG·JPG·JPEG·WebP·GIF만 가능해요.' : 'Storage does not accept this image format — use PNG, JPG, JPEG, WebP or GIF.';
+    }
+    if (/row-level security|not authorized|unauthorized|jwt|401|403/i.test(raw)) {
+      return ko ? '이 계정으로는 업로드할 권한이 없어요 — 다시 로그인한 뒤 시도해 주세요.' : 'You do not have permission to upload with this account — sign in again and retry.';
+    }
+    return raw || (ko ? '저장소를 사용할 수 없어요' : 'storage unavailable');
+  }
+
+  function wizShowError(msg, focusId) {
+    st.wizardError = msg;
+    var box = document.getElementById('wiz-error');
+    if (box) { box.innerHTML = C2.alertHtml('danger', msg); box.hidden = false; try { box.scrollIntoView({ block: 'center' }); } catch (e) { /* ignore */ } }
+    if (focusId) { var f = document.getElementById(focusId); if (f && f.focus) { try { f.focus({ preventScroll: true }); } catch (e2) { /* ignore */ } } }
+  }
 
   C2.forms['create-blog'] = async function (form) {
     var uid = st.user.id;
@@ -155,78 +324,98 @@
     var tagline = String(form.elements.tagline.value || '').trim();
     var description = String(form.elements.description.value || '').trim();
     var avatarUrlInput = String(form.elements.avatar_url.value || '').trim();
+    // The chosen File lives in state (survives repaints); fall back to the DOM
+    // input only when state is empty.
     var fileEl = document.getElementById('wiz-avatar-file');
-    var file = fileEl && fileEl.files && fileEl.files[0];
+    var file = st.wizardFile || (fileEl && fileEl.files && fileEl.files[0]) || null;
 
     st.wizardDraft = { handle: handle, display_name: display, bio: bio, blog_name: blogName, slug: slug, tagline: tagline, description: description, avatar_url: avatarUrlInput };
-    function fail(msg) { st.wizardError = msg; return C2.rerenderKeepScroll(); }
 
-    if (!/^[a-z0-9_]{3,24}$/.test(handle)) return fail('Handle must be 3–24 characters: lowercase letters, numbers or underscores.');
-    if (display.length < 1 || display.length > 80) return fail('Display name must be 1–80 characters.');
-    if (bio.length > 500) return fail('Bio must be 500 characters or fewer.');
-    if (blogName.length < 1 || blogName.length > 80) return fail('Blog title must be 1–80 characters.');
-    if (!/^[a-z0-9-]{3,32}$/.test(slug)) return fail('Blog URL slug must be 3–32 characters: lowercase letters, numbers or hyphens.');
-    if (tagline.length > 160) return fail('Tagline must be 160 characters or fewer.');
-    if (description.length > 1000) return fail('Description must be 1000 characters or fewer.');
-    var avatarUrl = avatarUrlInput ? C2.safeUrl(avatarUrlInput) : null;
-    if (avatarUrlInput && !avatarUrl) return fail('Avatar URL must start with https:// (or http:// for local development).');
+    function fail(msg, focusId) {
+      var btn = form.querySelector('button[type=submit]');
+      if (btn) { btn.disabled = false; btn.textContent = t('wizard.submit', 'Create my blog'); }
+      wizShowError(msg, focusId);
+      return;
+    }
+
+    var box = document.getElementById('wiz-error');
+    if (box) { box.hidden = true; box.innerHTML = ''; }
+
+    if (!/^[a-z0-9_]{3,24}$/.test(handle)) return fail(t('wizard.err.handle', 'Handle must be 3–24 characters: lowercase letters, numbers or underscores.'), 'wiz-handle');
+    if (display.length < 1 || display.length > 80) return fail(t('wizard.err.display', 'Display name must be 1–80 characters.'), 'wiz-display');
+    if (bio.length > 500) return fail(t('wizard.err.bio', 'Bio must be 500 characters or fewer.'), 'wiz-bio');
+    if (blogName.length < 1 || blogName.length > 80) return fail(t('wizard.err.blogName', 'Blog title must be 1–80 characters.'), 'wiz-blog-name');
+    if (!/^[a-z0-9-]{3,32}$/.test(slug)) return fail(t('wizard.err.slug', 'Blog URL slug must be 3–32 characters: lowercase letters, numbers or hyphens.'), 'wiz-slug');
+    if (tagline.length > 160) return fail(t('wizard.err.tagline', 'Tagline must be 160 characters or fewer.'), 'wiz-tagline');
+    if (description.length > 1000) return fail(t('wizard.err.description', 'Description must be 1000 characters or fewer.'), 'wiz-description');
+    var avatarUrl = avatarUrlInput ? C2.strictHttpUrl(avatarUrlInput) : null;
+    if (avatarUrlInput && !avatarUrl) return fail(t('wizard.err.url', 'Avatar URL must start with https://'), 'wiz-avatar-url');
+
+    var maxAvatar = C2.avatarFileMax();
+    var kind = null;
+    if (file) {
+      kind = C2.imageFileKind(file);
+      if (!kind) return fail(t('wizard.err.fileType', 'Unsupported image format — use PNG, JPG, JPEG, WebP or GIF.'), 'wiz-avatar-file');
+      if (file.size > maxAvatar) return fail(t('wizard.err.fileTooLarge', 'Avatar image is too large — max {max}.', { max: C2.fmtBytes(maxAvatar) }), 'wiz-avatar-file');
+    }
 
     var btn = form.querySelector('button[type=submit]');
-    btn.disabled = true; btn.textContent = 'Creating your blog…';
+    btn.disabled = true; btn.textContent = t('wizard.creating', 'Creating your blog…');
 
+    var uploadedPath = null;
     try {
-      if (file) {
-        var quota = (st.entitlements && st.entitlements.per_account_quota_bytes) || 52428800;
-        var maxAvatar = Math.min(quota, 5242880);
-        if (file.size > maxAvatar) { btn.disabled = false; btn.textContent = 'Create my blog'; return fail('Avatar image is too large — max ' + C2.fmtBytes(maxAvatar) + '.'); }
+      if (file && kind) {
         var chk = await st.sb.rpc('check_upload_allowed', { p_user_id: uid, p_bytes: file.size, p_is_video: false });
         if (!chk.error && chk.data && chk.data.allowed === false) {
-          btn.disabled = false; btn.textContent = 'Create my blog';
-          return fail('Upload blocked by storage guardrails: ' + (chk.data.reason || 'not allowed') + '.');
+          return fail(t('wizard.err.uploadBlocked', 'Upload blocked by storage guardrails: {reason}.', { reason: uploadBlockedReason(chk.data.reason) }), 'wiz-avatar-file');
         }
-        var ext = (file.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '') || 'png';
-        var path = uid + '/avatar-' + Date.now() + '.' + ext;
-        var up = await st.sb.storage.from('crevia2-avatars').upload(path, file, { upsert: true, contentType: file.type || 'image/png', cacheControl: '3600' });
+        var path = uid + '/avatar-' + Date.now() + '.' + kind.ext;
+        var up = await st.sb.storage.from('crevia2-avatars').upload(path, file, { upsert: true, contentType: kind.mime, cacheControl: '3600' });
         if (up.error) {
-          btn.disabled = false; btn.textContent = 'Create my blog';
-          return fail('Avatar upload failed: ' + (up.error.message || 'storage unavailable') + '. The crevia2-avatars bucket needs the Phase 1 patch applied — paste an image URL or leave the avatar empty, then try again.');
+          return fail(t('wizard.err.uploadFailed', 'Avatar upload failed: {msg}', { msg: uploadErrorMessage(up.error) }), 'wiz-avatar-file');
         }
+        uploadedPath = path;
         var pub = st.sb.storage.from('crevia2-avatars').getPublicUrl(path);
         avatarUrl = (pub && pub.data && pub.data.publicUrl) || avatarUrl;
+        if (!avatarUrl) return fail(t('wizard.err.uploadFailed', 'Avatar upload failed: {msg}', { msg: 'no public URL' }), 'wiz-avatar-file');
       }
 
-      // 1) Profile (handle unique, bio/avatar validated by DB constraints)
-      var profUp = await st.sb.from('profiles').update({
-        handle: handle, display_name: display, bio: bio || null, avatar_url: avatarUrl || null
-      }).eq('id', uid).select('id,handle').single();
-      if (profUp.error) {
-        btn.disabled = false; btn.textContent = 'Create my blog';
-        var pe = profUp.error;
-        if (pe.code === '23505') return fail('That handle is already taken — try another.');
-        if (pe.code === '23514') return fail('That handle or bio doesn’t match the allowed format.');
-        return fail('Could not save your profile: ' + C2.rpcErrMsg(pe.message));
-      }
-
-      // 2) Blog (owner_id UNIQUE = 1 blog per account; slug UNIQUE)
+      // 1) Blog (owner_id UNIQUE = 1 blog per account; slug UNIQUE). Created
+      //    before the profile update so a taken slug never leaves a half-saved
+      //    profile (and the uploaded avatar is cleaned up on failure below).
       var ins = await st.sb.from('blogs').insert({
         owner_id: uid, name: blogName, slug: slug, tagline: tagline || null, description: description || null
       }).select('id,slug').single();
       if (ins.error) {
-        btn.disabled = false; btn.textContent = 'Create my blog';
+        if (uploadedPath) { try { await st.sb.storage.from('crevia2-avatars').remove([uploadedPath]); } catch (e0) { /* ignore */ } }
         var be = ins.error;
-        if (be.code === '23505') return fail('That blog URL slug is already taken — pick a different slug and try again.');
-        if (be.code === '42501' || /row-level security/i.test(be.message || '')) return fail('The server blocked blog creation (your profile must be active). Try refreshing your status.');
-        return fail('Could not create your blog: ' + C2.rpcErrMsg(be.message));
+        if (be.code === '23505') return fail(t('wizard.err.slugTaken', 'That blog URL slug is already taken — pick a different slug and try again.'), 'wiz-slug');
+        if (be.code === '42501' || /row-level security/i.test(be.message || '')) return fail(t('wizard.err.blogBlocked', 'The server blocked blog creation (your profile must be active). Try refreshing your status.'));
+        return fail(t('wizard.err.blogCreate', 'Could not create your blog: {msg}', { msg: C2.rpcErrMsg(be.message) }));
+      }
+
+      // 2) Profile (handle unique, bio/avatar validated by DB constraints)
+      var profUp = await st.sb.from('profiles').update({
+        handle: handle, display_name: display, bio: bio || null, avatar_url: avatarUrl || null
+      }).eq('id', uid).select('id,handle').single();
+      if (profUp.error) {
+        if (uploadedPath) { try { await st.sb.storage.from('crevia2-avatars').remove([uploadedPath]); } catch (e1) { /* ignore */ } }
+        try { await st.sb.from('blogs').delete().eq('id', ins.data.id); } catch (e2) { /* ignore */ }
+        var pe = profUp.error;
+        if (pe.code === '23505') return fail(t('wizard.err.handleTaken', 'That handle is already taken — try another.'), 'wiz-handle');
+        if (pe.code === '23514') return fail(t('wizard.err.handleFormat', 'That handle or bio doesn’t match the allowed format.'), 'wiz-handle');
+        return fail(t('wizard.err.profileSave', 'Could not save your profile: {msg}', { msg: C2.rpcErrMsg(pe.message) }));
       }
 
       st.wizardDraft = null; st.wizardError = null;
-      C2.toast('Your blog is live!');
+      st.wizardFile = null; st.wizardFileError = null; st.wizardAvatarPreview = null;
+      C2.toast(t('wizard.liveToast', 'Your blog is live!'));
       await C2.loadContext();
       C2.go('/u/' + encodeURIComponent(handle));
       await C2.render();
     } catch (e) {
-      btn.disabled = false; btn.textContent = 'Create my blog';
-      return fail('Something went wrong: ' + (e && e.message ? e.message : e));
+      if (uploadedPath) { try { await st.sb.storage.from('crevia2-avatars').remove([uploadedPath]); } catch (e3) { /* ignore */ } }
+      return fail(t('wizard.err.generic', 'Something went wrong: {msg}', { msg: (e && e.message ? e.message : e) }));
     }
   };
 

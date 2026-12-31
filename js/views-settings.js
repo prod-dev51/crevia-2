@@ -334,18 +334,18 @@
         return { title: t('country.settings.title'), html: countryBlockHtml(p) };
 
       case 'edit-profile':
-        return { title: 'Edit profile', html:
+        return { title: t('settings.sheet.editProfileTitle', 'Edit profile'), html:
           '<form class="form" data-form="edit-profile" novalidate>' +
             '<div class="avatar-picker"><span class="avatar-preview" id="edit-profile-avatar">' + C2.avatarHtml(p, 'avatar-lg') + '</span>' +
-            '<p class="help">Your default honeybee avatar is built in (0 bytes of storage). To change it — or upload a custom avatar — open My Blog → Edit Home. You can also paste an https image URL below.</p></div>' +
-            '<label class="field"><span class="label">Nickname / display name</span><input class="input" name="display_name" type="text" maxlength="80" required value="' + esc(p.display_name || '') + '"></label>' +
-            '<label class="field"><span class="label">Bio <span class="muted">(500 max)</span></span><textarea class="input" name="bio" rows="3" maxlength="500">' + esc(p.bio || '') + '</textarea></label>' +
-            '<label class="field"><span class="label">Avatar URL <span class="muted">(https://…)</span></span><input class="input" name="avatar_url" type="url" maxlength="500" value="' + esc(p.avatar_url || '') + '" placeholder="https://…"></label>' +
+            '<p class="help">' + esc(t('settings.sheet.editProfileNote', 'Your default honeybee avatar is built in (0 bytes of storage). To change it — or upload a custom avatar — open My Blog → Edit Home. You can also paste an https image URL below.')) + '</p></div>' +
+            '<label class="field"><span class="label">' + esc(t('settings.sheet.nickname', 'Nickname / display name')) + '</span><input class="input" name="display_name" type="text" maxlength="80" required value="' + esc(p.display_name || '') + '"></label>' +
+            '<label class="field"><span class="label">' + esc(t('settings.sheet.bio', 'Bio')) + ' <span class="muted">(500)</span></span><textarea class="input" name="bio" rows="3" maxlength="500">' + esc(p.bio || '') + '</textarea></label>' +
+            '<label class="field"><span class="label">' + esc(t('settings.sheet.avatarUrl', 'Avatar URL')) + ' <span class="muted">(https://…)</span></span><input class="input" id="edit-profile-avatar-url" name="avatar_url" type="url" maxlength="500" value="' + esc(p.avatar_url || '') + '" placeholder="https://…" data-input="edit-profile-avatar-url" autocomplete="off" inputmode="url"></label>' +
             '<p class="field-error" id="edit-profile-error" role="alert" hidden></p>' +
-            '<div class="btn-row"><button class="btn primary" type="submit">Save profile</button><button class="btn" type="button" data-action="sheet-close">Cancel</button></div>' +
+            '<div class="btn-row"><button class="btn primary" type="submit">' + esc(t('settings.sheet.saveProfile', 'Save profile')) + '</button><button class="btn" type="button" data-action="sheet-close">' + esc(t('settings.sheet.cancel', 'Cancel')) + '</button></div>' +
           '</form>' +
           '<div class="country-readonly-inline"><p class="label">' + esc(t('country.settings.current')) + '</p>' + countrySummaryHtml(p) +
-            '<p class="help">' + esc(t('country.settings.readonly')) + '</p></div>' }; 
+            '<p class="help">' + esc(t('country.settings.readonly')) + '</p></div>' };
 
       case 'security':
         return { title: 'Login & security', html:
@@ -361,24 +361,24 @@
 
       case 'blog':
         if (st.blog) {
-          return { title: 'Blog management', html:
+          return { title: t('settings.sheet.blogMgmtTitle', 'Blog management'), html:
             '<dl class="kv stacked">' +
-              '<div><dt>Blog title</dt><dd>' + esc(st.blog.name) + '</dd></div>' +
-              '<div><dt>Handle</dt><dd>»' + esc(p.handle || '') + '</dd></div>' +
-              '<div><dt>Slug</dt><dd><code>' + esc(st.blog.slug) + '</code></dd></div>' +
-              '<div><dt>Public page</dt><dd><a href="#/u/' + encodeURIComponent(p.handle || '') + '">#/u/' + esc(p.handle || '') + '</a></dd></div>' +
-              '<div><dt>Visibility</dt><dd>' + C2.badge(st.blog.is_public ? 'Public' : 'Private', st.blog.is_public ? 'ok' : 'neutral') + '</dd></div>' +
+              '<div><dt>' + esc(t('settings.sheet.blogTitle', 'Blog title')) + '</dt><dd>' + esc(st.blog.name) + '</dd></div>' +
+              '<div><dt>' + esc(t('settings.sheet.handle', 'Handle')) + '</dt><dd>»' + esc(p.handle || '') + '</dd></div>' +
+              '<div><dt>' + esc(t('settings.sheet.slug', 'Slug')) + '</dt><dd><code>' + esc(st.blog.slug) + '</code></dd></div>' +
+              '<div><dt>' + esc(t('settings.sheet.publicPage', 'Public page')) + '</dt><dd><a href="#/u/' + encodeURIComponent(p.handle || '') + '">#/u/' + esc(p.handle || '') + '</a></dd></div>' +
+              '<div><dt>' + esc(t('settings.sheet.visibility', 'Visibility')) + '</dt><dd>' + C2.badge(st.blog.is_public ? t('settings.sheet.public', 'Public') : t('settings.sheet.private', 'Private'), st.blog.is_public ? 'ok' : 'neutral') + '</dd></div>' +
               '<div><dt>' + esc(t('country.settings.current')) + '</dt><dd>' + countrySummaryHtml(p) + '</dd></div>' +
             '</dl>' +
-            '<p class="help">One personal blog per account — enforced by the database (unique owner). Editing blog title and tagline arrives with the Phase 2 editor.</p>' +
-            '<div class="btn-row"><a class="btn primary" href="#/u/' + encodeURIComponent(p.handle || '') + '" data-action="sheet-close">Open my public blog</a>' +
-            '<a class="btn" href="#/settings?panel=edit-profile" data-action="sheet-close">Edit profile</a></div>' +
+            '<p class="help">' + esc(t('settings.sheet.blogMgmtHelp', 'One personal blog per account — enforced by the database. You can edit the blog name, intro, avatar and cover from My Blog → Edit Home.')) + '</p>' +
+            '<div class="btn-row"><a class="btn primary" href="#/u/' + encodeURIComponent(p.handle || '') + '" data-action="sheet-close">' + esc(t('settings.sheet.openPublicBlog', 'Open my public blog')) + '</a>' +
+            '<a class="btn" href="#/settings?panel=edit-profile" data-action="sheet-close">' + esc(t('settings.sheet.editProfileBtn', 'Edit profile')) + '</a></div>' +
             countryBlockHtml(p) }; 
         }
-        return { title: 'Blog management', html:
-          '<p class="muted">You don’t have a personal blog yet.</p>' +
-          '<p class="help">One personal blog per account — set up your handle, blog title and avatar in a couple of steps.</p>' +
-          '<div class="btn-row"><button type="button" class="btn primary" data-action="go" data-path="/create-blog">Set up my blog</button></div>' };
+        return { title: t('settings.sheet.blogMgmtTitle', 'Blog management'), html:
+          '<p class="muted">' + esc(t('settings.sheet.blogNoBlog', 'You don’t have a personal blog yet.')) + '</p>' +
+          '<p class="help">' + esc(t('settings.sheet.blogNoBlogHelp', 'One personal blog per account — set up your handle, blog title and avatar in a couple of steps.')) + '</p>' +
+          '<div class="btn-row"><button type="button" class="btn primary" data-action="go" data-path="/create-blog">' + esc(t('settings.sheet.setUpBlog', 'Set up my blog')) + '</button></div>' };
 
       case 'storage': {
         var quota = usage.quota_bytes || (st.entitlements && st.entitlements.per_account_quota_bytes) || 52428800;
@@ -698,6 +698,22 @@
     await C2.rerenderKeepScroll();
   };
 
+  C2.actions['edit-profile-avatar-url'] = function (el) {
+    var box = document.getElementById('edit-profile-avatar');
+    if (!box) return;
+    var p = st.profile || {};
+    var v = String(el.value || '').trim();
+    var u = C2.strictHttpUrl(v);
+    if (v && !u) {
+      var err = document.getElementById('edit-profile-error');
+      if (err) { err.textContent = t('blog.avatar.urlInvalid', 'Avatar URL must start with https://'); err.hidden = false; }
+    } else {
+      var err2 = document.getElementById('edit-profile-error');
+      if (err2) err2.hidden = true;
+    }
+    box.innerHTML = C2.avatarHtml({ display_name: p.display_name, default_avatar_key: p.default_avatar_key, avatar_url: u || '' }, 'avatar-lg');
+  };
+
   C2.forms['edit-profile'] = async function (form) {
     var p = st.profile || {};
     var display = String(form.elements.display_name.value || '').trim();
@@ -705,19 +721,19 @@
     var avatarInput = String(form.elements.avatar_url.value || '').trim();
     var err = document.getElementById('edit-profile-error');
     function fail(m) { if (err) { err.textContent = m; err.hidden = false; } }
-    if (display.length < 1 || display.length > 80) return fail('Display name must be 1–80 characters.');
-    if (bio.length > 500) return fail('Bio must be 500 characters or fewer.');
-    var avatarUrl = avatarInput ? C2.safeUrl(avatarInput) : null;
-    if (avatarInput && !avatarUrl) return fail('Avatar URL must start with https://');
+    if (display.length < 1 || display.length > 80) return fail(t('settings.sheet.errDisplay', 'Display name must be 1–80 characters.'));
+    if (bio.length > 500) return fail(t('settings.sheet.errBio', 'Bio must be 500 characters or fewer.'));
+    var avatarUrl = avatarInput ? C2.strictHttpUrl(avatarInput) : null;
+    if (avatarInput && !avatarUrl) return fail(t('blog.error.invalid_avatar_url', 'Avatar URL must start with https://'));
     var btn = form.querySelector('button[type=submit]');
-    btn.disabled = true; btn.textContent = 'Saving…';
+    btn.disabled = true; btn.textContent = t('settings.sheet.saving', 'Saving…');
     var res = await st.sb.from('profiles').update({
       display_name: display, bio: bio || null, avatar_url: avatarUrl || null
     }).eq('id', st.user.id).select('id,display_name').single();
-    btn.disabled = false; btn.textContent = 'Save profile';
+    btn.disabled = false; btn.textContent = t('settings.sheet.saveProfile', 'Save profile');
     if (res.error) return fail(C2.rpcErrMsg(res.error.message));
     st.settings.sheet = null;
-    C2.toast('Profile updated');
+    C2.toast(t('settings.sheet.profileUpdated', 'Profile updated'));
     await C2.loadContext();
     await C2.rerenderKeepScroll();
   };
