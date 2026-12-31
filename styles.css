@@ -2542,3 +2542,54 @@ html[data-theme="dark"] .cv-sp-immutable-box { background: color-mix(in srgb, #f
   .cv-panel-modelhosting .cv-sp-table td::before { content: attr(data-label); display: inline-block; min-width: 5rem; vertical-align: top; font-weight: 700; color: var(--muted); margin-right: .35rem; }
   .cv-mh-card .btn-row { flex-wrap: wrap; }
 }
+
+/* ============================================================================
+ * 023 · Full archive backup & restore v2 (admin → Model & Hosting)
+ * ========================================================================== */
+.cv-av2-wrap { display: flex; flex-direction: column; gap: 1rem; }
+.cv-av2-legend { display: flex; flex-wrap: wrap; gap: .6rem 1.2rem; align-items: center; padding: .55rem .8rem; border: 1px dashed var(--line); border-radius: var(--radius-sm); background: var(--surface); }
+.cv-av2-legend > span { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
+.cv-av2-card { display: flex; flex-direction: column; gap: .8rem; }
+.cv-av2-card .card-head { flex-wrap: wrap; gap: .5rem; align-items: flex-start; }
+.cv-av2-stats { margin: .1rem 0; }
+.cv-av2-controls { display: flex; flex-direction: column; gap: .7rem; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: .75rem .85rem; background: var(--surface); }
+.cv-av2-block h4 { margin: 0 0 .4rem; font-size: .92rem; display: flex; align-items: center; gap: .35rem; }
+.cv-av2-secs { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: .25rem .8rem; margin-bottom: .35rem; }
+.cv-av2-sec { margin: 0; }
+.cv-av2-sec code { font-size: .7rem; opacity: .75; }
+.cv-av2-file { padding: .35rem; font-size: .8rem; max-width: 100%; }
+.cv-av2-loaded { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; margin-top: .45rem; }
+.cv-av2-actions { flex-wrap: wrap; gap: .4rem; }
+.cv-av2-restore-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .8rem; padding-top: .55rem; border-top: 1px dashed var(--line); }
+.cv-av2-restore-row .checkbox-row { flex: 1 1 280px; margin: 0; }
+.cv-av2-simsec { min-width: 190px; flex: 0 1 230px; }
+.cv-av2-result { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: .6rem .8rem; background: var(--surface-2); font-size: .86rem; }
+.cv-av2-result p { margin: .15rem 0; }
+.cv-av2-result-ok { border-color: rgba(16, 185, 129, .45); }
+.cv-av2-result-warn { border-color: rgba(245, 158, 11, .5); }
+.cv-av2-result-danger { border-color: rgba(239, 68, 68, .5); }
+.cv-av2-res-list { margin: .3rem 0 0; padding-left: 1.1rem; display: flex; flex-direction: column; gap: .18rem; }
+.cv-av2-res-list code { word-break: break-all; }
+.cv-av2-ok { color: #0f9d6e; font-weight: 600; }
+.cv-av2-bad { color: #c92a2a; font-weight: 600; }
+.cv-av2-archives .table-wrap { overflow-x: auto; }
+.cv-av2-m .badge, .cv-av2-m { white-space: nowrap; }
+.cv-av2-tomb { border: 1px dashed var(--line); border-radius: var(--radius-sm); padding: .6rem .8rem; background: var(--surface); }
+.cv-av2-tomb .card-head { flex-wrap: wrap; gap: .4rem; align-items: center; }
+.cv-av2-tomb h4 { margin: 0; }
+.cv-av2-tomb-list { margin: .35rem 0 0; padding-left: 1.1rem; font-size: .78rem; display: flex; flex-direction: column; gap: .15rem; }
+.cv-av2-tomb-list code { font-size: .72rem; }
+.cv-av2-loaded-badge { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .3rem; }
+
+@media (max-width: 760px) {
+  .cv-av2-secs { grid-template-columns: 1fr; }
+  .cv-av2-actions .btn, .cv-av2-restore-row .btn { flex: 1 1 100%; justify-content: center; }
+  .cv-av2-restore-row .checkbox-row { flex-basis: 100%; }
+  .cv-av2-simsec { flex-basis: 100%; max-width: 100%; }
+  .cv-panel-modelhosting .cv-av2-table thead { display: none; }
+  .cv-panel-modelhosting .cv-av2-table, .cv-panel-modelhosting .cv-av2-table tbody, .cv-panel-modelhosting .cv-av2-table tr, .cv-panel-modelhosting .cv-av2-table td { display: block; width: 100%; }
+  .cv-panel-modelhosting .cv-av2-table tr { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: .5rem .6rem; margin: .5rem 0; background: var(--surface); }
+  .cv-panel-modelhosting .cv-av2-table td { border: 0; padding: .16rem 0; white-space: normal; word-break: break-word; }
+  .cv-panel-modelhosting .cv-av2-table td::before { content: attr(data-label); display: inline-block; min-width: 4.6rem; vertical-align: top; font-weight: 700; color: var(--muted); margin-right: .35rem; }
+  .cv-av2-result { overflow-wrap: anywhere; }
+}

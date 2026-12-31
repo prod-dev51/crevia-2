@@ -237,3 +237,73 @@ The CreviBot Knowledge Base carries one `coming_soon` entry — **"CreviBot Offl
 - Excluded always: member emails, member account ids, private messages, private memories (`crevibot_member_memories`), private posts, auth credentials, API keys/secrets, member feedback & usage.
 - Restore (`admin_ai_model_restore_identity(ai_key, archive_id | archive, apply)`): dry-run by default → `matches` per section / `all_match`; `apply=true` restores the identity row, the profile memory log and the 018 sections (bucket list · projects · life entries · virtual room). **The knowledge base is never overwritten by restore** (keeps `crevibot_kb` 150 / `crevibot_kb_revisions` 347). Creative archive restore is not implemented (kept read-only).
 - Relationship with the older `life_and_room_export_v1` (§11): that one is a local life/room export for the offline app; `ai_identity_archive_v1` is the full identity+memory+life DB snapshot for model swaps and backup. Both are model-independent and exclude private member data.
+
+---
+
+## 13. Full archive backup & restore v2 (023) · 전체 아카이브 백업·복원 보완 (023)
+
+### 13.1 Schema `ai_identity_archive_v2` — 7 sections
+`admin_ai_archive_export_v2(ai_key, p_sections text[], p_include_member_memories boolean)` builds a model-independent archive from the live DB. Every section is hashed (`section_checksums[section] = SHA-256(canonical JSON)`) and the whole archive is hashed (`payload_checksum = SHA-256(archive without payload_checksum/section_checksums)`). Canonical JSON = `jsonb::text` with trailing decimal zeros normalized so a browser JSON round-trip never changes the hash.
+
+| Section (`sections.<name>`) | DB source | Notes |
+| --- | --- | --- |
+| `identity` | `crevibot_identity` (or `official_ai_identities` for guardian) · `ai_expression_policy` · profile display bits · `core` summary | handle/display/avatar, identity_json (values, personality, fixed preferences), expression policy, `core` keys incl. `first_friend` and `expression_policy_sha256` |
+| `knowledge_base` | `crevibot_kb` (150) + `crevibot_kb_revisions` (347) | full rows + every revision snapshot; `kb_rows_hash`, `kb_revisions_hash` |
+| `creative_works` | `crevibot_creative_items` (author_ai) · `crevibot_life_entries` (diaries, CreviBot) · `posts` written by the official AI account · `media_uploads` metadata only | **binary image/media files are NOT included** — metadata + storage path + `binary_included: false` |
+| `member_memories_and_friends` | `crevibot_member_memories` (consent-based) · `friendships` (official AI edges) · tombstone hashes | memories keyed by `member_ref_hash = SHA-256(member UUID)` only — no email/raw UUID/`user_id`; tombstoned members filtered out; friendships by `friend_ref_hash` |
+| `projects_and_bucket_list` | `crevibot_projects` · `crevibot_bucket_list` | CreviBot DB rows (guardian: empty + note) |
+| `virtual_room_and_items` | `crevibot_virtual_room` (layout_json zones, available_furniture, `items[]` ids) | CreviBot only; guardian room lives offline |
+| `history_and_relations` | `ai_profile_memory_log` · `ai_profile_change_history` (summary fields) · `ai_autonomy_config` (non-secret settings) · `ai_model_assignments` (non-secret config, read-only info) | never overwritten from archive restore for model assignment |
+
+`excluded[]` always lists: member emails, raw account UUIDs, passwords/auth credentials, auth tokens, API keys/secrets, service-role keys, private messages & DM, IP addresses, payment/billing data, member feedback/usage, storage binary files, admin audit details.
+
+### 13.2 Deletion tombstones — `ai_archive_deletion_tombstones`
+- Columns: `id`, `member_ref_hash` (SHA-256 of member UUID, CHECK `^[0-9a-f]{64}$`), `ai_key`, `requested_at`, `requested_by`, `request_source` (`admin` · `member_self` · `delete_trigger`), `reason`, `purged_from_archives_count`, `purged_live_rows`. Unique `(member_ref_hash, ai_key)`. Admin-only table (anon 401 / member 403 / admin direct GET 403 by revoked grant; read via `admin_ai_archive_overview`).
+- `request_member_memory_deletion_for_archives(p_member_id, p_ai_key, p_reason)` (admin) → ① deletes the member's live `crevibot_member_memories` ② scrubs the member's memory + friendship entries from **every stored v2 archive** and re-hashes them ③ records a tombstone.
+- `member_request_memory_deletion(p_ai_key, p_reason)` (member, `auth.uid()` only) → the same flow for oneself (source `member_self`).
+- Trigger `crevibot_member_memories_tombstone_tg` (AFTER DELETE) records a tombstone (`delete_trigger`) when a memory row is deleted directly; internal archive restore sets `app.archive_restore = 'on'` so restore deletions never create tombstones.
+- Restore (`admin_ai_archive_restore_v2`) filters target memories/friendships whose `member_ref_hash`/`friend_ref_hash` is tombstoned (`tombstone_skipped_memories`, `tombstone_compliant`) → **a deleted member's memories never come back**, even from an older archive payload.
+
+### 13.3 RPCs (all admin-only unless noted)
+| RPC | Purpose |
+| --- | --- |
+| `admin_ai_archive_export_v2(p_ai_key, p_sections, p_include_member_memories)` | builds + stores a v2 export, returns archive JSON, checksums, summary, real `elapsed_ms`, `paid_api_calls: 0` |
+| `admin_ai_archive_verify(p_archive_id, p_payload)` | schema / sections / SHA-256 recompute / missing-section / forbidden PII scan; stores a `verify` row |
+| `admin_ai_archive_restore_v2(p_ai_key, p_archive_payload, p_archive_id, p_sections, p_dry_run, p_simulate_failure_section)` | pre-flight verify → (apply) auto `pre_restore_snapshot` → atomic section restore in a subtransaction → on any error/`p_simulate_failure_section` rolls back **everything** and re-checks the DB against the snapshot (`rollback_verified`); dry-run returns per-section diff only |
+| `admin_ai_model_consistency_check(p_ai_key, p_before_snapshot_id, p_after_snapshot_id)` | compares identity core · expression policy · KB rows/revisions hashes · projects/bucket · room · creative works · history · memories + tombstone compliance → `consistent`, `score/100`, `diffs[]` |
+| `admin_ai_archive_record_encrypted(p_ai_key, p_encryption_meta, p_summary, p_payload_checksum, p_section_checksums)` | registers metadata of a locally-encrypted backup (`is_encrypted = true`, `archive = NULL`); whitelisted fields only — key/passphrase fields rejected (`encryption_meta_must_not_contain_key_material`) and DB CHECK `ai_identity_archives_encryption_meta_safe` blocks them too |
+| `admin_ai_archive_overview(p_ai_key)` | admin UI feed: recent archive rows (never the payload body), tombstone summary, live counts, measurement legend |
+| `request_member_memory_deletion_for_archives(...)` | admin deletion request (above) |
+| `member_request_memory_deletion(p_ai_key, p_reason)` | member self-service deletion (auth.uid only) |
+
+### 13.4 Restore order & failure rollback
+Restore order inside the subtransaction: `knowledge_base` → `creative_works` → `projects_and_bucket_list` → `virtual_room_and_items` → `member_memories_and_friends` (tombstone-filtered) → `history_and_relations` → `identity`.
+- `app.archive_restore = 'on'` (transaction-local GUC) keeps the KB revision trigger and `set_updated_at` inert so the snapshot is restored **exactly** (150 KB / 347 revisions, original `updated_at`).
+- `p_simulate_failure_section` accepts section names and short aliases (`projects` → `projects_and_bucket_list`, `kb`, `memories`, `room`, `history`…). The exception is caught, the subtransaction rolled back, the post-check rebuilds the live state and compares per-section SHA-256 with the snapshot (`rollback_verified`), and a `restore` record (`restore_status = failed_rolled_back`, `rollback_snapshot_id`, error) is kept.
+- Verify failure (tampered / missing section / PII) → `status: verify_failed`, no snapshot change, DB untouched (`db_changed: false`).
+- After a successful restore the function rebuilds the live state and records `sections_verified` (`matches_target`) + `tombstone_skipped_memories`.
+
+### 13.5 Integrity + forbidden PII scan
+`admin_ai_archive_verify` checks: schema (v1 archives → clean `legacy_v1_archive` refusal; v1 remains restorable via 022), `ai_key`, `sections_included` vs present sections (`missing_section`, `unexpected_section`), each section SHA-256 (`checksum_mismatch`, `checksum_missing`), payload checksum, and a structured PII/secret scan over the payload text: email addresses, password fields/assignments (`password` · `passwd` · `pwd`), `service_role` fields/keys, `api_key` fields/tokens (`sk-…`, `sbp_…`, `sb_secret_…`), JWT tokens (`eyJ…`). KB prose words like "password" alone are not flagged — only structured secret patterns.
+
+### 13.6 Local encryption — `js/archive-crypto.js` (`window.C2ArchiveCrypto`)
+- Browser Web Crypto only ($0, zero external libraries): **AES-GCM-256** + **PBKDF2-SHA256 · 210,000 iterations** · 16-byte random salt · 12-byte IV. Envelope `.crevia-archive.enc.json`: `format: crevia-archive-enc-v1`, `alg`, `kdf`, `iterations`, `salt_b64`, `iv_b64`, `ciphertext_b64`, `ciphertext_bytes`, `ciphertext_sha256`.
+- Flow: Export → local encrypt → download `.crevia-archive.enc.json` → register metadata only → later upload → local decrypt (wrong passphrase → decryption failure) → `admin_ai_archive_verify(p_payload)` → dry-run diff → restore.
+- The passphrase/key **never** leaves the browser: not sent, not stored in the DB (`encryption_meta` has no key fields), not logged. Encrypted DB rows hold `archive = NULL`.
+- Round-trip verified cross-runtime: Python `cryptography` AES-GCM/PBKDF2 envelope decrypted & restored by the same RPC, and the browser flow is exercised in the Playwright UI test.
+
+### 13.7 Measurement honesty — `measurement_type`
+- `ai_identity_archives.measurement_type` and `ai_model_usage_logs.measurement_type` (`real_measured` | `mock_simulated`, enforced by CHECK + trigger on usage logs: `is_mock → mock_simulated`).
+- **real_measured**: archive SHA-256 hashes, row counts, restore diff counts, `elapsed_ms`, consistency hash comparisons.
+- **mock_simulated**: model inference benchmark scores, token counts, estimated cost — never mixed into real values; the check result carries `measurement_breakdown`.
+- UI shows `실측 · Real measured` vs `모의 · Mock simulated` badges everywhere.
+
+### 13.8 Model license re-check — DeepSeek-R1-Distill-Qwen-7B (2027-01-01)
+Repo `LICENSE` = MIT (Copyright (c) 2023 DeepSeek); model card §7 = MIT for code + weights with base Qwen2.5-Math-7B originally Apache 2.0 → `license_verified = true`, `license_checked_at = 2027-01-01`; redistribution must keep both the MIT notice and the Apache 2.0 notice. See `docs/AI_MODEL_LICENSES.md` (now includes a redistribution/attribution column).
+
+### 13.9 Test-mode limits
+- No external model or paid API is called anywhere in 023 ($0). Model benchmark numbers in the catalog UI stay `mock_simulated`.
+- Binary media (drawn images / uploads) are archived as metadata only; a restore never uploads files.
+- `posts` / creative items / memories restore only rows that exist in the archive; members deleted from `profiles` cannot have their archived memories re-linked (hash → profile lookup skips them).
+- Guardian has no DB rows for projects/bucket/life/room/virtual room; those sections export empty with a note and accept restore once rows exist.
+- Model swap (`ai_model_assignments`) is captured read-only in `history_and_relations`; restore never modifies the active model config.

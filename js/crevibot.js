@@ -1329,7 +1329,7 @@
     ['revenue', 'Revenue', 'chart-line', '수익 관리']
   ];
 
-  var cva = C2.crevibotAdmin = { sub: 'overview', data: null, kb: [], kbEdit: null, kbHistory: null, queue: [], feedback: null, qa: [], flash: null, error: null, loadedSub: null, identity: null, systemPrompt: '', rewarded: null, aiProfiles: null, translation: null, autonomy: null, revenue: null, selfProfile: null, modelHosting: null,
+  var cva = C2.crevibotAdmin = { sub: 'overview', data: null, kb: [], kbEdit: null, kbHistory: null, queue: [], feedback: null, qa: [], flash: null, error: null, loadedSub: null, identity: null, systemPrompt: '', rewarded: null, aiProfiles: null, translation: null, autonomy: null, revenue: null, selfProfile: null, modelHosting: null, archiveV2: null, av2State: {}, av2Result: {},
     resident: { topics: [], creatives: [], exportInfo: null, loaded: false, dev: { messages: [], summary: {}, replyTo: null }, actionLogs: [] } };
 
   var AUTO_TOPICS = [
@@ -1462,6 +1462,8 @@
       var mhr = await sb.rpc('admin_ai_model_overview');
       if (mhr.error) throw mhr.error;
       cva.modelHosting = mhr.data || null;
+      var avr = await sb.rpc('admin_ai_archive_overview', { p_ai_key: null });
+      cva.archiveV2 = avr.error ? null : (avr.data || null);
     } else if (sub === 'life') {
       if (C2.crevibotLifeAdmin && C2.crevibotLifeAdmin.load) await C2.crevibotLifeAdmin.load();
     }
@@ -3195,6 +3197,7 @@
 
     return '<div class="tab-panel cv-panel-modelhosting" data-cv-panel="modelhosting" data-cv-admin-modelhosting="1">' + intro +
       (order.length ? order.map(function (k) { return modelHostingAiCard(ais[k], d); }).join('') : '<p class="empty">' + esc(L('No model assignment rows found. Apply migration 022 first.', '모델 설정 행이 없어요. 먼저 022 마이그레이션을 적용해 주세요.')) + '</p>') +
+      archiveV2Html() +
       policyBox + licCard + '</div>';
   }
 
@@ -3322,6 +3325,520 @@
     var txt = L('Restore applied — restored sections: ', '복원 적용 — 복원된 섹션: ') + (secs.length ? secs.join(', ') : L('none (already identical)', '없음 (이미 동일)'));
     C2.toast(txt);
     await reloadAdmin({ kind: 'ok', text: txt });
+  };
+
+  /* ===========================================================================
+   * 023 · Full archive backup & restore v2 (전체 아카이브 백업·복원 보완)
+   *   admin_ai_archive_export_v2 / record_encrypted / verify / restore_v2 /
+   *   model_consistency_check / overview · local Web Crypto AES-GCM-256 ($0)
+   * =========================================================================== */
+
+  var AV2_SECTIONS = [
+    ['identity', '정체성·표현 정책', 'Identity & expression policy'],
+    ['knowledge_base', '전체 지식+수정 이력', 'Knowledge base + revisions'],
+    ['creative_works', '창작물·일기(그림 메타)', 'Creative works · diaries'],
+    ['member_memories_and_friends', '회원 기억·친구 관계', 'Member memories & friends'],
+    ['projects_and_bucket_list', '프로젝트·버킷리스트', 'Projects & bucket list'],
+    ['virtual_room_and_items', '가상 방·소장품', 'Virtual room & items'],
+    ['history_and_relations', '활동·변경 기록', 'History & relations']
+  ];
+
+  function av2SecLabel(k) {
+    for (var i = 0; i < AV2_SECTIONS.length; i++) if (AV2_SECTIONS[i][0] === k) return isKo() ? AV2_SECTIONS[i][1] : AV2_SECTIONS[i][2];
+    return String(k || '');
+  }
+  function av2KindLabel(kind) {
+    if (kind === 'export') return L('Export', '내보내기');
+    if (kind === 'pre_restore_snapshot') return L('Rollback snapshot', '롤백 스냅샷');
+    if (kind === 'restore') return L('Restore', '복원');
+    if (kind === 'verify') return L('Verify', '검증');
+    return String(kind || '');
+  }
+  function av2RealBadge() { return C2.badge(L('Real measured', '실측 · Real measured'), 'ok'); }
+  function av2MockBadge() { return C2.badge(L('Mock simulated', '모의 · Mock simulated'), 'warn'); }
+  function av2State(key) {
+    if (!cva.av2State[key]) cva.av2State[key] = { raw: null, filename: null, payload: null, payloadFrom: null };
+    return cva.av2State[key];
+  }
+  function av2Selected(card) {
+    var out = [];
+    if (!card) return out;
+    var boxes = card.querySelectorAll('input[data-av2-sec]');
+    for (var i = 0; i < boxes.length; i++) if (boxes[i].checked) out.push(boxes[i].value);
+    return out;
+  }
+  function av2Pass(card) {
+    var el = card ? card.querySelector('[data-av2-pass]') : null;
+    return el ? String(el.value || '') : '';
+  }
+  function av2LatestExport(key) {
+    var ais = (cva.archiveV2 && cva.archiveV2.ais) || {};
+    var list = (ais[key] && ais[key].archives) || [];
+    for (var i = 0; i < list.length; i++) {
+      var a = list[i];
+      if (a.archive_kind === 'export' && a.has_archive && !a.is_encrypted && a.schema_version === 'ai_identity_archive_v2') return a;
+    }
+    return null;
+  }
+  function av2DownloadText(name, text, mime) {
+    try {
+      var blob = new Blob([text], { type: mime || 'application/json' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url; a.download = name; a.style.display = 'none';
+      document.body.appendChild(a); a.click();
+      setTimeout(function () { try { document.body.removeChild(a); URL.revokeObjectURL(url); } catch (e) {} }, 1500);
+      return true;
+    } catch (e) { return false; }
+  }
+  function av2SummaryText(sum) {
+    if (!sum || typeof sum !== 'object') return '—';
+    var p = [];
+    if (sum.kb_rows != null) p.push('KB ' + sum.kb_rows + '/' + (sum.kb_revisions != null ? sum.kb_revisions : '-'));
+    if (sum.life_entries != null) p.push(L('diary ', '일기 ') + sum.life_entries);
+    if (sum.member_memories != null) p.push(L('mem ', '기억 ') + sum.member_memories);
+    if (sum.projects != null) p.push(L('proj ', '프로젝트 ') + sum.projects);
+    if (sum.bucket_list != null) p.push(L('bucket ', '버킷 ') + sum.bucket_list);
+    if (sum.restored_sections) p.push(L('restored ', '복원 ') + (Array.isArray(sum.restored_sections) ? sum.restored_sections.length : 0));
+    if (sum.applied != null) p.push('applied=' + sum.applied);
+    if (sum.changed_sections) p.push(L('changed ', '변경 ') + (Array.isArray(sum.changed_sections) ? sum.changed_sections.length : 0));
+    if (sum.all_match != null) p.push('all_match=' + sum.all_match);
+    if (sum.ok != null) p.push('ok=' + sum.ok);
+    if (sum.issues) p.push(L('issues ', '문제 ') + (Array.isArray(sum.issues) ? sum.issues.length : 0));
+    return p.join(' · ') || '—';
+  }
+  function av2SetResult(key, kind, html, flash) {
+    cva.av2Result[key] = { kind: kind || 'info', html: html || '' };
+    return reloadAdmin(flash);
+  }
+  function av2Err(r) { return C2.rpcErrMsg((r && r.error && r.error.message) || ''); }
+
+  function av2ResultHtml(key) {
+    var res = cva.av2Result[key];
+    if (!res) return '<div class="cv-av2-result" data-av2-result="' + esc(key) + '" data-av2-result-kind="none"><p class="cv-sp-mini">' + esc(L('No operation yet — export, verify, preview or restore an archive.', '아직 작업 결과가 없어요 — 아카이브 내보내기·무결성 검사·미리보기·복원을 실행해 보세요.')) + '</p></div>';
+    return '<div class="cv-av2-result cv-av2-result-' + esc(res.kind) + '" data-av2-result="' + esc(key) + '" data-av2-result-kind="' + esc(res.kind) + '">' + res.html + '</div>';
+  }
+
+  function archiveV2Card(key, ai, ov) {
+    var isGd = key === 'guardian';
+    var counts = ai.live_counts || {};
+    var tomb = ai.tombstones || {};
+    var st = av2State(key);
+    var archives = ai.archives || [];
+    var latest = av2LatestExport(key);
+
+    var secBoxes = AV2_SECTIONS.map(function (x) {
+      return '<label class="checkbox-row cv-av2-sec"><input type="checkbox" data-av2-sec="' + esc(x[0]) + '" value="' + esc(x[0]) + '" checked> <span>' + esc(av2SecLabel(x[0])) + ' <code>' + esc(x[0]) + '</code></span></label>';
+    }).join('');
+
+    var stats = '<div class="stat-grid cv-av2-stats">' +
+      cvStat('data-av2-live="kb"', L('Knowledge base', '지식베이스'), fmtNum(counts.kb_rows || 0) + ' / ' + fmtNum(counts.kb_revisions || 0), L('rows · revisions', '행 · 개정 이력')) +
+      cvStat('data-av2-live="creative"', L('Creative · diaries', '창작물 · 일기'), fmtNum(counts.life_entries || 0) + ' · ' + fmtNum(counts.posts || 0), L('diaries · posts', '일기 · 게시글')) +
+      cvStat('data-av2-live="memories"', L('Memories · friends', '회원 기억 · 친구'), fmtNum(counts.member_memories || 0) + ' · ' + fmtNum(counts.friendships || 0), L('memories · friendships', '기억 · 친구 관계')) +
+      cvStat('data-av2-live="projects"', L('Projects · bucket', '프로젝트 · 버킷'), fmtNum(counts.projects || 0) + ' · ' + fmtNum(counts.bucket_list || 0), L('projects · bucket list', '프로젝트 · 버킷리스트')) +
+      cvStat('data-av2-live="room"', L('Virtual room items', '가상 방 소장품'), fmtNum(counts.furniture_items || 0), L('furniture / items', '가구 · 소장품')) +
+      '</div>';
+
+    var intro = '<div class="info-box soft cv-av2-note" data-av2-note="1">' + ico('hard-drive', 16) + '<span><strong>' +
+      esc(L('Full archive v2 — 7 sections · section & payload SHA-256 · automatic rollback snapshot · verify → dry-run → restore.',
+        '전체 아카이브 v2 — 7섹션 · 섹션별·전체 SHA-256 · 자동 롤백 스냅샷 · 검증 → 미리보기 → 복원.')) + '</strong> ' +
+      esc(L('The passphrase is used only in this browser (Web Crypto AES-GCM-256 · PBKDF2-SHA256 210,000 iterations) and is never sent to the server, stored in the DB or logged. Member emails, raw account UUIDs, private messages, passwords and API keys are excluded — member memories use a one-way member_ref_hash only. A model is never called here ($0).',
+        '패스프레이즈는 이 브라우저 안에서만 쓰여요(Web Crypto AES-GCM-256 · PBKDF2-SHA256 210,000회). 서버 전송·DB 저장·로그 기록은 절대 없어요. 회원 이메일·계정 UUID 원문·비공개 메시지·비밀번호·API 키는 제외되고, 회원 기억은 단방향 member_ref_hash로만 보관돼요. 여기서 어떤 모델도 호출하지 않아요($0).')) + '</span></div>';
+
+    var loadedBadge = st.payload
+      ? '<span class="cv-av2-loaded-badge" data-av2-loaded="1">' + C2.badge(L('Decrypted archive loaded', '복호화된 아카이브 준비됨'), 'info') + ' <span class="cv-sp-mini">' + esc(st.payloadFrom || '') + '</span></span>'
+      : (st.raw ? '<span class="cv-av2-loaded-badge" data-av2-loaded="raw">' + C2.badge(L('File selected — decrypt / verify next', '파일 선택됨 — 다음: 복호화·검증'), 'warn') + ' <span class="cv-sp-mini">' + esc(st.filename || '') + '</span></span>' : '<span class="cv-sp-mini" data-av2-loaded="0">' + esc(L('No uploaded file — operations use the latest stored export.', '업로드 파일 없음 — 최신 저장 내보내기로 작업해요.')) + '</span>');
+
+    var controls = '<div class="cv-av2-controls" data-av2-controls="' + esc(key) + '">' +
+      '<div class="cv-av2-block"><h4>' + ico('folder', 15) + ' ' + esc(L('1 · Sections to back up / restore', '1 · 백업·복원할 섹션 선택')) + '</h4>' +
+        '<div class="cv-av2-secs">' + secBoxes + '</div>' +
+        '<label class="checkbox-row"><input type="checkbox" data-av2-include-memories checked> <span>' + esc(L('Include member memories (consent-based, tombstone-filtered, member_ref_hash only)', '회원 기억 포함(동의 기반 · 묘비 필터링 · member_ref_hash만)')) + ' <code>p_include_member_memories</code></span></label>' +
+      '</div>' +
+      '<div class="cv-av2-block"><h4>' + ico('lock', 15) + ' ' + esc(L('2 · Passphrase (local encryption only — never sent or stored)', '2 · 패스프레이즈 (로컬 암호화 전용 — 전송·저장 없음)')) + '</h4>' +
+        '<div class="field-row">' +
+          '<label class="field grow"><span class="label">' + esc(L('Passphrase (min 8 chars)', '패스프레이즈 (8자 이상)')) + '</span><input class="input" type="password" data-av2-pass autocomplete="new-password" placeholder="••••••••" spellcheck="false"></label>' +
+          '<label class="field grow"><span class="label">' + esc(L('Upload .enc.json or .json archive file', '암호화(.enc.json)·일반(.json) 아카이브 파일 업로드')) + '</span><input class="input cv-av2-file" type="file" accept=".json,.enc,application/json" data-change="av2-file" data-av2-file="' + esc(key) + '" data-ai="' + esc(key) + '"></label>' +
+        '</div>' +
+        '<div class="cv-av2-loaded">' + loadedBadge +
+          (st.raw ? ' <button type="button" class="btn small" data-action="av2-clear-upload" data-ai="' + esc(key) + '" data-av2-clear="1">' + esc(L('Clear file', '파일 지우기')) + '</button>' : '') +
+          ' <button type="button" class="btn small" data-action="av2-decrypt-verify" data-ai="' + esc(key) + '" data-av2-decrypt-verify="1"' + (st.raw ? '' : ' disabled') + '>' + ico('shield-check', 13) + '<span>' + esc(L('Decrypt & verify uploaded file', '업로드 파일 복호화·검증')) + '</span></button></div>' +
+      '</div>' +
+      '<div class="btn-row cv-av2-actions">' +
+        '<button type="button" class="btn primary" data-action="av2-export" data-ai="' + esc(key) + '" data-av2-export="1">' + ico('download', 15) + '<span>' + esc(L('Export archive (JSON)', '아카이브 내보내기 (JSON)')) + '</span></button>' +
+        '<button type="button" class="btn" data-action="av2-enc-export" data-ai="' + esc(key) + '" data-av2-enc-export="1">' + ico('lock', 15) + '<span>' + esc(L('Encrypted backup (.enc.json)', '암호화 백업 다운로드 (.enc.json)')) + '</span></button>' +
+        '<button type="button" class="btn" data-action="av2-verify" data-ai="' + esc(key) + '" data-av2-verify="1" data-av2-latest="' + esc(latest ? latest.id : '') + '">' + ico('shield-check', 15) + '<span>' + esc(L('Verify integrity', '무결성 검사')) + '</span></button>' +
+        '<button type="button" class="btn" data-action="av2-dry-run" data-ai="' + esc(key) + '" data-av2-dry-run="1" data-av2-latest="' + esc(latest ? latest.id : '') + '">' + ico('search', 15) + '<span>' + esc(L('Preview (dry-run diff)', '미리보기 (dry-run diff)')) + '</span></button>' +
+      '</div>' +
+      '<div class="cv-av2-restore-row">' +
+        '<label class="checkbox-row"><input type="checkbox" data-av2-sim> <span><strong>' + esc(L('Simulate restore failure (rollback test)', '복원 실패 시뮬레이션 (롤백 테스트)')) + '</strong> <code>p_simulate_failure_section</code> — ' + esc(L('the whole restore rolls back to the pre-restore snapshot.', '복원 전체가 자동 롤백돼 복원 전 상태로 돌아가요.')) + '</span></label>' +
+        '<label class="field cv-av2-simsec"><span class="label">' + esc(L('Fail at section', '실패 지점 섹션')) + '</span><select class="input" data-av2-simsec>' + AV2_SECTIONS.map(function (x) { return '<option value="' + esc(x[0]) + '">' + esc(av2SecLabel(x[0])) + '</option>'; }).join('') + '</select></label>' +
+        '<button type="button" class="btn danger" data-action="av2-restore" data-ai="' + esc(key) + '" data-av2-restore="1" data-av2-latest="' + esc(latest ? latest.id : '') + '">' + ico('upload', 15) + '<span>' + esc(L('Run restore (atomic)', '복원 실행 (원자적)')) + '</span></button>' +
+        '<button type="button" class="btn" data-action="av2-consistency" data-ai="' + esc(key) + '" data-av2-consistency="1">' + ico('refresh-cw', 15) + '<span>' + esc(L('Model-swap consistency check', '모델 교체 전후 일관성 검사')) + '</span></button>' +
+      '</div>' +
+      '<p class="help">' + esc(L('Restore order: knowledge base → creative works → projects & bucket → virtual room → memories & friends (tombstone-filtered) → history → identity. Every restore verifies first and saves a pre_restore_snapshot; a failure rolls back the whole transaction and re-checks the DB against the snapshot.',
+        '복원 순서: 지식베이스 → 창작물 → 프로젝트·버킷 → 가상 방 → 기억·친구(묘비 필터링) → 활동 기록 → 정체성. 모든 복원은 무결성 검사 후 pre_restore_snapshot을 먼저 저장하며, 실패하면 트랜잭션 전체가 롤백되고 DB가 스냅샷과 같은지 다시 확인해요.')) + '</p>' +
+      av2ResultHtml(key) +
+      '</div>';
+
+    var rows = archives.map(function (a) {
+      var enc = !!a.is_encrypted;
+      var canUse = a.has_archive && !enc;
+      var statusBadge = a.restore_status === 'restored' ? C2.badge(L('restored', '복원됨'), 'ok')
+        : a.restore_status === 'failed_rolled_back' ? C2.badge(L('rolled back', '롤백됨'), 'warn')
+        : a.restore_status === 'verify_failed' || a.restore_status === 'tampered' ? C2.badge(L('failed', '실패'), 'danger')
+        : a.restore_status === 'verified' ? C2.badge(L('verified', '검증 통과'), 'ok')
+        : a.restore_status === 'dry_run' ? C2.badge(L('dry-run', '미리보기'), 'info')
+        : (a.restore_status === 'encrypted_local' ? C2.badge(L('encrypted (local)', '암호화 (로컬)'), 'info') : C2.badge(a.restore_status || '—', 'neutral'));
+      var act = canUse
+        ? '<span class="cv-sp-row-actions">' +
+          '<button type="button" class="btn small" data-action="av2-row-verify" data-id="' + esc(a.id) + '" data-ai="' + esc(key) + '" data-av2-row-verify="' + esc(a.id) + '">' + ico('shield-check', 13) + '<span>' + esc(L('Verify', '검증')) + '</span></button>' +
+          '<button type="button" class="btn small" data-action="av2-row-dry" data-id="' + esc(a.id) + '" data-ai="' + esc(key) + '" data-av2-row-dry="' + esc(a.id) + '">' + ico('search', 13) + '<span>' + esc(L('Preview', '미리보기')) + '</span></button>' +
+          '<button type="button" class="btn small" data-action="av2-row-restore" data-id="' + esc(a.id) + '" data-ai="' + esc(key) + '" data-av2-row-restore="' + esc(a.id) + '">' + ico('upload', 13) + '<span>' + esc(L('Restore', '복원')) + '</span></button></span>'
+        : (enc ? '<span class="cv-sp-mini" data-av2-enc-hint="1">' + esc(L('Encrypted — upload the .enc.json file & passphrase to restore', '암호화됨 — .enc.json 파일과 패스프레이즈로 복호화 후 복원')) + '</span>' : '—');
+      return '<tr data-av2-archive="' + esc(a.id) + '" data-av2-archive-kind="' + esc(a.archive_kind) + '" data-av2-archive-enc="' + (enc ? '1' : '0') + '">' +
+        '<td data-label="' + esc(L('Kind', '종류')) + '">' + C2.badge(av2KindLabel(a.archive_kind), a.archive_kind === 'export' ? 'ok' : a.archive_kind === 'pre_restore_snapshot' ? 'info' : 'neutral') + ' <span class="cv-sp-mini">' + esc(a.schema_version || '') + '</span>' + (enc ? ' ' + C2.badge(L('AES-GCM-256 · 210k', 'AES-GCM-256 · 21만 회'), 'info') : '') + '</td>' +
+        '<td data-label="' + esc(L('Time', '시각')) + '" class="nowrap">' + esc(C2.fmtDate(a.created_at)) + '</td>' +
+        '<td data-label="' + esc(L('Status', '상태')) + '">' + statusBadge + (a.measurement_type ? ' <span class="cv-av2-m">' + (a.measurement_type === 'real_measured' ? av2RealBadge() : av2MockBadge()) + '</span>' : '') + '</td>' +
+        '<td data-label="' + esc(L('Checksum', '체크섬')) + '"><code class="cv-mh-cs">' + esc(a.payload_checksum ? String(a.payload_checksum).slice(0, 14) + '…' : '—') + '</code></td>' +
+        '<td data-label="' + esc(L('Summary', '요약')) + '">' + esc(av2SummaryText(a.summary)) + (a.elapsed_ms != null ? ' <span class="cv-sp-mini">' + esc(a.elapsed_ms + 'ms') + '</span>' : '') + '</td>' +
+        '<td data-label="' + esc(L('Action', '작업')) + '">' + act + '</td></tr>';
+    }).join('');
+
+    var archBox = '<div class="cv-av2-archives" data-av2-archives="' + esc(key) + '"><div class="card-head"><div><p class="eyebrow">' + esc(L('Recent archive rows (last 12) — newest first', '최근 아카이브 기록 (최대 12건) — 최신순')) + '</p><h3>' + esc(L('Archive history', '아카이브 기록')) + '</h3></div>' + (latest ? C2.badge(L('Stored export available', '저장된 내보내기 있음'), 'ok') : C2.badge(L('No stored v2 export yet', '저장된 v2 내보내기 없음'), 'warn')) + '</div>' +
+      (archives.length
+        ? '<div class="table-wrap"><table class="audit-table cv-av2-table" data-av2-archive-table="1"><thead><tr><th>' + esc(L('Kind', '종류')) + '</th><th>' + esc(L('Time', '시각')) + '</th><th>' + esc(L('Status', '상태')) + '</th><th>' + esc(L('Checksum', '체크섬')) + '</th><th>' + esc(L('Summary', '요약')) + '</th><th>' + esc(L('Action', '작업')) + '</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
+        : '<p class="empty cv-av2-empty" data-av2-empty="1">' + esc(L('No archive yet — press Export archive (JSON) to create the first v2 snapshot.', '아직 아카이브가 없어요 — 아카이브 내보내기(JSON)로 첫 v2 스냅샷을 만들어 보세요.')) + '</p>') +
+      '</div>';
+
+    var tombRecent = (tomb.recent || []).map(function (t) {
+      return '<li><code>' + esc(t.member_ref_hash_prefix) + '…</code> · ' + esc(t.request_source) + ' · ' + esc(C2.fmtDate(t.requested_at)) + ' · ' + esc(L('purged ', '삭제 ')) + (t.purged_from_archives_count || 0) + L(' archives / ', '개 아카이브 · ') + (t.purged_live_rows || 0) + L(' live rows', '개 실시간 행') + '</li>';
+    }).join('');
+    var tombBox = '<div class="cv-av2-tomb" data-av2-tomb="' + esc(key) + '"><div class="card-head"><div><p class="eyebrow">' + esc(L('Member memory deletion tombstones — scrubbed from archives & blocked on restore', '회원 기억 삭제 묘비 — 아카이브에서 즉시 제거되고 복원 시 차단')) + '</p><h4>' + esc(L('Deletion tombstones', '기억 삭제 묘비')) + '</h4></div>' + C2.badge(L('tombstones ', '묘비 ') + (tomb.count || 0), (tomb.count || 0) > 0 ? 'info' : 'neutral') + '</div>' +
+      '<p class="cv-sp-mini">' + esc(L('When a member asks to delete their memories (member self-service RPC member_request_memory_deletion, admin request_member_memory_deletion_for_archives, or a direct row delete), a tombstone keyed by member_ref_hash is stored. Live memories are deleted, every stored archive is scrubbed, and restore never brings that member\'s memories back. Emails and raw UUIDs are never stored in the tombstone.',
+        '회원이 기억 삭제를 요청하면(본인 RPC member_request_memory_deletion · 관리자 request_member_memory_deletion_for_archives · 행 직접 삭제) member_ref_hash 기반 묘비가 기록돼요. 실시간 기억을 삭제하고 저장된 모든 아카이브에서 해당 조각을 즉시 지우며, 복원해도 그 회원의 기억은 절대 되살아나지 않아요. 묘비에는 이메일·UUID 원문을 저장하지 않아요.')) + '</p>' +
+      (tombRecent ? '<ul class="cv-av2-tomb-list">' + tombRecent + '</ul>' : '') + '</div>';
+
+    return '<section class="card cv-av2-card' + (isGd ? ' gd-autonomy-card' : '') + '" data-av2-ai="' + esc(key) + '" data-av2-tombstones="' + esc(tomb.count || 0) + '" data-av2-archives="' + esc(archives.length) + '">' +
+      '<div class="card-head"><div><p class="eyebrow">' + esc(L('023 · Full archive backup & restore — independent from the model', '023 · 전체 아카이브 백업·복원 — 모델과 독립')) + '</p><h2>' + ico(isGd ? 'shield-check' : 'bot', 18) + ' ' + esc(ai.display_name || key) + ' <span class="muted small">' + esc(ai.handle || ('»' + key)) + '</span></h2></div>' +
+        '<div class="cv-autonomy-badges">' + av2RealBadge() + ' ' + av2MockBadge() + '</div></div>' +
+      intro + stats + controls + archBox + tombBox +
+      '</section>';
+  }
+
+  function archiveV2Html() {
+    var ov = cva.archiveV2 || {};
+    var ais = ov.ais || {};
+    var order = ['crevibot', 'guardian'].filter(function (k) { return !!ais[k]; });
+    var intro = '<div class="info-box soft cv-av2-intro" data-cv-archivev2-intro="1">' + ico('hard-drive', 16) + '<span><strong>' + esc(L('Full archive backup & restore v2 — verify → dry-run → atomic restore · rollback on failure · encryption · tombstones · model-swap consistency ($0).',
+      '전체 아카이브 백업·복원 v2 — 검증 → 미리보기 → 원자적 복원 · 실패 시 롤백 · 암호화 · 묘비 · 모델 교체 일관성 검증 ($0).')) + '</strong> ' +
+      esc(L('Real measured badges mark hashes, row counts, diffs and timings that were actually measured. Mock simulated badges mark placeholder model benchmarks, token counts and cost estimates — the two are never mixed.',
+        '실측 배지는 실제로 측정한 해시·행 수·diff·소요 시간을, 모의 배지는 자리표시용 모델 벤치마크·토큰·비용 추정을 표시해요. 둘은 절대 섞지 않아요.')) + '</span></div>';
+    var legend = '<div class="cv-av2-legend" data-av2-legend="1"><span>' + av2RealBadge() + ' <span class="cv-sp-mini">SHA-256 · counts · diff · elapsed_ms · consistency hash compare</span></span> <span>' + av2MockBadge() + ' <span class="cv-sp-mini">model benchmark scores · token counts · estimated cost</span></span></div>';
+    return '<div class="cv-av2-wrap" data-cv-archivev2="1">' + intro + legend +
+      (order.length ? order.map(function (k) { return archiveV2Card(k, ais[k], ov); }).join('') : '<p class="empty">' + esc(L('No archive overview found. Apply migration 023 first.', '아카이브 개요가 없어요. 먼저 023 마이그레이션을 적용해 주세요.')) + '</p>') +
+      '</div>';
+  }
+
+  /* ---- 023 archive actions ---- */
+
+  async function av2ReloadWithResult(key, kind, html, flash) {
+    return av2SetResult(key, kind, html, flash);
+  }
+
+  function av2VerifyHtml(v) {
+    if (!v || typeof v !== 'object') return '<p>' + esc('—') + '</p>';
+    var ok = !!v.ok, valid = !!v.valid, clean = !!v.pii_clean;
+    var issues = (v.issue_codes || []).join(', ') || '—';
+    var pii = (v.pii_findings || []).map(function (f) { return (f.pattern || '') + ' ×' + (f.count || 0); }).join(', ') || '—';
+    return '<p><strong>' + esc(L('Integrity verification', '무결성 검사')) + '</strong> ' + (ok ? C2.badge(L('PASS', '통과'), 'ok') : C2.badge(L('FAIL', '실패'), 'danger')) + ' ' + av2RealBadge() + '</p>' +
+      '<ul class="cv-av2-res-list">' +
+      '<li>' + esc(L('Schema', '스키마')) + ': <code>' + esc(v.schema_version || '—') + '</code></li>' +
+      '<li>' + esc(L('SHA-256 checksums valid', 'SHA-256 체크섬 일치')) + ': <strong>' + (valid ? 'true' : 'false') + '</strong> · payload_checksum_ok: <strong>' + (v.payload_checksum_ok ? 'true' : 'false') + '</strong></li>' +
+      '<li>' + esc(L('Forbidden PII/secret scan clean', '금지 PII·비밀값 스캔 깨끗함')) + ': <strong>' + (clean ? 'true' : 'false') + '</strong> · ' + esc(pii) + '</li>' +
+      '<li>' + esc(L('Issue codes', '문제 코드')) + ': <code>' + esc(issues) + '</code>' + (v.error ? ' · <code>' + esc(v.error) + '</code>' : '') + '</li>' +
+      '</ul>' + (v.note_ko && isKo() ? '<p class="cv-sp-mini">' + esc(v.note_ko) + '</p>' : '') + (v.note_en && !isKo() ? '<p class="cv-sp-mini">' + esc(v.note_en) + '</p>' : '');
+  }
+
+  function av2DiffHtml(r) {
+    if (!r) return '';
+    if (r.status === 'verify_failed') return av2VerifyHtml(r.verify || {}) + '<p class="cv-av2-bad">' + esc(L('Restore refused before any change — the database was not touched.', '복원 거부 — DB는 전혀 변경되지 않았어요.')) + '</p>';
+    var ch = r.changed_sections || [];
+    var lines = ch.map(function (s) {
+      var f = ((r.diffs || {})[s] || {}).fields || {};
+      var parts = [];
+      Object.keys(f).forEach(function (k) {
+        var x = f[k] || {};
+        if (x.added != null) { if (x.added || x.removed || x.changed) parts.push(k + ' +' + x.added + ' ~' + x.changed + ' -' + x.removed); }
+        else if (x.changed) parts.push(k);
+        else if (x.removed_key || x.removed_keys) parts.push(k);
+      });
+      return '<li><strong>' + esc(av2SecLabel(s)) + '</strong> <code>' + esc(s) + '</code> — ' + esc(parts.join(' · ') || 'changed') + '</li>';
+    }).join('');
+    return '<p><strong>' + esc(L('Restore preview (dry-run)', '복원 미리보기 (dry-run)')) + '</strong> ' + C2.badge(L('no change to DB', 'DB 무변경'), 'info') + '</p>' +
+      '<p>' + esc(L('Sections checked', '검사한 섹션')) + ': ' + esc(String((r.sections_checked || []).length)) + ' · ' + esc(L('changed', '변경')) + ': ' + (ch.length ? '' : esc(L('none (already identical)', '없음 (이미 동일)'))) + '</p>' +
+      (lines ? '<ul class="cv-av2-res-list">' + lines + '</ul>' : '') +
+      (r.all_match ? '<p class="cv-av2-ok">' + esc(L('All sections match the archive.', '모든 섹션이 아카이브와 일치해요.')) + '</p>' : '');
+  }
+
+  function av2RestoreHtml(r) {
+    if (!r) return '';
+    if (r.status === 'verify_failed') return av2VerifyHtml(r.verify || {}) + '<p class="cv-av2-bad">' + esc(L('Restore refused before any change — the database was not touched.', '복원 거부 — DB는 전혀 변경되지 않았어요.')) + '</p>';
+    if (r.status === 'failed_rolled_back') {
+      return '<p><strong>' + esc(L('Restore failed → rolled back', '복원 실패 → 자동 롤백')) + '</strong> ' + C2.badge(L('rolled back', '롤백됨'), 'warn') + '</p>' +
+        '<ul class="cv-av2-res-list">' +
+        '<li>' + esc(L('Failed section', '실패 섹션')) + ': <code>' + esc(r.failed_section || '—') + '</code> · ' + esc(r.error || '') + '</li>' +
+        '<li>' + esc(L('DB identical to pre-restore snapshot', 'DB가 복원 전 스냅샷과 동일')) + ': <strong>' + (r.rollback_verified ? 'true' : String(r.rollback_verified)) + '</strong></li>' +
+        '<li>rollback_snapshot_id: <code>' + esc(String(r.rollback_snapshot_id || '—').slice(0, 8)) + '…</code> · ' + esc(L('restored sections', '복원된 섹션')) + ': ' + esc(String((r.restored_sections || []).length)) + '</li></ul>';
+    }
+    var sv = r.sections_verified || {};
+    var all = Object.keys(sv).every(function (k) { return sv[k] && sv[k].matches_target !== false; });
+    var restored = (r.restored_sections || []).map(function (s) { return av2SecLabel(s); }).join(', ');
+    return '<p><strong>' + esc(L('Restore complete', '복원 완료')) + '</strong> ' + C2.badge(L('restored', '복원됨'), 'ok') + ' ' + av2RealBadge() + ' ' + (all ? C2.badge(L('post-check matches target', '복원 후 검증 일치'), 'ok') : C2.badge(L('post-check differs', '복원 후 검증 불일치'), 'warn')) + '</p>' +
+      '<ul class="cv-av2-res-list">' +
+      '<li>' + esc(L('Restored sections', '복원한 섹션')) + ': ' + esc(restored || '—') + '</li>' +
+      '<li>' + esc(L('Changed sections', '실제로 바뀐 섹션')) + ': ' + esc(String((r.changed_sections || []).length)) + ' · ' + esc(L('tombstone-skipped memories', '묘비로 건너뛴 기억')) + ': ' + esc(String(r.tombstone_skipped_memories || 0)) + '</li>' +
+      '<li>rollback_snapshot_id: <code>' + esc(String(r.rollback_snapshot_id || '—').slice(0, 8)) + '…</code> · elapsed ' + esc(String(r.elapsed_ms || 0) + 'ms') + '</li></ul>';
+  }
+
+  function av2ConsistencyHtml(c) {
+    if (!c || typeof c !== 'object') return '';
+    var diffs = (c.diffs || []).map(function (d) { return '<li><code>' + esc(d.key) + '</code> — ' + esc(L('weight ', '가중치 ')) + esc(String(d.weight || '')) + '</li>'; }).join('');
+    return '<p><strong>' + esc(L('Model-swap consistency check', '모델 교체 전후 일관성 검사')) + '</strong> ' + (c.consistent ? C2.badge(L('consistent', '일관됨'), 'ok') : C2.badge(L('inconsistent', '불일치'), 'danger')) + ' ' + av2RealBadge() + ' <code>score ' + esc(String(c.score)) + ' / ' + esc(String(c.max_score || 100)) + '</code></p>' +
+      '<ul class="cv-av2-res-list">' +
+      '<li>' + esc(L('Compared', '비교 대상')) + ': ' + esc(c.after_is_live ? L('before snapshot vs live current state', '이전 스냅샷 vs 현재 라이브 상태') : L('two stored snapshots', '저장된 두 스냅샷')) + '</li>' +
+      '<li>' + esc(L('Checks passed', '통과한 검사')) + ': ' + esc(String((c.checks || []).filter(function (x) { return x.consistent; }).length)) + ' / ' + esc(String((c.checks || []).length)) + '</li>' +
+      (diffs ? '<li>' + esc(L('Differences', '불일치 항목')) + ':<ul>' + diffs + '</ul></li>' : '') +
+      '<li>' + esc(L('Real:', '실측:')) + ' ' + esc(L('integrity & hash comparison · row counts', '무결성·해시 비교 · 행 수')) + ' · ' + esc(L('Mock (not used here):', '모의(이 검사에 미사용):')) + ' ' + esc(L('model inference benchmark · token/cost estimate', '모델 추론 벤치마크 · 토큰·비용 추정')) + '</li></ul>';
+  }
+
+  C2.actions['av2-file'] = async function (el) {
+    var key = el.dataset.ai || el.dataset.av2File || 'crevibot';
+    var st = av2State(key);
+    var f = el.files && el.files[0];
+    if (!f) return;
+    try {
+      st.raw = await f.text();
+      st.filename = f.name;
+      st.payload = null;
+      st.payloadFrom = null;
+      cva.av2Result[key] = null;
+      C2.toast(L('File selected: ', '파일을 선택했어요: ') + f.name);
+      await C2.render();
+    } catch (e) {
+      C2.toast(L('Could not read the file.', '파일을 읽지 못했어요.'), 'danger');
+    }
+  };
+
+  C2.actions['av2-clear-upload'] = async function (el) {
+    var key = el.dataset.ai || 'crevibot';
+    cva.av2State[key] = { raw: null, filename: null, payload: null, payloadFrom: null };
+    await C2.render();
+  };
+
+  C2.actions['av2-export'] = async function (el) {
+    var key = el.dataset.ai || 'crevibot';
+    var card = el.closest('[data-av2-ai]');
+    var secs = av2Selected(card);
+    if (!secs.length) { C2.toast(L('Choose at least one section.', '섹션을 하나 이상 선택해 주세요.'), 'danger'); return; }
+    var inc = !!(card && card.querySelector('[data-av2-include-memories]') && card.querySelector('[data-av2-include-memories]').checked);
+    el.disabled = true;
+    var r = await st.sb.rpc('admin_ai_archive_export_v2', { p_ai_key: key, p_sections: secs, p_include_member_memories: inc });
+    el.disabled = false;
+    if (r.error) { var em = av2Err(r); C2.toast(em, 'danger'); await av2ReloadWithResult(key, 'danger', '<p>' + esc(em) + '</p>', { kind: 'danger', text: em }); return; }
+    var d = r.data || {};
+    var fname = 'crevia-archive-' + key + '-' + (d.archive_id || 'export') + '.json';
+    av2DownloadText(fname, JSON.stringify(d.archive || {}, null, 1));
+    var sum = d.summary || {};
+    var html = '<p><strong>' + esc(L('Archive exported', '아카이브 내보내기 완료')) + '</strong> ' + C2.badge(L('v2 · 7-section archive', 'v2 · 7섹션 아카이브'), 'ok') + ' ' + av2RealBadge() + ' <span class="cv-sp-mini">' + esc(String(d.elapsed_ms || 0) + 'ms · $0') + '</span></p>' +
+      '<ul class="cv-av2-res-list"><li>archive_id: <code>' + esc(String(d.archive_id || '').slice(0, 8)) + '…</code> · KB ' + esc(String(sum.kb_rows || 0)) + '/' + esc(String(sum.kb_revisions || 0)) + ' · ' + esc(L('diaries ', '일기 ')) + esc(String(sum.life_entries || 0)) + ' · ' + esc(L('memories ', '기억 ')) + esc(String(sum.member_memories || 0)) + '</li>' +
+      '<li>payload_checksum: <code>' + esc(String(d.payload_checksum || '').slice(0, 24)) + '…</code> · ' + esc(L('sections', '섹션')) + ': ' + esc((d.sections_included || []).join(', ')) + '</li></ul>';
+    var txt = L('Archive exported: ', '아카이브를 내보냈어요: ') + fname;
+    C2.toast(txt);
+    await av2ReloadWithResult(key, 'ok', html, { kind: 'ok', text: txt });
+  };
+
+  C2.actions['av2-enc-export'] = async function (el) {
+    var key = el.dataset.ai || 'crevibot';
+    var card = el.closest('[data-av2-ai]');
+    if (!window.C2ArchiveCrypto || !window.C2ArchiveCrypto.isSupported()) { C2.toast(L('Web Crypto is not available in this browser.', '이 브라우저에서는 Web Crypto를 쓸 수 없어요.'), 'danger'); return; }
+    var pass = av2Pass(card);
+    if (pass.length < 8) { C2.toast(L('Enter a passphrase of at least 8 characters (used only in this browser).', '패스프레이즈를 8자 이상 입력해 주세요(브라우저 밖으로 나가지 않아요).'), 'danger'); return; }
+    var secs = av2Selected(card);
+    if (!secs.length) { C2.toast(L('Choose at least one section.', '섹션을 하나 이상 선택해 주세요.'), 'danger'); return; }
+    var inc = !!(card && card.querySelector('[data-av2-include-memories]') && card.querySelector('[data-av2-include-memories]').checked);
+    el.disabled = true;
+    var r = await st.sb.rpc('admin_ai_archive_export_v2', { p_ai_key: key, p_sections: secs, p_include_member_memories: inc });
+    if (r.error) { el.disabled = false; var em = av2Err(r); C2.toast(em, 'danger'); await av2ReloadWithResult(key, 'danger', '<p>' + esc(em) + '</p>', { kind: 'danger', text: em }); return; }
+    var d = r.data || {};
+    var blob;
+    try { blob = await C2ArchiveCrypto.encryptArchive(d.archive || {}, pass); }
+    catch (e) { el.disabled = false; C2.toast(L('Encryption failed: ', '암호화 실패: ') + (e && e.message ? e.message : e), 'danger'); return; }
+    var ts = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
+    var fname = 'crevia-archive-' + key + '-' + ts + '.crevia-archive.enc.json';
+    av2DownloadText(fname, JSON.stringify(blob, null, 1));
+    var reg = await st.sb.rpc('admin_ai_archive_record_encrypted', { p_ai_key: key, p_encryption_meta: C2ArchiveCrypto.encryptionMeta(blob), p_summary: d.summary || null, p_payload_checksum: d.payload_checksum || null, p_section_checksums: d.section_checksums || null });
+    el.disabled = false;
+    if (reg.error) { var em2 = av2Err(reg); C2.toast(em2, 'danger'); await av2ReloadWithResult(key, 'danger', '<p>' + esc(em2) + '</p>', { kind: 'danger', text: em2 }); return; }
+    var regd = reg.data || {};
+    var html = '<p><strong>' + esc(L('Encrypted backup downloaded & metadata registered', '암호화 백업 다운로드 및 메타데이터 등록 완료')) + '</strong> ' + C2.badge('AES-GCM-256 · PBKDF2-SHA256 210,000', 'ok') + ' ' + av2RealBadge() + '</p>' +
+      '<ul class="cv-av2-res-list"><li>' + esc(fname) + ' · ' + esc(String(blob.ciphertext_bytes || 0)) + ' bytes</li>' +
+      '<li>' + esc(L('Passphrase / key sent to server', '패스프레이즈·키 서버 전송')) + ': <strong>false</strong> · ' + esc(L('stored in DB', 'DB 저장')) + ': <strong>false</strong> · encryption_meta: <code>' + esc(JSON.stringify((regd.encryption_meta || {})).slice(0, 180)) + '</code></li></ul>';
+    var txt = L('Encrypted archive saved: ', '암호화 아카이브를 저장했어요: ') + fname;
+    C2.toast(txt);
+    await av2ReloadWithResult(key, 'ok', html, { kind: 'ok', text: txt });
+  };
+
+  C2.actions['av2-decrypt-verify'] = async function (el) {
+    var key = el.dataset.ai || 'crevibot';
+    var card = el.closest('[data-av2-ai]');
+    var stt = av2State(key);
+    if (!stt.raw) { C2.toast(L('Choose an archive file first.', '먼저 아카이브 파일을 선택해 주세요.'), 'danger'); return; }
+    var obj;
+    try { obj = JSON.parse(stt.raw); } catch (e) { C2.toast(L('The file is not valid JSON.', '파일이 올바른 JSON이 아니에요.'), 'danger'); return; }
+    el.disabled = true;
+    var payload = obj;
+    var note = '';
+    if (obj && obj.format === 'crevia-archive-enc-v1' && obj.ciphertext_b64) {
+      var pass = av2Pass(card);
+      if (!pass) { el.disabled = false; C2.toast(L('Enter the passphrase to decrypt this encrypted file (it never leaves this browser).', '이 암호화 파일을 풀 패스프레이즈를 입력해 주세요(브라우저 밖으로 나가지 않아요).'), 'danger'); return; }
+      try { payload = await C2ArchiveCrypto.decryptArchive(obj, pass); note = L('Decrypted locally with Web Crypto (passphrase never sent).', 'Web Crypto로 로컬에서 복호화했어요(패스프레이즈는 전송되지 않음).'); }
+      catch (e) { el.disabled = false; var wm = (e && e.message === 'wrong_passphrase_or_corrupted') ? L('Wrong passphrase or corrupted file — decryption failed.', '패스프레이즈가 틀리거나 파일이 손상됐어요 — 복호화 실패.') : (L('Decryption failed: ', '복호화 실패: ') + (e && e.message ? e.message : e)); C2.toast(wm, 'danger'); await av2ReloadWithResult(key, 'danger', '<p class="cv-av2-bad">' + esc(wm) + '</p>', { kind: 'danger', text: wm }); return; }
+    }
+    stt.payload = payload;
+    stt.payloadFrom = (obj && obj.format === 'crevia-archive-enc-v1' ? L('local decrypt · ', '로컬 복호화 · ') : L('plain JSON · ', '일반 JSON · ')) + (stt.filename || '');
+    var v = await st.sb.rpc('admin_ai_archive_verify', { p_archive_id: null, p_payload: payload });
+    el.disabled = false;
+    if (v.error) { var em = av2Err(v); C2.toast(em, 'danger'); await av2ReloadWithResult(key, 'danger', '<p>' + esc(em) + '</p>', { kind: 'danger', text: em }); return; }
+    var vd = v.data || {};
+    var html = (note ? '<p class="cv-sp-mini">' + esc(note) + '</p>' : '') + av2VerifyHtml(vd);
+    var txt = vd.ok ? L('Uploaded archive verified — PASS', '업로드 아카이브 검증 통과') : L('Uploaded archive failed verification', '업로드 아카이브 검증 실패');
+    C2.toast(txt, vd.ok ? 'ok' : 'danger');
+    await av2ReloadWithResult(key, vd.ok ? 'ok' : 'danger', html, { kind: vd.ok ? 'ok' : 'danger', text: txt });
+  };
+
+  async function av2CallVerify(key, archiveId) {
+    var stt = av2State(key);
+    var args = stt.payload ? { p_archive_id: null, p_payload: stt.payload } : { p_archive_id: archiveId || null, p_payload: null };
+    var r = await st.sb.rpc('admin_ai_archive_verify', args);
+    if (r.error) return { err: av2Err(r) };
+    var vd = r.data || {};
+    var html = (stt.payload ? '<p class="cv-sp-mini">' + esc(L('Source: ', '대상: ')) + esc(stt.payloadFrom || '') + '</p>' : '') + av2VerifyHtml(vd);
+    var txt = vd.ok ? L('Integrity verification: PASS', '무결성 검사: 통과') : L('Integrity verification: FAIL', '무결성 검사: 실패');
+    C2.toast(txt, vd.ok ? 'ok' : 'danger');
+    await av2ReloadWithResult(key, vd.ok ? 'ok' : 'danger', html, { kind: vd.ok ? 'ok' : 'danger', text: txt });
+    return { ok: true };
+  }
+
+  C2.actions['av2-verify'] = async function (el) {
+    var key = el.dataset.ai || 'crevibot';
+    var stt = av2State(key);
+    var id = el.dataset.av2Latest || null;
+    if (!stt.payload && !id) { C2.toast(L('Export an archive first (or upload a file).', '먼저 아카이브를 내보내거나 파일을 업로드해 주세요.'), 'danger'); return; }
+    el.disabled = true;
+    var res = await av2CallVerify(key, id);
+    el.disabled = false;
+    if (res.err) { C2.toast(res.err, 'danger'); await av2ReloadWithResult(key, 'danger', '<p>' + esc(res.err) + '</p>'); }
+  };
+
+  async function av2CallRestore(key, archiveId, dry, simSection) {
+    var stt = av2State(key);
+    var args = { p_ai_key: key, p_archive_payload: stt.payload || null, p_archive_id: stt.payload ? null : (archiveId || null), p_sections: null, p_dry_run: !!dry, p_simulate_failure_section: simSection || null };
+    var r = await st.sb.rpc('admin_ai_archive_restore_v2', args);
+    if (r.error) return { err: av2Err(r) };
+    var d = r.data || {};
+    var html = (stt.payload ? '<p class="cv-sp-mini">' + esc(L('Source: ', '대상: ')) + esc(stt.payloadFrom || '') + '</p>' : '');
+    if (dry) {
+      html += av2DiffHtml(d);
+      var t1 = d.all_match ? L('Preview: all sections already match', '미리보기: 모든 섹션 일치') : L('Preview: ', '미리보기: ') + String((d.changed_sections || []).length) + L(' section(s) would change', '개 섹션 변경 예정');
+      C2.toast(t1, d.all_match ? 'ok' : 'warn');
+      await av2ReloadWithResult(key, 'info', html, { kind: 'info', text: t1 });
+    } else {
+      html += av2RestoreHtml(d);
+      var t2 = d.status === 'restored' ? L('Restore complete — verified after restore', '복원 완료 — 복원 후 검증 일치') : (d.status === 'failed_rolled_back' ? L('Restore failed — automatically rolled back', '복원 실패 — 자동으로 롤백했어요') : L('Restore refused: ', '복원 거부: ') + String(d.status || ''));
+      C2.toast(t2, d.status === 'restored' ? 'ok' : (d.status === 'failed_rolled_back' ? 'warn' : 'danger'));
+      await av2ReloadWithResult(key, d.status === 'restored' ? 'ok' : (d.status === 'failed_rolled_back' ? 'warn' : 'danger'), html, { kind: d.status === 'restored' ? 'ok' : (d.status === 'failed_rolled_back' ? 'warn' : 'danger'), text: t2 });
+    }
+    return { ok: true };
+  }
+
+  C2.actions['av2-dry-run'] = async function (el) {
+    var key = el.dataset.ai || 'crevibot';
+    var stt = av2State(key);
+    var id = el.dataset.av2Latest || null;
+    if (!stt.payload && !id) { C2.toast(L('Export an archive first (or upload a file).', '먼저 아카이브를 내보내거나 파일을 업로드해 주세요.'), 'danger'); return; }
+    el.disabled = true;
+    var res = await av2CallRestore(key, id, true, null);
+    el.disabled = false;
+    if (res.err) { C2.toast(res.err, 'danger'); await av2ReloadWithResult(key, 'danger', '<p>' + esc(res.err) + '</p>'); }
+  };
+
+  C2.actions['av2-restore'] = async function (el) {
+    var key = el.dataset.ai || 'crevibot';
+    var card = el.closest('[data-av2-ai]');
+    var stt = av2State(key);
+    var id = el.dataset.av2Latest || null;
+    if (!stt.payload && !id) { C2.toast(L('Export an archive first (or upload a file).', '먼저 아카이브를 내보내거나 파일을 업로드해 주세요.'), 'danger'); return; }
+    var simOn = !!(card && card.querySelector('[data-av2-sim]') && card.querySelector('[data-av2-sim]').checked);
+    var simSecEl = card ? card.querySelector('[data-av2-simsec]') : null;
+    var simSec = simOn ? (simSecEl ? simSecEl.value : null) : null;
+    el.disabled = true;
+    var res = await av2CallRestore(key, id, false, simSec);
+    el.disabled = false;
+    if (res.err) { C2.toast(res.err, 'danger'); await av2ReloadWithResult(key, 'danger', '<p>' + esc(res.err) + '</p>'); }
+  };
+
+  C2.actions['av2-consistency'] = async function (el) {
+    var key = el.dataset.ai || 'crevibot';
+    el.disabled = true;
+    var r = await st.sb.rpc('admin_ai_model_consistency_check', { p_ai_key: key, p_before_snapshot_id: null, p_after_snapshot_id: null });
+    el.disabled = false;
+    if (r.error) { var em = av2Err(r); C2.toast(em, 'danger'); await av2ReloadWithResult(key, 'danger', '<p>' + esc(em) + '</p>', { kind: 'danger', text: em }); return; }
+    var c = r.data || {};
+    var txt = (c.consistent ? L('Consistency check: consistent · score ', '일관성 검사: 일관됨 · 점수 ') : L('Consistency check: inconsistent · score ', '일관성 검사: 불일치 · 점수 ')) + String(c.score) + '/100';
+    C2.toast(txt, c.consistent ? 'ok' : 'warn');
+    await av2ReloadWithResult(key, c.consistent ? 'ok' : 'warn', av2ConsistencyHtml(c), { kind: c.consistent ? 'ok' : 'warn', text: txt });
+  };
+
+  C2.actions['av2-row-verify'] = async function (el) {
+    var key = el.dataset.ai || 'crevibot';
+    var id = el.dataset.id;
+    if (!id) return;
+    el.disabled = true;
+    var r = await st.sb.rpc('admin_ai_archive_verify', { p_archive_id: id, p_payload: null });
+    el.disabled = false;
+    if (r.error) { C2.toast(av2Err(r), 'danger'); return; }
+    var vd = r.data || {};
+    var txt = vd.ok ? L('Integrity verification: PASS', '무결성 검사: 통과') : L('Integrity verification: FAIL', '무결성 검사: 실패');
+    C2.toast(txt, vd.ok ? 'ok' : 'danger');
+    await av2ReloadWithResult(key, vd.ok ? 'ok' : 'danger', av2VerifyHtml(vd), { kind: vd.ok ? 'ok' : 'danger', text: txt });
+  };
+
+  C2.actions['av2-row-dry'] = async function (el) {
+    var key = el.dataset.ai || 'crevibot';
+    var id = el.dataset.id;
+    if (!id) return;
+    el.disabled = true;
+    var r = await st.sb.rpc('admin_ai_archive_restore_v2', { p_ai_key: key, p_archive_payload: null, p_archive_id: id, p_sections: null, p_dry_run: true, p_simulate_failure_section: null });
+    el.disabled = false;
+    if (r.error) { C2.toast(av2Err(r), 'danger'); return; }
+    var d = r.data || {};
+    var txt = d.all_match ? L('Preview: all sections already match', '미리보기: 모든 섹션 일치') : L('Preview: ', '미리보기: ') + String((d.changed_sections || []).length) + L(' section(s) would change', '개 섹션 변경 예정');
+    C2.toast(txt, d.all_match ? 'ok' : 'warn');
+    await av2ReloadWithResult(key, 'info', av2DiffHtml(d), { kind: 'info', text: txt });
+  };
+
+  C2.actions['av2-row-restore'] = async function (el) {
+    var key = el.dataset.ai || 'crevibot';
+    var id = el.dataset.id;
+    if (!id) return;
+    el.disabled = true;
+    var r = await st.sb.rpc('admin_ai_archive_restore_v2', { p_ai_key: key, p_archive_payload: null, p_archive_id: id, p_sections: null, p_dry_run: false, p_simulate_failure_section: null });
+    el.disabled = false;
+    if (r.error) { C2.toast(av2Err(r), 'danger'); return; }
+    var d = r.data || {};
+    var txt = d.status === 'restored' ? L('Restore complete — verified after restore', '복원 완료 — 복원 후 검증 일치') : (d.status === 'failed_rolled_back' ? L('Restore failed — automatically rolled back', '복원 실패 — 자동으로 롤백했어요') : L('Restore refused: ', '복원 거부: ') + String(d.status || ''));
+    C2.toast(txt, d.status === 'restored' ? 'ok' : (d.status === 'failed_rolled_back' ? 'warn' : 'danger'));
+    await av2ReloadWithResult(key, d.status === 'restored' ? 'ok' : (d.status === 'failed_rolled_back' ? 'warn' : 'danger'), (d.status === 'failed_rolled_back' ? av2RestoreHtml(d) : av2RestoreHtml(d)), { kind: d.status === 'restored' ? 'ok' : (d.status === 'failed_rolled_back' ? 'warn' : 'danger'), text: txt });
   };
 
   /* ---- admin actions ---- */
