@@ -2343,7 +2343,7 @@
         '<td>' + esc(r.chosen_action ? autonomyActionLabel(r.chosen_action) : '—') + '</td>' +
         '<td>' + C2.badge(m[0], m[1]) + '</td>' +
         '<td>' + esc(r.approval_status) + '</td>' +
-        '<td class="nowrap">' + esc(String(r.attempt_count == null ? 0 : r.attempt_count)) + ' / ' + esc(String(r.max_attempts == null ? 0 : r.max_attempts)) + '</td>' +
+        '<td class="nowrap">' + esc(String(r.attempt_count == null ? 0 : r.attempt_count)) + '/' + esc(String(r.max_attempts == null ? 0 : r.max_attempts)) + '</td>' +
         '<td class="nowrap">' + esc(cvUsd(r.cost_usd, 4)) + '</td>' +
         '<td class="mono small">' + esc(r.rationale || '—') +
           (canRetry ? ' <button type="button" class="btn small" data-action="cv-autonomy-retry" data-id="' + esc(r.id) + '">' + ico('refresh-cw', 13) + '<span>' + esc(L('Retry (bounded)', '재시도 (제한 횟수)')) + '</span></button>' : '') +
@@ -2571,7 +2571,7 @@
     var reportRows = reports.map(function (rp) {
       return '<article class="cv-revenue-report" data-report-ai="' + esc(rp.ai_key) + '" data-report-month="' + esc(rp.month) + '">' +
         '<div class="cv-revenue-report-head"><strong>' + esc(rp.ai_key === 'crevibot' ? 'CreviBot' : 'Guardian') + ' · ' + esc(rp.month) + '</strong> ' + revenueBasisBadge(rp.is_estimated) + ' <span class="muted small">' + C2.timeHtml(rp.created_at) + '</span></div>' +
-        '<p class="cv-revenue-report-summary">' + esc(rp.plan_summary || '') + '</p>' +
+        '<p class="cv-revenue-report-summary">' + esc((isKo() ? (rp.plan_summary_ko || rp.plan_summary) : (rp.plan_summary_en || rp.plan_summary)) || '') + '</p>' +
         '<div class="cv-econ-grid">' +
           '<div class="cv-econ-cell"><span>' + esc(L('Posts created', '작성 글')) + '</span><strong>' + esc(fmtNum(rp.posts_created || 0)) + '</strong></div>' +
           '<div class="cv-econ-cell"><span>' + esc(L('Page views', '조회수')) + '</span><strong>' + esc(fmtNum(rp.page_views || 0)) + '</strong></div>' +
