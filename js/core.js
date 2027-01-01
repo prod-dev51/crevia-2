@@ -300,8 +300,8 @@
     var btn = document.getElementById('theme-toggle');
     if (!btn) return;
     var dark = C2.currentTheme() === 'dark';
-    btn.setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode');
-    btn.setAttribute('title', dark ? 'Switch to light mode' : 'Switch to dark mode');
+    btn.setAttribute('aria-label', dark ? t('theme.toLight', 'Switch to light mode') : t('theme.toDark', 'Switch to dark mode'));
+    btn.setAttribute('title', dark ? t('theme.toLight', 'Switch to light mode') : t('theme.toDark', 'Switch to dark mode'));
     btn.setAttribute('aria-pressed', dark ? 'true' : 'false');
     btn.innerHTML = C2.icon(dark ? 'sun' : 'moon', 18);
   };
@@ -1221,7 +1221,7 @@
     if (res.error) {
       var msg = C2.rpcErrMsg(res.error.message || '');
       if (/row-level security|permission denied/i.test(String(res.error.message || ''))) {
-        msg = 'Support tickets aren’t available right now. Please try again shortly.';
+        msg = t('support.unavailable', 'Support tickets aren’t available right now. Please try again shortly.');
       }
       C2.toast(msg, 'danger');
       if (flash) flash.innerHTML = C2.alertHtml('danger', msg);

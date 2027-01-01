@@ -437,35 +437,35 @@
           '<div class="blog-hero-body">' +
             C2.avatarHtml(p, 'avatar-xl') +
             '<div class="blog-hero-text">' +
-              '<div class="title-row"><h1>' + esc(b.name || 'Your blog') + '</h1>' + C2.badge('Beta member', 'ok') + '</div>' +
+              '<div class="title-row"><h1>' + esc(b.name || t('blog.ready.yourBlog', 'Your blog')) + '</h1>' + C2.badge(t('blog.ready.betaMember', 'Beta member'), 'ok') + '</div>' +
               '<p class="handle-line"><strong>' + esc(p.display_name || handle) + '</strong> <span class="muted">»' + esc(handle) + '</span>' + (C2.country ? ' ' + C2.country.badge(p, { size: 'sm' }) : '') + '</p>' +
               (b.tagline ? '<p class="tagline">' + esc(b.tagline) + '</p>' : '') +
             '</div>' +
           '</div>' +
           '<div class="blog-hero-actions">' +
-            '<a class="btn primary" href="#/u/' + encodeURIComponent(handle) + '">View public page</a>' +
-            '<button type="button" class="btn" data-action="open-support">Contact Support</button>' +
-            '<a class="btn ghost" href="#/settings">Settings</a>' +
+            '<a class="btn primary" href="#/u/' + encodeURIComponent(handle) + '">' + esc(t('blog.ready.viewPublic', 'View public page')) + '</a>' +
+            '<button type="button" class="btn" data-action="open-support">' + esc(t('drawer.contact', 'Contact Support')) + '</button>' +
+            '<a class="btn ghost" href="#/settings">' + esc(t('drawer.settings', 'Settings')) + '</a>' +
           '</div>' +
         '</div>' +
 
         '<div class="card">' +
-          '<div class="card-head"><div><p class="eyebrow">Personal blog</p><h2>Your space is ready</h2></div>' + C2.badge(b.is_public ? 'Public' : 'Private', b.is_public ? 'ok' : 'neutral') + '</div>' +
-          (b.description ? '<p class="pre-wrap">' + esc(b.description) + '</p>' : '<p class="muted">No description yet — your intro and tagline already show on your public page.</p>') +
+          '<div class="card-head"><div><p class="eyebrow">' + esc(t('blog.ready.eyebrow', 'Personal blog')) + '</p><h2>' + esc(t('blog.ready.title', 'Your space is ready')) + '</h2></div>' + C2.badge(b.is_public ? t('blog.ready.public', 'Public') : t('blog.ready.private', 'Private'), b.is_public ? 'ok' : 'neutral') + '</div>' +
+          (b.description ? '<p class="pre-wrap">' + esc(b.description) + '</p>' : '<p class="muted">' + esc(t('blog.ready.noDesc', 'No description yet — your intro and tagline already show on your public page.')) + '</p>') +
           '<dl class="kv">' +
-            '<div><dt>Public URL</dt><dd><a href="#/u/' + encodeURIComponent(handle) + '">#/u/' + esc(handle) + '</a></dd></div>' +
-            '<div><dt>Blog slug</dt><dd><code>' + esc(b.slug || '') + '</code></dd></div>' +
-            '<div><dt>Member since</dt><dd>' + C2.timeHtml(p.created_at, false) + '</dd></div>' +
-            '<div><dt>Blogs per account</dt><dd>1 (database-enforced)</dd></div>' +
+            '<div><dt>' + esc(t('blog.ready.publicUrl', 'Public URL')) + '</dt><dd><a href="#/u/' + encodeURIComponent(handle) + '">#/u/' + esc(handle) + '</a></dd></div>' +
+            '<div><dt>' + esc(t('blog.ready.slug', 'Blog slug')) + '</dt><dd><code>' + esc(b.slug || '') + '</code></dd></div>' +
+            '<div><dt>' + esc(t('blog.ready.memberSince', 'Member since')) + '</dt><dd>' + C2.timeHtml(p.created_at, false) + '</dd></div>' +
+            '<div><dt>' + esc(t('blog.ready.blogsPer', 'Blogs per account')) + '</dt><dd>' + esc(t('blog.ready.oneBlog', '1 (database-enforced)')) + '</dd></div>' +
           '</dl>' +
-          (p.bio ? '<p class="bio-line"><span class="muted">Bio:</span> ' + esc(p.bio) + '</p>' : '') +
+          (p.bio ? '<p class="bio-line"><span class="muted">' + esc(t('blog.ready.bio', 'Bio')) + ':</span> ' + esc(p.bio) + '</p>' : '') +
         '</div>' +
 
         '<div class="card soft-card">' +
-          '<div class="card-head"><div><p class="eyebrow">' + esc((window.C2_I18N && window.C2_I18N.current === 'ko') ? '다음 소식' : 'What’s next') + '</p><h2>' + esc((window.C2_I18N && window.C2_I18N.current === 'ko') ? '더 많은 기능이 준비 중이에요' : 'More is on the way') + '</h2></div></div>' +
-          '<p class="muted">' + esc((window.C2_I18N && window.C2_I18N.current === 'ko') ? '글·사진·동영상 쓰기, 댓글, 좋아요, 통합 홈 피드가 곧 제공될 예정이에요. 블로그, 핸들, 공개 페이지는 이미 준비돼 있어요.' : 'Writing posts, photos, videos, comments, likes and the unified home feed are coming soon. Your blog, handle and public page are already ready for them.') + '</p>' +
-          '<h3 class="h4">Free for every member</h3>' + freePerksHtml() +
-          '<p class="help">Crevia 2.0 gives every member the same features for free. Ads stay off until review approval.</p>' +
+          '<div class="card-head"><div><p class="eyebrow">' + esc(t('blog.ready.nextEyebrow', 'What’s next')) + '</p><h2>' + esc(t('blog.ready.nextTitle', 'More is on the way')) + '</h2></div></div>' +
+          '<p class="muted">' + esc(t('blog.ready.nextBody', 'Writing posts, photos, videos, comments, likes and the unified home feed are coming soon. Your blog, handle and public page are already ready for them.')) + '</p>' +
+          '<h3 class="h4">' + esc(t('blog.ready.freeTitle', 'Free for every member')) + '</h3>' + freePerksHtml() +
+          '<p class="help">' + esc(t('blog.ready.freeBody', 'Crevia 2.0 gives every member the same features for free. Ads stay off until review approval.')) + '</p>' +
         '</div>' +
 
         (C2.country ? C2.country.previewHtml(p) : '') +
@@ -495,10 +495,10 @@
   C2.views.publicBlog = async function (handleArg, seq) {
     var h = String(handleArg || '').trim().toLowerCase();
     function notFound(msg) {
-      C2.setMain('<section class="center-card card"><div class="big-icon" aria-hidden="true">' + C2.icon('search', 22) + '</div><h1>Blog not found</h1><p class="muted">' + esc(msg) + '</p>' +
-        '<div class="btn-row center"><a class="btn primary" href="#/">Go to Crevia 2.0</a></div></section>');
+      C2.setMain('<section class="center-card card"><div class="big-icon" aria-hidden="true">' + C2.icon('search', 22) + '</div><h1>' + esc(t('blog.notFound.title', 'Blog not found')) + '</h1><p class="muted">' + esc(msg) + '</p>' +
+        '<div class="btn-row center"><a class="btn primary" href="#/">' + esc(t('blog.notFound.home', 'Go to Crevia 2.0')) + '</a></div></section>');
     }
-    if (!/^[a-z0-9_]{3,24}$/.test(h)) return notFound('“' + (handleArg || '') + '” is not a valid Crevia handle.');
+    if (!/^[a-z0-9_]{3,24}$/.test(h)) return notFound(t('blog.notFound.invalidHandle', '“{handle}” is not a valid Crevia handle.', { handle: (handleArg || '') }));
 
     try {
       var baseCols = 'id,handle,display_name,avatar_url,bio,created_at,blog_slug,has_public_blog';
@@ -520,7 +520,7 @@
       if (seq !== st.renderSeq) return;
       if (profRes.error) throw profRes.error;
       var prof = profRes.data;
-      if (!prof) return notFound('No public profile exists for »' + h + '. It may be pending approval or the handle is different.');
+      if (!prof) return notFound(t('blog.profileNotFound', 'No public profile exists for »{handle}. It may be pending approval or the handle is different.', { handle: h }));
       // Official AI accounts (»crevibot / »guardian) use their own official blog
       // page (#/c/<handle>): navy·gold Guardian cover, mint CreviBot theme,
       // Official badge ・ one-language short bio ・ no legacy bilingual bio.
@@ -792,7 +792,7 @@
       }
     } catch (e) {
       if (seq !== st.renderSeq) return;
-      C2.setMain(C2.view_loadError('Could not load this public page: ' + (e && e.message ? e.message : e)));
+      C2.setMain(C2.view_loadError(t('blog.loadError', 'Could not load this public page: {msg}', { msg: (e && e.message ? e.message : e) })));
     }
   };
 

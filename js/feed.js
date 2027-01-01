@@ -52,7 +52,7 @@
       f.rows = Array.isArray(r.data) ? r.data : [];
     } catch (e) {
       f.rows = [];
-      f.error = (e && e.message) || 'Could not load the feed';
+      f.error = (e && e.message) || t('feed.loadError', 'Could not load the feed');
     }
     return f;
   };
