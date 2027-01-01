@@ -468,7 +468,6 @@
           '<p class="help">' + esc(t('blog.ready.freeBody', 'Crevia 2.0 gives every member the same features for free. Ads stay off until review approval.')) + '</p>' +
         '</div>' +
 
-        (C2.country ? C2.country.previewHtml(p) : '') +
         C2.supportSectionHtml({ flashOk: flashOk }) +
       '</div>' +
     '</section>';
@@ -613,18 +612,11 @@
         if (seq !== st.renderSeq) return;
         memoryCard = C2.memory.blogCardHtml ? C2.memory.blogCardHtml() : '';
       }
-      var galleryHtml = '';
-      if (blog && C2.gallery) {
-        C2.gallery.setup({ blogId: blog.id, handle: prof.handle, isOwner: isOwner, source: 'blog' });
-        try { await C2.gallery.load(); await C2.gallery.loadCategories(); } catch (e) { /* optional */ }
-        if (seq !== st.renderSeq) return;
-        galleryHtml = C2.gallery.sectionHtml();
-      }
-
-      // Owner-only: category list + per-category post counts for Manage Categories.
+      // Blog categories (readable per RLS: public categories for visitors, all for owner/admin).
+      // Used for the public category chips row; counts come from the posts this viewer can read.
       var categories = [];
       var postCounts = { all: 0, byCat: {} };
-      if (isOwner && blog) {
+      if (blog) {
         var cRes = await st.sb.from('blog_categories').select('id,blog_id,owner_id,name,name_en,name_ko,sort_order,is_default,visibility,rec_topic,created_at,updated_at')
           .eq('blog_id', blog.id).order('sort_order', { ascending: true });
         if (cRes.error && /name_en|name_ko/.test(String(cRes.error.message || ''))) {
@@ -632,11 +624,8 @@
             .eq('blog_id', blog.id).order('sort_order', { ascending: true });
         }
         if (!cRes.error && cRes.data) categories = cRes.data;
-        var pcRes = await st.sb.from('posts').select('id,category_id,status,visibility').eq('blog_id', blog.id);
-        if (!pcRes.error && pcRes.data) {
-          postCounts.all = pcRes.data.length;
-          pcRes.data.forEach(function (r) { if (r.category_id) postCounts.byCat[r.category_id] = (postCounts.byCat[r.category_id] || 0) + 1; });
-        }
+        postCounts.all = posts.length;
+        posts.forEach(function (r) { if (r.category_id) postCounts.byCat[r.category_id] = (postCounts.byCat[r.category_id] || 0) + 1; });
       }
       if (seq !== st.renderSeq) return;
 
@@ -677,32 +666,9 @@
       var postBottom = C2.ads.renderSlot('post_bottom');
       var sideRail = C2.ads.renderSlot('post_side_sticky');
 
-      var ownerBar = isOwner
-        ? '<div class="card owner-bar"><div class="owner-bar-text"><strong>' + esc(t('blog.ownerBar.title', 'This is your public blog')) + '</strong><span class="muted small"> ' + esc(t('blog.ownerBar.meta', '· 1 blog per account · #/u/{handle}', { handle: prof.handle })) + '</span></div>' +
-            '<div class="btn-row"><a class="btn small primary" href="#/settings?panel=edit-profile">' + esc(t('settings.sheet.editProfileBtn', 'Edit profile')) + '</a>' +
-            '<button type="button" class="btn small" data-action="drawer-open" data-scroll="drawer-stats">' + esc(t('blog.ownerBar.stats', 'Blog stats')) + '</button>' +
-            '<button type="button" class="btn small" data-action="open-support">' + esc(t('drawer.contact', 'Contact Support')) + '</button></div></div>'
-        : '';
-
-      // Blog Management Card — owner: Edit Home · Manage Categories · Share Blog.
-      // Visitor: Share Blog ONLY.
-      var manageRows = '';
-      if (isOwner) {
-        manageRows +=
-          '<button type="button" class="mng-row" data-action="blog-panel-open" data-panel="edit-home" data-manage-row="edit-home">' +
-            '<span class="mng-ico" aria-hidden="true">' + C2.icon('pen-line', 18) + '</span>' +
-            '<span class="mng-text"><span class="mng-label">' + esc(t('blog.manage.editHome', 'Edit Home')) + '</span><span class="mng-sub">' + esc(t('blog.manage.editHomeSub', 'Name, intro, avatar, cover, theme, view')) + '</span></span>' +
-            '<span class="mng-chev" aria-hidden="true">' + C2.icon('chevron-right', 16) + '</span></button>' +
-          '<button type="button" class="mng-row" data-action="blog-panel-open" data-panel="categories" data-manage-row="categories">' +
-            '<span class="mng-ico" aria-hidden="true">' + C2.icon('folder', 18) + '</span>' +
-            '<span class="mng-text"><span class="mng-label">' + esc(t('blog.manage.categories', 'Manage Categories')) + '</span><span class="mng-sub">' + esc(t('blog.manage.categoriesSub', 'Add, edit, reorder, visibility, topics')) + '</span></span>' +
-            '<span class="mng-chev" aria-hidden="true">' + C2.icon('chevron-right', 16) + '</span></button>';
-      }
-      manageRows +=
-        '<button type="button" class="mng-row" data-action="blog-panel-open" data-panel="share" data-manage-row="share">' +
-          '<span class="mng-ico" aria-hidden="true">' + C2.icon('share-2', 18) + '</span>' +
-          '<span class="mng-text"><span class="mng-label">' + esc(t('blog.manage.share', 'Share Blog')) + '</span><span class="mng-sub">' + esc(t('blog.manage.shareSub', 'Copy link, native share, QR code')) + '</span></span>' +
-          '<span class="mng-chev" aria-hidden="true">' + C2.icon('chevron-right', 16) + '</span></button>';
+      // NOTE (#76832): the blog management area (owner bar · Edit Home · Manage
+      // Categories · Share Blog) has moved to the More hub (#/more). The personal
+      // blog page itself shows only the profile, categories and posts.
 
       var coverHtml = (C2.blog && C2.blog.coverHtml)
         ? C2.blog.coverHtml(coverUrl, bg)
@@ -728,16 +694,17 @@
       var bioTrRow = (C2.translate && blog) ? '<div class="post-tr-row profile-tr-row">' + C2.translate.controlsHtml('blog_bio', blog.id, bioSrc) +
         (isOwner ? C2.translate.registerLink('blog_bio', blog.id, { srcLang: bioSrc }) : '') + '</div>' : '';
 
-      var profileCard = '<div class="card public-card profile-card" data-profile-card="1">' +
+      var profileCard = '<div class="card public-card profile-card profile-centered" data-profile-card="1" data-profile-layout="centered">' +
         coverHtml +
         '<div class="public-body profile-body">' +
-          '<div class="profile-top">' +
+          '<div class="profile-top profile-center-top" data-profile-top="1">' +
             C2.avatarHtml(prof, 'avatar-xl') +
-            '<div class="profile-id">' +
-              '<div class="title-row"><h1>' + esc(prof.display_name || prof.handle) + '</h1>' + ((prof.official_role === 'crevibot' || prof.official_role === 'guardian') ? ' ' + C2.officialBadge() : '') + (C2.country ? ' ' + C2.country.badge(prof) : '') + '<span class="handle-pill">»' + esc(prof.handle) + '</span></div>' +
-              (blog ? '<h2 class="profile-blog-name">' + esc(blog.name) + '</h2>' : '') +
-              (blog && shownTagline ? '<p class="tagline profile-intro">' + esc(shownTagline) + '</p>' : '') +
-              (shownBio ? '<p class="bio-line profile-bio">' + esc(shownBio) + '</p>' : '') +
+            '<div class="profile-id profile-center-id">' +
+              '<div class="title-row profile-name-row"><div class="profile-name-box"><h1>' + esc(prof.display_name || prof.handle) + '</h1><span class="profile-name-badges">' + ((prof.official_role === 'crevibot' || prof.official_role === 'guardian') ? C2.officialBadge() : '') + (C2.country ? C2.country.badge(prof) : '') + '</span></div></div>' +
+              '<div class="handle-pill profile-handle" data-profile-handle="1">»' + esc(prof.handle) + '</div>' +
+              (blog ? '<h2 class="profile-blog-name" data-profile-blog-name="1">' + esc(blog.name) + '</h2>' : '') +
+              (blog && shownTagline ? '<p class="tagline profile-intro" data-profile-intro="1">' + esc(shownTagline) + '</p>' : '') +
+              (shownBio ? '<p class="bio-line profile-bio" data-profile-bio="1">' + esc(shownBio) + '</p>' : '') +
               bioTrRow +
             '</div>' +
           '</div>' +
@@ -751,26 +718,28 @@
         '</div>' +
       '</div>';
 
-      var manageCard = '<div class="card blog-manage-card" data-blog-manage="1">' +
-        '<div class="blog-manage-head"><p class="eyebrow">' + esc(t('blog.manage.eyebrow', 'Blog')) + '</p>' +
-        '<h2 class="blog-manage-title">' + esc(isOwner ? t('blog.manage.title', 'Blog management') : t('blog.manage.shareOnlyTitle', 'Share this blog')) + '</h2></div>' +
-        '<div class="mng-list">' + manageRows + '</div>' +
-      '</div>';
-
-      var panelRoot = '<div id="blog-panel-root">' + ((C2.blog && C2.blog.panelHtml) ? C2.blog.panelHtml() : '') + '</div>';
+      // Public category chips row (visible to every viewer; counts = readable posts).
+      var catChipsHtml = '';
+      if (categories.length) {
+        catChipsHtml = '<div class="blog-cat-chips" data-blog-cats="1" aria-label="' + esc(t('blog.cats.aria', 'Categories')) + '">' +
+          categories.map(function (c) {
+            var nm = C2.catName ? C2.catName(c) : (c.name || '');
+            var cnt = postCounts.byCat[c.id] || 0;
+            return '<span class="blog-cat-chip' + (c.is_default ? ' is-default' : '') + '" data-category-id="' + esc(c.id) + '">' +
+              C2.icon('folder', 14) + '<span>' + esc(nm) + '</span><span class="blog-cat-count">' + esc(cnt) + '</span></span>';
+          }).join('') +
+        '</div>';
+      }
 
       var html = '<section class="with-sidebar' + (sideRail ? ' has-sidebar ad-rail-layout' : '') + ' blog-page blog-bg-' + bg + ' blog-accent-' + accent + '" data-blog-page="1" data-blog-bg="' + bg + '" data-blog-accent="' + accent + '" data-blog-view-mode="' + viewMode + '" data-blog-owner="' + (isOwner ? 'true' : 'false') + '">' +
         '<div class="stack">' +
-          ownerBar +
           profileCard +
-          manageCard +
+          (C2.gallery && C2.gallery.blogNavHtml ? C2.gallery.blogNavHtml(prof.handle, 'posts', false) : '') +
+          catChipsHtml +
           memoryCard +
           pinnedSection +
           postsSection +
-          galleryHtml +
-          (C2.country ? C2.country.previewHtml(prof) : '') +
           postBottom +
-          panelRoot +
         '</div>' +
         (sideRail ? '<aside class="sidebar ad-rail" data-ad-rail="post_side_sticky" aria-label="' + esc(t('ads.label', 'Sponsored')) + '"><div class="ad-rail-sticky">' + sideRail + '</div></aside>' : '') +
       '</section>';

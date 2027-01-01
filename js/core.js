@@ -730,7 +730,7 @@
     return { kind: 'request', request: req };
   };
 
-  var PUBLIC_TABS = ['/home', '/explore', '/write', '/friends', '/alerts', '/search', '/bookmarks', '/photos'];
+  var PUBLIC_TABS = ['/home', '/explore', '/write', '/friends', '/alerts', '/search', '/bookmarks', '/photos', '/more'];
   var LEGACY_ROUTES = { 'following': '/friends' };
   var GATE_ALLOWED = {
     'suspended': ['/suspended', '/settings'].concat(PUBLIC_TABS),
@@ -761,8 +761,9 @@
     var st = C2.state;
     var seq = ++st.renderSeq;
     var route = C2.parseRoute();
-    // Blog panels belong to #/u/<handle> only — clear them when navigating elsewhere.
-    if (route.parts[0] !== 'u' && st.blogPanel) st.blogPanel = null;
+    // Blog management panels (Edit home / Categories / Share) live on the More hub
+    // (#/more) and blog routes — clear them when navigating elsewhere.
+    if (['u', 'c', 'more'].indexOf(route.parts[0]) < 0 && st.blogPanel) st.blogPanel = null;
     if (route.parts[0] !== 'u') { st.blogPolls = {}; st.blogComments = {}; }
     if (route.parts[0] !== 'home') { st.feedPolls = {}; }
     // Legacy one-way "Following" route → mutual Friends
@@ -784,7 +785,8 @@
         if (seq !== st.renderSeq) return;
         C2.renderTopbar();
       }
-      if (C2.views.publicBlog) await C2.views.publicBlog(route.parts[1] || '', seq);
+      if (route.parts[2] === 'photos' && C2.views.blogPhotos) await C2.views.blogPhotos(route.parts[1] || '', seq);
+      else if (C2.views.publicBlog) await C2.views.publicBlog(route.parts[1] || '', seq);
       return;
     }
 
@@ -803,6 +805,7 @@
     }
 
     if (route.parts[0] === 'c') {
+      if (route.parts[2] === 'photos' && C2.views.blogPhotos) return C2.views.blogPhotos(route.parts[1] || '', seq);
       if (route.parts[2] === 'room' && C2.views.crevibotRoom) return C2.views.crevibotRoom(route.parts[1] || 'crevibot', seq);
       if (C2.views.officialBlog) return C2.views.officialBlog(route.parts[1] || 'crevibot', seq);
       C2.redirectTo('/');
@@ -876,6 +879,7 @@
       case '/search': return C2.views.search ? C2.views.search() : C2.views.auth('signin');
       case '/bookmarks': return C2.views.bookmarks ? C2.views.bookmarks() : C2.redirectTo('/home');
       case '/photos': return C2.views.photos ? C2.views.photos() : C2.redirectTo('/home');
+      case '/more': return C2.views.more ? C2.views.more() : C2.redirectTo('/home');
       default: C2.redirectTo(GATE_DEFAULT[g.kind] || '/home');
     }
   };
@@ -887,14 +891,20 @@
 
   /* ------------------------------------------------------------ topbar / nav */
 
+  /* Fixed bottom navigation — the SAME five tabs on every screen (user #76832,
+   * supersedes the earlier Explore↔Photos idea):
+   *   Home · Explore · Write · Friends · More(··· → #/more)
+   * The old Alerts tab moved inside More; unread notifications / messages show
+   * as a badge on the More icon. */
   var NAV_TABS = [
     { path: '/home', key: 'nav.home', ico: C2.icon('bee-home', 20) },
     { path: '/explore', key: 'nav.explore', ico: C2.icon('compass', 20) },
     { path: '/write', key: 'nav.write', ico: C2.icon('square-pen', 20) },
     { path: '/friends', key: 'nav.friends', ico: C2.icon('users', 20) },
-    { path: '/alerts', key: 'nav.alerts', ico: C2.icon('bell', 20) }
+    { path: '/more', key: 'nav.more', ico: C2.icon('ellipsis', 20) }
   ];
   C2.NAV_TABS = NAV_TABS;
+
   var SEARCH_SVG = C2.icon('search', 18);
   var MENU_SVG = C2.icon('menu', 20);
   var GEAR_SVG = C2.icon('settings', 18);
@@ -921,8 +931,10 @@
       bottom.innerHTML = NAV_TABS.map(function (tb) {
         var on = route.path === tb.path;
         var badge = '';
-        if (tb.path === '/alerts' && st.unreadCount > 0) badge = '<span class="bnav-badge" aria-label="' + esc(st.unreadCount) + ' unread">' + (st.unreadCount > 9 ? '9+' : st.unreadCount) + '</span>';
-        else if (tb.path === '/friends' && st.friends && st.friends.received && st.friends.received.length > 0) {
+        if (tb.path === '/more') {
+          var moreUnread = (Number(st.unreadCount) || 0) + (Number(st.dmUnread) || 0);
+          if (moreUnread > 0) badge = '<span class="bnav-badge" data-more-badge="1" aria-label="' + esc(moreUnread) + ' unread">' + (moreUnread > 9 ? '9+' : moreUnread) + '</span>';
+        } else if (tb.path === '/friends' && st.friends && st.friends.received && st.friends.received.length > 0) {
           var frn = st.friends.received.length;
           badge = '<span class="bnav-badge" data-friend-badge="1" aria-label="' + esc(frn) + ' friend requests">' + (frn > 9 ? '9+' : frn) + '</span>';
         }

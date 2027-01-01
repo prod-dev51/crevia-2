@@ -514,7 +514,7 @@
     var totalVisitors = stats.total_visitors != null ? stats.total_visitors : 0;
 
     var blogHref = '#/home';
-    if (g.kind === 'active' && p.handle) blogHref = '#/u/' + encodeURIComponent(p.handle);
+    if (g.kind === 'active' && p.handle) blogHref = '#/c/' + encodeURIComponent(p.handle);
     else if (g.kind === 'active-noblog' || g.kind === 'admin-noblog') blogHref = '#/create-blog';
     else if (g.kind === 'pending') blogHref = '#/pending';
     else if (g.kind === 'rejected') blogHref = '#/rejected';
@@ -547,7 +547,7 @@
 
     // Blog stats section — smooth SVG line chart with honest flat zero state
     var statsSec = '<section class="drawer-section" id="drawer-stats" aria-labelledby="drawer-stats-title">' +
-      '<div class="drawer-sec-head"><h3 id="drawer-stats-title">' + esc(t('drawer.blogStats')) + '</h3>' + C2.badge(t('common.free'), 'ok') + '</div>' +
+      '<div class="drawer-sec-head"><h3 id="drawer-stats-title">' + esc(t('drawer.blogStats')) + '</h3></div>' +
       '<div class="seg-tabs seg-tabs-sm" role="tablist" aria-label="Blog stats">' +
         '<button type="button" role="tab" aria-selected="' + (tab === 'views') + '" class="seg-tab' + (tab === 'views' ? ' active' : '') + '" data-action="drawer-stat-tab" data-tab="views">' + esc(t('drawer.tabViews')) + '</button>' +
         '<button type="button" role="tab" aria-selected="' + (tab === 'visitors') + '" class="seg-tab' + (tab === 'visitors' ? ' active' : '') + '" data-action="drawer-stat-tab" data-tab="visitors">' + esc(t('drawer.tabVisitors')) + '</button>' +
@@ -575,7 +575,7 @@
       '<div class="drawer-sec-head"><h3 id="drawer-content-title">' + esc(t('drawer.content')) + '</h3></div>' +
       '<div class="drow-list">' +
         drow(null, ico('file-text', 18), t('drawer.myPosts'), '<span class="drow-val">' + esc(counts.posts_count != null ? counts.posts_count : 0) + '</span>', true) +
-        drow('#/photos', ico('image', 18), t('drawer.myPhotos'), '<span class="drow-val">' + esc(counts.photos_count != null ? counts.photos_count : 0) + '</span>', false) +
+        drow((p.handle ? '#/c/' + encodeURIComponent(p.handle) + '/photos' : '#/photos'), ico('image', 18), t('drawer.myPhotos'), '<span class="drow-val">' + esc(counts.photos_count != null ? counts.photos_count : 0) + '</span>', false) +
         drow(null, ico('film', 18), t('drawer.myVideos'), '<span class="drow-val">' + esc(counts.videos_count != null ? counts.videos_count : 0) + '</span>', true) +
         drow('#/bookmarks', ico('bookmark', 18), t('drawer.bookmarks'), '<span class="drow-val">' + esc(counts.bookmarks_count != null ? counts.bookmarks_count : 0) + '</span>', false) +
         drow(null, ico('heart', 18), t('drawer.likedPosts'), '<span class="drow-val">' + esc(counts.likes_count != null ? counts.likes_count : 0) + '</span>', true) +

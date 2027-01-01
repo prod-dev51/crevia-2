@@ -1064,6 +1064,11 @@
       if (!prof) return notFound(L('No official account exists for »' + slug + ' yet.', '»' + slug + ' 공식 계정이 아직 없어요.'));
       var role = prof.official_role === 'guardian' ? 'guardian' : (prof.official_role === 'crevibot' ? 'crevibot' : '');
       var isOfficial = !!role;
+      // #/c/<handle> works for every blog: official AI accounts (»crevibot /
+      // »guardian) get the official page below; a regular member handle (e.g.
+      // #/c/<my handle>) is served by the personal blog view (#/u/<handle> shows
+      // the same page).
+      if (!isOfficial) { return await C2.views.publicBlog(prof.handle || slug, seq); }
       var isGuardian = role === 'guardian';
       var roleKey = isGuardian ? 'guardian' : 'crevibot';
 
@@ -1087,6 +1092,18 @@
       if (seq !== st.renderSeq) return;
       var blog = bRes.error ? null : bRes.data;
       if (!blog) return notFound(L('The official blog is not public right now.', '공식 블로그가 지금은 공개되어 있지 않아요.'));
+
+      // Public stats (today/total visitors · friends) — same honest RPC as personal blogs.
+      var ostats = { today_visitors: 0, total_visitors: 0, friends_count: 0 };
+      try {
+        var osr = await st.sb.rpc('get_blog_public_stats', { p_owner_id: prof.id });
+        if (!osr.error && osr.data && typeof osr.data === 'object') {
+          ostats.today_visitors = Number(osr.data.today_visitors || 0);
+          ostats.total_visitors = Number(osr.data.total_visitors || 0);
+          ostats.friends_count = Number(osr.data.friends_count || 0);
+        }
+      } catch (e) { /* honest zeros */ }
+      if (seq !== st.renderSeq) return;
 
       // posts (published only for viewers; admins see scheduled too via RLS)
       var pRes2 = await st.sb.from('posts').select('id,title,excerpt,category,category_id,tags,visibility,status,published_at,scheduled_at,created_at,cover_url,is_pinned,pin_order,language,author_id')
@@ -1189,19 +1206,24 @@
           }).join('') + '</ul></div>';
       }
 
-      var header = '<div class="card public-card profile-card cv-official-card' + (isGuardian ? ' gd-official-card' : '') + '" data-official-blog="1" data-official-handle="' + esc(handle) + '" data-official-role="' + esc(role || 'none') + '">' +
+      var header = '<div class="card public-card profile-card profile-centered cv-official-card' + (isGuardian ? ' gd-official-card' : '') + '" data-official-blog="1" data-profile-layout="centered" data-official-handle="' + esc(handle) + '" data-official-role="' + esc(role || 'none') + '">' +
         cover +
         '<div class="public-body profile-body">' +
-          '<div class="profile-top">' +
+          '<div class="profile-top profile-center-top" data-profile-top="1">' +
             (isGuardian ? '<span class="gd-avatar-wrap" data-gd-avatar="1">' + avatarHtml + '</span>' : avatarHtml) +
-            '<div class="profile-id">' +
-              '<div class="title-row cv-official-title"><h1>' + esc(displayName) + '</h1>' + badgeHtml +
-                (C2.country ? ' ' + C2.country.badge(prof) : '') + '</div>' +
-              '<div class="official-handle" data-official-handle="1">»' + esc(handle) + '</div>' +
+            '<div class="profile-id profile-center-id">' +
+              '<div class="title-row profile-name-row cv-official-title"><div class="profile-name-box"><h1>' + esc(displayName) + '</h1><span class="profile-name-badges">' + badgeHtml +
+                (C2.country ? C2.country.badge(prof) : '') + '</span></div></div>' +
+              '<div class="official-handle profile-handle" data-official-handle="1">»' + esc(handle) + '</div>' +
               '<div class="cv-official-chips">' + chipHtml + '</div>' +
-              '<h2 class="profile-blog-name">' + esc(blogName) + '</h2>' +
-              (bio ? '<p class="bio-line profile-bio cv-official-shortbio" data-official-shortbio="1">' + esc(bio) + '</p>' : '') +
+              '<h2 class="profile-blog-name" data-profile-blog-name="1">' + esc(blogName) + '</h2>' +
+              (bio ? '<p class="bio-line profile-bio cv-official-shortbio" data-profile-bio="1" data-official-shortbio="1">' + esc(bio) + '</p>' : '') +
             '</div>' +
+          '</div>' +
+          '<div class="profile-stats" data-profile-stats="1" aria-label="' + esc(t('blog.stat.label', 'Blog stats')) + '">' +
+            '<div class="pstat" data-stat="today-visitors"><strong class="pstat-num">' + esc(ostats.today_visitors) + '</strong><span class="pstat-label">' + esc(t('blog.stat.todayVisitors', "Today's visitors")) + '</span></div>' +
+            '<div class="pstat" data-stat="total-visitors"><strong class="pstat-num">' + esc(ostats.total_visitors) + '</strong><span class="pstat-label">' + esc(t('blog.stat.totalVisitors', 'Total visitors')) + '</span></div>' +
+            '<div class="pstat" data-stat="friends-count"><strong class="pstat-num">' + esc(ostats.friends_count) + '</strong><span class="pstat-label">' + esc(t('blog.stat.friends', 'Friends')) + '</span></div>' +
           '</div>' +
           (cats.length ? '<div class="cv-cat-chips" data-cv-categories="1" aria-label="' + esc(L('Official blog categories', '공식 블로그 카테고리')) + '">' + catChips + '</div>' : '') +
         '</div>' +
@@ -1223,10 +1245,25 @@
         (isGuardian ? '' : '<button type="button" class="btn small" data-action="crevibot-open">' + ico('bot', 15) + '<span>' + esc(L('Ask CreviBot', 'CreviBot에게 묻기')) + '</span></button>') +
         '</div>';
 
+      var subnav = (C2.gallery && C2.gallery.blogNavHtml) ? C2.gallery.blogNavHtml(handle, 'posts', true) : '';
       var html = '<section class="stack blog-page cv-official-page' + (isGuardian ? ' gd-page cv-guardian-page' : '') + spThemeClass + '" data-official-page="1" data-official-role="' + esc(role || 'none') + '" data-sp-theme="' + esc(spThemeBg + '/' + spThemeAc) + '" data-sp-view="' + esc(spViewMode) + '">' +
-        header + crossLinks + histHtml + pinnedSection + postsSection + scheduledHtml + empty + footButtons +
+        header + subnav + crossLinks + histHtml + pinnedSection + postsSection + scheduledHtml + empty + footButtons +
       '</section>';
       C2.setMain(html);
+      // Deep link from the photo gallery (#/c/<handle>?post=<id>): bring that post card into view.
+      var wantPost = C2.parseRoute().query && C2.parseRoute().query.post;
+      if (wantPost) {
+        setTimeout(function () {
+          try {
+            var sel = '[data-post-id="' + String(wantPost).replace(/"/g, '\\"') + '"]';
+            var target = document.querySelector(sel);
+            if (target && target.scrollIntoView) {
+              target.classList.add('is-focused');
+              target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+          } catch (e) { /* ignore */ }
+        }, 60);
+      }
 
       // Add "AI reply draft" buttons on comments of official posts (signed-in active members; admin approves later).
       if (isOfficial && st.session && st.profile && st.profile.status === 'active') {

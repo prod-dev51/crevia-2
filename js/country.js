@@ -383,14 +383,16 @@
     }
   };
 
-  /** Phase 2 preview: the same badge component on post header, comment and followers row. */
+  /** Admin-only flag display preview: the same badge component on post header,
+   *  comment and friends row. Rendered ONLY inside #/admin/country — never on a
+   *  member-facing screen. */
   api.previewHtml = function (profile) {
     var p = profile || {};
     var badge = api.badge(p);
     var who = esc(p.display_name || p.handle || t('country.preview.you', 'You'));
-    var soon = (window.C2 && window.C2.badge) ? window.C2.badge(t('common.comingSoon', 'Coming soon'), 'neutral') : '';
-    return '<div class="card country-preview-card" data-country-preview="phase2">' +
-      '<div class="card-head"><div><p class="eyebrow">' + esc(t('country.preview.soon', 'Preview')) + '</p><h2>' + esc(t('country.preview.title', 'Flag display preview')) + '</h2></div>' + soon + '</div>' +
+    var soon = (window.C2 && window.C2.badge) ? window.C2.badge(t('country.preview.adminBadge', 'Admin only'), 'info') : '';
+    return '<div class="card country-preview-card" data-country-preview="admin" data-admin-only="1">' +
+      '<div class="card-head"><div><p class="eyebrow">' + esc(t('country.preview.adminEyebrow', 'Admin only · Flag display preview')) + '</p><h2>' + esc(t('country.preview.title', 'Flag display preview')) + '</h2></div>' + soon + '</div>' +
       '<p class="help">' + esc(t('country.preview.sub', 'The same badge component is used on posts, comments and the Friends list.')) + '</p>' +
       '<div class="country-preview-list">' +
         '<div class="country-preview-row country-preview-post" data-country-preview-row="post"><span class="country-preview-kind">' + esc(t('country.preview.post', 'Post header')) + '</span><span class="country-preview-name"><strong>' + who + '</strong>' + badge + '</span><span class="muted small">' + esc(t('country.preview.samplePost', 'A quiet morning walk by the river')) + '</span></div>' +

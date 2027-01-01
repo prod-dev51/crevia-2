@@ -898,8 +898,10 @@
       '</article>';
     }).join('');
 
+    var previewProfile = profiles[0] || { display_name: tr('country.preview.friendName', 'Friend'), handle: 'member', country_code: 'KR', country_status: 'verified' };
     return '<div class="tab-panel country-admin-panel" data-admin-country="1">' +
       '<div class="info-box soft"><strong>' + esc(tr('country.admin.title', 'Country & flag review')) + ':</strong> ' + esc(tr('country.admin.info', '')) + '</div>' +
+      (C && C.previewHtml ? C.previewHtml(previewProfile) : '') +
       '<div class="stat-grid country-stats">' +
         '<div class="stat"><span class="stat-label">' + esc(tr('country.admin.statPending', 'Pending requests')) + '</span><strong class="stat-value" data-country-stat="pending">' + pending.length + '</strong></div>' +
         '<div class="stat"><span class="stat-label">' + esc(tr('country.admin.statVerified', 'Verified accounts')) + '</span><strong class="stat-value" data-country-stat="verified">' + verifiedN + '</strong></div>' +

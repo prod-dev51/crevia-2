@@ -235,7 +235,15 @@
     var media = data.media_urls || [];
     for (var i = 0; i < media.length; i++) {
       var m = media[i];
-      var url = api.mediaUrl(m);
+      // crevia2-media is a private bucket (028) → sign a short-lived URL as the owner.
+      var url = null;
+      try {
+        if (st().sb && m.bucket && m.storage_path) {
+          var sg = await st().sb.storage.from(m.bucket).createSignedUrl(m.storage_path, 300);
+          if (sg && sg.data && sg.data.signedUrl) url = sg.data.signedUrl;
+        }
+      } catch (e0) { url = null; }
+      if (!url) url = api.mediaUrl(m);
       if (!url) { skipped.push(m.storage_path || ('media-' + i)); continue; }
       try {
         var res = await fetch(url, { credentials: 'omit' });
