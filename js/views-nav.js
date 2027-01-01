@@ -252,6 +252,8 @@
    * 4 tabs: Recommended · Friends · Popular · Latest — zero people suggestions. */
   C2.views.home = async function () {
     var seq = st.renderSeq;
+    // Keep the home shortcut unread badge fresh on every visit to Home.
+    if (C2.messages && C2.messages.refreshUnread) { try { await C2.messages.refreshUnread(); } catch (e) { /* ignore */ } }
     await ensureAdConfig();
     if (C2.feed && C2.feed.view) { await C2.feed.view(seq); return; }
     C2.setMain('<section class="home-page stack"><div class="card empty-card"><p class="empty">Feed unavailable.</p></div></section>');
