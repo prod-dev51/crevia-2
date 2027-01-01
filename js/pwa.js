@@ -258,12 +258,49 @@
     if (!('serviceWorker' in navigator)) return;
     try {
       var base = C2.appBase();
-      navigator.serviceWorker.register(base + 'sw.js', { scope: base }).then(function () {
+      var hadController = !!navigator.serviceWorker.controller;
+      // After an updated worker takes control, reload once so the page runs the
+      // fresh shell instead of the scripts the old worker had cached.
+      if (!window.__c2SwReloadBound) {
+        window.__c2SwReloadBound = true;
+        navigator.serviceWorker.addEventListener('controllerchange', function () {
+          if (!hadController) return;
+          if (window.__c2SwReloading) return;
+          window.__c2SwReloading = true;
+          try { window.location.reload(); } catch (e) { /* ignore */ }
+        });
+      }
+      navigator.serviceWorker.register(base + 'sw.js', { scope: base, updateViaCache: 'none' }).then(function (reg) {
+        // Always ask the server for a newer worker; if one is waiting, activate it now.
+        try { if (reg && reg.update) reg.update(); } catch (e) { /* ignore */ }
+        var activateWaiting = function () {
+          try { if (reg && reg.waiting) reg.waiting.postMessage({ type: 'C2_SW_SKIP_WAITING' }); } catch (e) { /* ignore */ }
+        };
+        activateWaiting();
+        try {
+          reg.addEventListener('updatefound', function () {
+            var nw = reg.installing;
+            if (!nw) return;
+            nw.addEventListener('statechange', function () {
+              if (nw.state === 'installed') activateWaiting();
+            });
+          });
+        } catch (e) { /* ignore */ }
         return null;
       }).catch(function (err) {
         // Never break the app when a browser blocks service workers (e.g. private mode).
         try { console.info('[Crevia] Service worker not registered:', err && err.message ? err.message : err); } catch (e) { /* ignore */ }
       });
+      // Check for an updated worker whenever the app comes back to the foreground.
+      try {
+        document.addEventListener('visibilitychange', function () {
+          if (document.visibilityState !== 'visible') return;
+          navigator.serviceWorker.getRegistration(base).then(function (reg) {
+            if (reg && reg.update) reg.update();
+            if (reg && reg.waiting) reg.waiting.postMessage({ type: 'C2_SW_SKIP_WAITING' });
+          }).catch(function () { /* ignore */ });
+        });
+      } catch (e) { /* ignore */ }
     } catch (e) { /* ignore */ }
   }
 

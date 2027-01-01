@@ -247,6 +247,7 @@
       return '<article class="card friend-row" data-friend-row data-uid="' + esc(row.id) + '" data-friend-state="friends">' +
         whoHtml(p, sub) +
         rowActions(profileLink(p) +
+          '<a class="btn small ghost friend-msg-btn" href="#/messages?to=' + encodeURIComponent(row.id) + '" data-friend-message="1">' + ico('message-square', 15) + '<span>' + esc(t('dm.sendMessage', 'Send message')) + '</span></a>' +
           '<button type="button" class="btn small" data-action="friend" data-verb="remove" data-uid="' + esc(row.id) + '" data-handle="' + esc(p.handle || '') + '">' + esc(t('friends.btn.remove', 'Remove friend')) + '</button>') +
       '</article>';
     }).join('');

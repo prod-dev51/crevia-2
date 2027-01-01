@@ -395,39 +395,44 @@
   C2.rpcErrMsg = function (msg) {
     var m = String(msg || '');
     var l = m.toLowerCase();
-    if (l.indexOf('admin_only') >= 0) return 'Only an admin can do that (server check failed).';
-    if (l.indexOf('ip_account_limit_exceeded_requires_exception') >= 0) return 'This request is over the per-person account limit. Tick the shared/family network exception to approve it.';
-    if (l.indexOf('beta_member_cap_reached') >= 0) return 'The beta member cap is full. Raise “Max beta members” in Beta Settings first.';
-    if (l.indexOf('signup_request_not_pending') >= 0) return 'This request was already reviewed. Refresh the queue.';
-    if (l.indexOf('signup_request_not_found') >= 0) return 'Signup request not found.';
-    if (l.indexOf('cannot_suspend_self') >= 0) return 'You cannot suspend your own admin account.';
-    if (l.indexOf('cannot_suspend_admin') >= 0) return 'Admin accounts cannot be suspended here.';
-    if (l.indexOf('already_suspended') >= 0) return 'That member is already suspended.';
-    if (l.indexOf('not_suspended') >= 0) return 'That member is not suspended.';
-    if (l.indexOf('profile_not_found') >= 0) return 'Member profile not found.';
-    if (l.indexOf('support_rate_limited') >= 0) return 'You have sent many tickets recently — please wait a bit before sending another.';
-    if (l.indexOf('invalid_subject') >= 0) return 'Please enter a subject (1–200 characters).';
-    if (l.indexOf('invalid_message') >= 0) return 'Please enter a message (1–5000 characters).';
-    if (l.indexOf('not_authenticated') >= 0) return 'Your session expired. Please sign in again.';
-    if (l.indexOf('row-level security') >= 0 || l.indexOf('permission denied') >= 0) return 'The server blocked that action (RLS: insufficient permission).';
-    if (l.indexOf('appeal_already_pending') >= 0) return 'This request already has an appeal under review.';
-    if (l.indexOf('appeal_message_length') >= 0) return 'Please write the appeal between 10 and 2000 characters.';
-    if (l.indexOf('appeal_not_allowed') >= 0) return 'Appeals are available only for held or rejected requests.';
-    if (l.indexOf('not_request_owner') >= 0) return 'You can only appeal your own request.';
-    if (l.indexOf('appeal_not_found') >= 0) return 'Appeal not found.';
-    if (l.indexOf('appeal_not_pending') >= 0) return 'This appeal was already resolved.';
-    if (l.indexOf('invalid_appeal_status') >= 0) return 'Invalid appeal status.';
-    if (l.indexOf('invalid_decision') >= 0) return 'Invalid review decision.';
-    if (l.indexOf('invalid_patch') >= 0) return 'Invalid policy update.';
-    if (l.indexOf('policy_field_not_allowed') >= 0) return 'That policy field cannot be changed.';
-    if (l.indexOf('policy_guardrail_immutable') >= 0) return 'Hard policy guardrail: IP/VPN/country can only hold, never reject — this setting is locked.';
-    if (l.indexOf('invalid_policy_value') >= 0) return 'Invalid policy value.';
-    if (l.indexOf('policy_version_cannot_decrease') >= 0) return 'Policy version cannot decrease.';
-    if (l.indexOf('already_approved_use_member_controls') >= 0) return 'This request is already approved. Use Members to suspend or manage the account.';
-    if (l.indexOf('admin_or_service_role_only') >= 0) return 'Only the server or an admin can run the review.';
-    if (l.indexOf('guardian_review_append_only') >= 0) return 'The review log is append-only and cannot be edited.';
-    if (l.indexOf('appeal_response_too_long') >= 0) return 'The admin response must be 2000 characters or fewer.';
-    if (l.indexOf('signup_request_not_found') >= 0) return 'Signup request not found.';
+    if (l.indexOf('admin_only') >= 0) return t('err.adminOnly', 'Only an admin can do that.');
+    if (l.indexOf('ip_account_limit_exceeded_requires_exception') >= 0) return t('err.ipLimit', 'This request is over the per-person account limit. Tick the shared/family network exception to approve it.');
+    if (l.indexOf('beta_member_cap_reached') >= 0) return t('err.betaCap', 'The beta member cap is full. Raise “Max beta members” first.');
+    if (l.indexOf('signup_request_not_pending') >= 0) return t('err.signupNotPending', 'This request was already reviewed. Refresh the queue.');
+    if (l.indexOf('signup_request_not_found') >= 0) return t('err.signupNotFound', 'Signup request not found.');
+    if (l.indexOf('cannot_suspend_self') >= 0) return t('err.cannotSuspendSelf', 'You cannot suspend your own admin account.');
+    if (l.indexOf('cannot_suspend_admin') >= 0) return t('err.cannotSuspendAdmin', 'Admin accounts cannot be suspended here.');
+    if (l.indexOf('already_suspended') >= 0) return t('err.alreadySuspended', 'That member is already suspended.');
+    if (l.indexOf('not_suspended') >= 0) return t('err.notSuspended', 'That member is not suspended.');
+    if (l.indexOf('profile_not_found') >= 0) return t('err.profileNotFound', 'Member profile not found.');
+    if (l.indexOf('support_rate_limited') >= 0) return t('err.supportRateLimited', 'You have sent many tickets recently — please wait a bit before sending another.');
+    if (l.indexOf('invalid_subject') >= 0) return t('err.invalidSubject', 'Please enter a subject (1–200 characters).');
+    if (l.indexOf('invalid_message') >= 0) return t('err.invalidMessage', 'Please enter a message (1–5000 characters).');
+    if (l.indexOf('not_authenticated') >= 0) return t('err.notAuthenticated', 'Your session expired. Please sign in again.');
+    if (l.indexOf('row-level security') >= 0 || l.indexOf('permission denied') >= 0) return t('err.rls', 'You don’t have permission to do that.');
+    if (l.indexOf('appeal_already_pending') >= 0) return t('err.appealPending', 'This request already has an appeal under review.');
+    if (l.indexOf('appeal_message_length') >= 0) return t('err.appealLength', 'Please write the appeal between 10 and 2000 characters.');
+    if (l.indexOf('appeal_not_allowed') >= 0) return t('err.appealNotAllowed', 'Appeals are available only for held or rejected requests.');
+    if (l.indexOf('not_request_owner') >= 0) return t('err.notRequestOwner', 'You can only appeal your own request.');
+    if (l.indexOf('appeal_not_found') >= 0) return t('err.appealNotFound', 'Appeal not found.');
+    if (l.indexOf('appeal_not_pending') >= 0) return t('err.appealNotPending', 'This appeal was already resolved.');
+    if (l.indexOf('invalid_appeal_status') >= 0) return t('err.invalidAppealStatus', 'Invalid appeal status.');
+    if (l.indexOf('invalid_decision') >= 0) return t('err.invalidDecision', 'Invalid review decision.');
+    if (l.indexOf('invalid_patch') >= 0) return t('err.invalidPatch', 'Invalid policy update.');
+    if (l.indexOf('policy_field_not_allowed') >= 0) return t('err.policyField', 'That policy field cannot be changed.');
+    if (l.indexOf('policy_guardrail_immutable') >= 0) return t('err.policyGuardrail', 'Hard policy guardrail: IP/VPN/country can only hold, never reject — this setting is locked.');
+    if (l.indexOf('invalid_policy_value') >= 0) return t('err.invalidPolicyValue', 'Invalid policy value.');
+    if (l.indexOf('policy_version_cannot_decrease') >= 0) return t('err.policyVersion', 'Policy version cannot decrease.');
+    if (l.indexOf('already_approved_use_member_controls') >= 0) return t('err.alreadyApproved', 'This request is already approved. Use Members to suspend or manage the account.');
+    if (l.indexOf('admin_or_service_role_only') >= 0) return t('err.adminOrService', 'Only the server or an admin can run the review.');
+    if (l.indexOf('guardian_review_append_only') >= 0) return t('err.reviewAppendOnly', 'The review log is append-only and cannot be edited.');
+    if (l.indexOf('appeal_response_too_long') >= 0) return t('err.appealResponseTooLong', 'The admin response must be 2000 characters or fewer.');
+    var dk = ['dm_blocked','dm_cannot_message_self','dm_empty_message','dm_message_too_long','dm_recipient_unavailable','dm_thread_not_found','dm_rate_limited'];
+    for (var d = 0; d < dk.length; d++) {
+      if (l.indexOf(dk[d]) >= 0) {
+        return (window.C2_I18N && window.C2_I18N.t) ? window.C2_I18N.t('dm.error.' + dk[d], m) : m;
+      }
+    }
     var ck = ['invalid_country_code','invalid_reason','country_request_already_pending','country_request_rate_limited','country_request_not_found','country_request_not_pending','invalid_decision','invalid_country_status','country_code_required','service_role_only','admin_only'];
     for (var i = 0; i < ck.length; i++) {
       if (l.indexOf(ck[i]) >= 0) {
@@ -446,7 +451,7 @@
         return (window.C2_I18N && window.C2_I18N.t) ? window.C2_I18N.t('blog.error.' + bk[k], m) : m;
       }
     }
-    return m || 'Something went wrong.';
+    return m || t('err.generic', 'Something went wrong.');
   };
 
   // Friendly member-facing text for every signup/approval error code (EN / KO via i18n).
@@ -608,7 +613,8 @@
     st.memory = { items: [], loaded: false, loading: false, error: null };
     st.exp = null;
     if (C2.composer && C2.composer.reset) C2.composer.reset();
-    st.myStats = null; st.unreadCount = 0;
+    st.myStats = null; st.unreadCount = 0; st.dmUnread = 0;
+    if (C2.messages && C2.messages.reset) C2.messages.reset();
     st.authError = null; st.captcha = null;
     st.drawerOpen = false; st._drawerShown = false;
     st.creviBotOpen = false;
@@ -703,6 +709,8 @@
     }
     // Mutual friends + content interests summary (badges in nav/drawer). Never breaks load.
     if (C2.friends && C2.friends.load) { try { await C2.friends.load(); } catch (e) { /* ignore */ } }
+    // Unread message counter for the home shortcut / drawer badge. Never breaks load.
+    if (C2.messages && C2.messages.refreshUnread) { try { await C2.messages.refreshUnread(); } catch (e) { /* ignore */ } }
   };
 
   C2.gate = function () {
@@ -762,7 +770,7 @@
     C2.renderTopbar();
 
     if (!st.sb) {
-      C2.setMain(C2.view_loadError('Crevia 2.0 is not configured: SUPABASE_URL / SUPABASE_ANON_KEY are missing from config.js.'));
+      C2.setMain(C2.view_loadError(t('app.notConfigured', 'Crevia 2.0 is not configured: SUPABASE_URL / SUPABASE_ANON_KEY are missing from config.js.')));
       return;
     }
 
@@ -771,7 +779,7 @@
     // mutual-friend bar stay correct even after a hard reload of #/u/<handle>.
     if (route.parts[0] === 'u') {
       if (st.session && st.contextUserId !== st.session.user.id) {
-        C2.setMain('<div class="loading-card card" role="status"><span class="spinner" aria-hidden="true"></span><span>Loading your Crevia space…</span></div>');
+        C2.setMain('<div class="loading-card card" role="status"><span class="spinner" aria-hidden="true"></span><span>' + esc(t('app.loadingSpace', 'Loading your Crevia space…')) + '</span></div>');
         try { await C2.loadContext(); } catch (e) { /* keep the public page renderable */ }
         if (seq !== st.renderSeq) return;
         C2.renderTopbar();
@@ -781,12 +789,12 @@
     }
 
     if (st.session && st.contextUserId !== st.session.user.id) {
-      C2.setMain('<div class="loading-card card" role="status"><span class="spinner" aria-hidden="true"></span><span>Loading your Crevia space…</span></div>');
+      C2.setMain('<div class="loading-card card" role="status"><span class="spinner" aria-hidden="true"></span><span>' + esc(t('app.loadingSpace', 'Loading your Crevia space…')) + '</span></div>');
       try {
         await C2.loadContext();
       } catch (e) {
         if (seq === st.renderSeq) {
-          C2.setMain(C2.view_loadError('We could not load your account: ' + (e && e.message ? e.message : 'unknown error'), true));
+          C2.setMain(C2.view_loadError(t('app.loadErrorAccount', 'We could not load your account: {msg}', { msg: (e && e.message ? e.message : 'unknown error') }), true));
         }
         return;
       }
@@ -839,6 +847,12 @@
       return;
     }
 
+    if (route.parts[0] === 'messages') {
+      var gm = C2.gate();
+      if (gm.kind === 'active' || gm.kind === 'admin-noblog') return C2.views.messages ? C2.views.messages(route.parts[1] || '') : C2.redirectTo('/home');
+      C2.redirectTo(GATE_DEFAULT[gm.kind] || '/home');
+      return;
+    }
     var g = C2.gate();
     var allowed = GATE_ALLOWED[g.kind] || ['/home'];
     var path = route.path;
@@ -867,8 +881,8 @@
   };
 
   C2.view_loadError = function (msg, retry) {
-    return '<section class="center-card card" role="alert"><div class="big-icon" aria-hidden="true">' + C2.icon('triangle-alert', 22) + '</div><h1>Something interrupted the page</h1><p class="muted">' + esc(msg) + '</p>' +
-      (retry ? '<div class="btn-row"><button class="btn primary" data-action="refresh-context">Try again</button><button class="btn" data-action="signout">Sign out</button></div>' : '') + '</section>';
+    return '<section class="center-card card" role="alert"><div class="big-icon" aria-hidden="true">' + C2.icon('triangle-alert', 22) + '</div><h1>' + esc(t('app.loadErrorTitle', 'Something interrupted the page')) + '</h1><p class="muted">' + esc(msg) + '</p>' +
+      (retry ? '<div class="btn-row"><button class="btn primary" data-action="refresh-context">' + esc(t('app.tryAgain', 'Try again')) + '</button><button class="btn" data-action="signout">' + esc(t('settings.row.logout.label')) + '</button></div>' : '') + '</section>';
   };
 
   /* ------------------------------------------------------------ topbar / nav */
@@ -1141,6 +1155,7 @@
       var r = await st.sb.from('notifications').select('id').eq('recipient_id', st.session.user.id).eq('is_read', false).limit(50);
       if (!r.error) st.unreadCount = (r.data || []).length;
     } catch (e) { /* ignore */ }
+    if (C2.messages && C2.messages.refreshUnread) { try { await C2.messages.refreshUnread(); } catch (e) { /* ignore */ } }
   };
 
   /* ----------------------------------------------------- shared action/forms */
@@ -1339,7 +1354,7 @@
     st.oauth = await C2.fetchOAuthProviders();
 
     if (!window.supabase || !window.supabase.createClient || !C2.SUPABASE_URL || !C2.SUPABASE_ANON_KEY) {
-      C2.setMain(C2.view_loadError('Missing Supabase configuration (config.js) or the SDK failed to load.'));
+      C2.setMain(C2.view_loadError(t('app.notConfigured', 'Crevia 2.0 is not configured: SUPABASE_URL / SUPABASE_ANON_KEY are missing from config.js.')));
       return;
     }
     st.sb = window.supabase.createClient(C2.SUPABASE_URL, C2.SUPABASE_ANON_KEY, {
@@ -1388,7 +1403,7 @@
       await C2.render();
     } catch (e) {
       console.error(e);
-      C2.setMain(C2.view_loadError('Startup failed: ' + (e && e.message ? e.message : e)));
+      C2.setMain(C2.view_loadError(t('app.startupFailed', 'Startup failed: {msg}', { msg: (e && e.message ? e.message : e) })));
     }
   };
 })();

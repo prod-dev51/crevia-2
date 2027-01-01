@@ -18,9 +18,9 @@
   var CHEV = '<span class="chev" aria-hidden="true">' + ico('chevron-right', 16) + '</span>';
 
   var ANNOUNCEMENTS = [
-    { date: 'Dec 30, 2026', title: 'Crevia 2.0 beta is live', titleKo: 'Crevia 2.0 베타 오픈', body: 'Email, Google and GitHub sign-in, approval-gated access requests, personal blog setup, the admin console and Contact Support are open.', bodyKo: '이메일·Google·GitHub 로그인, 승인제 이용 신청, 내 블로그 만들기, 관리자 콘솔, 고객센터를 이용할 수 있어요.' },
-    { date: 'Dec 30, 2026', title: 'Free for everyone', titleKo: '모든 회원 무료', body: 'Crevia 2.0 gives every member the same features for free. Ads stay off until review approval, and never as forced video or full-screen ads.', bodyKo: 'Crevia 2.0은 모든 회원이 같은 기능을 무료로 이용할 수 있어요. 광고는 검토 승인 전까지 꺼져 있고, 강제 동영상 광고나 전면 광고는 없어요.' },
-    { date: 'Coming next', title: 'Posts & the unified home feed', titleKo: '다음 소식', body: 'Writing, photos, videos, comments, likes and the shared home feed are coming soon.', bodyKo: '글·사진·동영상 쓰기, 댓글, 좋아요, 통합 홈 피드가 곧 제공될 예정이에요.' }
+    { date: 'Dec 30, 2026', dateKo: '2026년 12월 30일', title: 'Crevia 2.0 beta is live', titleKo: 'Crevia 2.0 베타 오픈', body: 'Email, Google and GitHub sign-in, approval-gated access requests, personal blog setup, the admin console and Contact Support are open.', bodyKo: '이메일·Google·GitHub 로그인, 승인제 이용 신청, 내 블로그 만들기, 관리자 콘솔, 고객센터를 이용할 수 있어요.' },
+    { date: 'Dec 30, 2026', dateKo: '2026년 12월 30일', title: 'Free for everyone', titleKo: '모든 회원 무료', body: 'Crevia 2.0 gives every member the same features for free. Ads stay off until review approval, and never as forced video or full-screen ads.', bodyKo: 'Crevia 2.0은 모든 회원이 같은 기능을 무료로 이용할 수 있어요. 광고는 검토 승인 전까지 꺼져 있고, 강제 동영상 광고나 전면 광고는 없어요.' },
+    { date: 'Coming next', dateNext: true, title: 'Posts & the unified home feed', titleKo: '다음 소식', body: 'Writing, photos, videos, comments, likes and the shared home feed are coming soon.', bodyKo: '글·사진·동영상 쓰기, 댓글, 좋아요, 통합 홈 피드가 곧 제공될 예정이에요.' }
   ];
 
   /* --------------------------------------------------------------- helpers */
@@ -62,7 +62,7 @@
     var permission = supported ? window.Notification.permission : 'unsupported';
     var pref = !!st.prefs.push_enabled;
     var effective = supported && permission === 'granted' && pref;
-    var label = !supported ? 'Not supported' : permission === 'granted' ? 'Granted' : permission === 'denied' ? 'Denied' : 'Not asked yet';
+    var label = !supported ? t('settings.push.notSupported', 'Not supported') : permission === 'granted' ? t('settings.push.granted', 'Granted') : permission === 'denied' ? t('settings.push.denied', 'Denied') : t('settings.push.notAsked', 'Not asked yet');
     return { supported: supported, permission: permission, pref: pref, effective: effective, label: label };
   }
 
@@ -71,7 +71,7 @@
     var p = (u.app_metadata && u.app_metadata.provider) || 'email';
     if (p === 'google') return 'Google';
     if (p === 'github') return 'GitHub';
-    return 'Email & password';
+    return t('settings.provider.email', 'Email & password');
   }
 
   function fontLabel(s) {
@@ -122,7 +122,7 @@
         var on = curLang === l.code;
         return '<div class="sheet-row" data-lang-row="' + esc(l.code) + '"><span>' + esc(t(l.key)) + '</span><span class="lang-row-actions">' +
           (on ? C2.badge(t('common.active'), 'ok') : '') +
-          '<button type="button" class="btn small' + (on ? '' : ' primary') + '" data-action="set-language" data-lang="' + l.code + '" aria-pressed="' + on + '">' + (on ? 'Selected' : 'Use ' + esc(t(l.key))) + '</button></span></div>';
+          '<button type="button" class="btn small' + (on ? '' : ' primary') + '" data-action="set-language" data-lang="' + l.code + '" aria-pressed="' + on + '">' + esc(on ? t('settings.lang.selected', 'Selected') : t('settings.lang.use', 'Use {lang}', { lang: t(l.key) })) + '</button></span></div>';
       }
       return '<div class="sheet-row" data-lang-row="' + esc(l.code) + '"><span>' + esc(t(l.key)) + '</span>' + C2.badge(t('common.comingSoon'), 'neutral') + '</div>';
     }).join('');
@@ -145,7 +145,7 @@
         '<h3 class="h4 lang-h">' + ico('type', 16) + '<span>' + esc(t('settings.lang.displayTitle', 'Display Language')) + '</span></h3>' +
         '<p class="help">' + esc(t('settings.lang.displaySub')) + '</p>' +
         '<div class="sheet-list lang-display-list">' + displayRows + '</div>' +
-        '<p class="help">' + esc(isKoUi() ? '한국어와 English가 활성 표시 언어예요 — 서랍 메뉴나 위에서 바로 바꿀 수 있어요.' : 'English and 한국어 are active display languages — switch them in the drawer or right above.') + ' More display languages plug into the same <code>i18n</code> dictionary — no layout changes needed.</p>' +
+        '<p class="help">' + esc(t('settings.lang.activeHelp', 'English and 한국어 are active display languages — switch them in the drawer or right above. More display languages will be added the same way.')) + '</p>' +
       '</section>' +
       '<section class="lang-section" data-lang-section="content">' +
         '<h3 class="h4 lang-h">' + ico('globe', 16) + '<span>' + esc(t('settings.lang.contentTitle', 'Content Languages')) + '</span>' +
@@ -168,7 +168,7 @@
     return '<div class="tr-settings-panel" data-tr-settings-panel="1">' +
       '<p class="label">' + esc(t('translate.targetTitle', 'Target Translation Language')) + ' <span class="muted small">(' + esc(t('translate.settingsSub', 'Language for translated posts, comments and blog intros (7 languages)')) + ')</span> → <strong>' + esc(C2.translate.optLabel(target)) + '</strong></p>' +
       C2.translate.targetPanelHtml() +
-      '<p class="help">' + esc(isKoUi() ? 'UI 표시 언어(Display Language)와 별도로 저장돼요 — 계정의 콘텐츠 번역 언어 설정(user_translation_prefs)에 보관됩니다.' : 'Stored separately from the UI Display Language in your account’s content translation language setting (user_translation_prefs).') + '</p>' +
+      '<p class="help">' + esc(t('settings.translation.storeHelp', 'Stored separately from the UI Display Language in your account.')) + '</p>' +
     '</div>';
   }
 
@@ -199,21 +199,21 @@
       rowIcon('moon') +
       '<span class="srow-main"><span class="srow-label">' + esc(t('settings.row.quietHours.label')) + '</span><span class="srow-sub">' + esc(t('settings.row.quietHours.sub')) + '</span></span>' +
       '<span class="srow-side"><span class="srow-value srow-value-mint" id="quiet-hours-value">' + quietLabel() + '</span>' +
-      switchBtn('data-action="pref-toggle" data-pref="quiet_hours_enabled"', !!prefs.quiet_hours_enabled, 'Quiet hours') + '</span></div>';
+      switchBtn('data-action="pref-toggle" data-pref="quiet_hours_enabled"', !!prefs.quiet_hours_enabled, t('settings.quiet.label', 'Quiet hours')) + '</span></div>';
     if (prefs.quiet_hours_enabled) {
       quietRow += '<div class="srow srow-sub2 quiet-times">' +
-        '<label class="quiet-field"><span>From</span><input class="input input-time" type="time" id="quiet-start" value="' + esc(prefs.quiet_hours_start || '22:00') + '" data-change="quiet-time" data-field="quiet_hours_start" aria-label="Quiet hours start"></label>' +
-        '<label class="quiet-field"><span>To</span><input class="input input-time" type="time" id="quiet-end" value="' + esc(prefs.quiet_hours_end || '07:00') + '" data-change="quiet-time" data-field="quiet_hours_end" aria-label="Quiet hours end"></label>' +
-        '<span class="help">Quiet hours are saved with your preferences (delivery pauses once push is live).</span></div>';
+        '<label class="quiet-field"><span>' + esc(t('settings.quiet.from', 'From')) + '</span><input class="input input-time" type="time" id="quiet-start" value="' + esc(prefs.quiet_hours_start || '22:00') + '" data-change="quiet-time" data-field="quiet_hours_start" aria-label="' + esc(t('settings.quiet.startAria', 'Quiet hours start')) + '"></label>' +
+        '<label class="quiet-field"><span>' + esc(t('settings.quiet.to', 'To')) + '</span><input class="input input-time" type="time" id="quiet-end" value="' + esc(prefs.quiet_hours_end || '07:00') + '" data-change="quiet-time" data-field="quiet_hours_end" aria-label="' + esc(t('settings.quiet.endAria', 'Quiet hours end')) + '"></label>' +
+        '<span class="help">' + esc(t('settings.quiet.help', 'Quiet hours are saved with your preferences (delivery pauses while they are on).')) + '</span></div>';
     }
 
     var permAction = '';
-    if (push.supported && push.permission === 'default') permAction = '<button type="button" class="link-btn srow-link" data-action="push-request">Enable ' + ico('chevron-right', 16) + '</button>';
-    else if (push.supported && push.permission === 'denied') permAction = '<button type="button" class="link-btn srow-link" data-action="push-request">Retry ' + ico('chevron-right', 16) + '</button>';
+    if (push.supported && push.permission === 'default') permAction = '<button type="button" class="link-btn srow-link" data-action="push-request">' + esc(t('settings.quiet.enable', 'Enable')) + ' ' + ico('chevron-right', 16) + '</button>';
+    else if (push.supported && push.permission === 'denied') permAction = '<button type="button" class="link-btn srow-link" data-action="push-request">' + esc(t('settings.quiet.retry', 'Retry')) + ' ' + ico('chevron-right', 16) + '</button>';
 
     var html = '<section class="settings-page">' +
       '<header class="page-head">' +
-        '<a class="icon-btn back-btn" href="#/" aria-label="Back">' + ico('arrow-left', 18) + '</a>' +
+        '<a class="icon-btn back-btn" href="#/" aria-label="' + esc(t('common.back', 'Back')) + '">' + ico('arrow-left', 18) + '</a>' +
         '<div><h1>' + esc(t('settings.title')) + '</h1><p class="muted">' + esc(t('settings.subtitle')) + '</p></div>' +
       '</header>' +
 
@@ -238,7 +238,7 @@
           rowIcon('bell') +
           '<span class="srow-main"><span class="srow-label">' + esc(t('settings.row.push.label')) + '</span><span class="srow-sub">' + esc(t('settings.row.push.sub')) + '</span></span>' +
           '<span class="srow-side"><span class="srow-value srow-value-mint" id="push-effective">' + (push.effective ? t('common.on') : t('common.off')) + '</span>' +
-          switchBtn('data-action="push-toggle" id="push-toggle"', push.effective, 'Push notifications') + '</span>' +
+          switchBtn('data-action="push-toggle" id="push-toggle"', push.effective, t('settings.push.label', 'Push notifications')) + '</span>' +
         '</div>' +
         '<div class="srow srow-sub">' +
           '<span class="sub-branch" aria-hidden="true">' + ico('corner-down-right', 16) + '</span>' +
@@ -257,14 +257,14 @@
         '<div class="srow srow-toggle">' +
           rowIcon('moon') +
           '<span class="srow-main"><span class="srow-label">' + esc(t('settings.row.darkMode.label')) + '</span><span class="srow-sub">' + esc(t('settings.row.darkMode.sub')) + '</span></span>' +
-          '<span class="srow-side">' + switchBtn('data-action="theme-toggle" id="settings-dark-toggle"', theme === 'dark', 'Dark mode') + '</span>' +
+          '<span class="srow-side">' + switchBtn('data-action="theme-toggle" id="settings-dark-toggle"', theme === 'dark', t('settings.row.darkMode.label')) + '</span>' +
         '</div>' +
         rowLink('language', t('settings.row.language.label'), t('settings.row.language.sub'), prefs.language === 'ko' ? '한국어' : 'English', 'languages') +
         rowLink('translation-lang', t('translate.targetTitle', 'Target Translation Language'), t('translate.settingsSub', 'Language for translated posts, comments and blog intros (7 languages)'), esc(C2.translate ? C2.translate.label(C2.translate.target()) : ''), 'translate') +
         rowLink('font-size', t('settings.row.fontSize.label'), t('settings.row.fontSize.sub'), esc(fontLabel(prefs.font_size)), 'type') +
-        rowLink('writing', t('settings.row.writing.label'), t('settings.row.writing.sub'), prefs.default_post_view === 'compact' ? 'Compact' : 'Card', 'sliders-horizontal') +
+        rowLink('writing', t('settings.row.writing.label'), t('settings.row.writing.sub'), prefs.default_post_view === 'compact' ? t('settings.value.compact', 'Compact') : t('settings.value.card', 'Card'), 'sliders-horizontal') +
         rowToggle('video_autoplay', t('settings.row.autoplay.label'), t('settings.row.autoplay.sub'), !!prefs.video_autoplay, 'play') +
-        rowLink('privacy-ads', t('settings.row.privacy.label'), t('settings.row.privacy.sub'), 'Ads off', 'megaphone') +
+        rowLink('privacy-ads', t('settings.row.privacy.label'), t('settings.row.privacy.sub'), (C2.ads && C2.ads.isLive()) ? t('settings.value.adsLive', 'Ads live') : t('settings.value.adsOff', 'Ads off'), 'megaphone') +
         rowLink('blocked', t('settings.row.blocked.label'), t('settings.row.blocked.sub'), String((st.friends && st.friends.blocked) ? st.friends.blocked.length : 0), 'ban') +
       '</div>' +
 
@@ -277,7 +277,7 @@
         '<div class="srow srow-toggle" data-settings-row="on-this-day">' + rowIcon('history') +
           '<span class="srow-main"><span class="srow-label">' + esc(t('memory.toggleSetting', 'On This Day memories')) + '</span><span class="srow-sub">' + esc(t('memory.toggleSettingSub', 'Show your old posts from this date in the dashboard and My Blog.')) + '</span></span>' +
           '<span class="srow-side"><span class="srow-value srow-value-mint" data-memory-setting-value="1">' + ((p.on_this_day_enabled !== false) ? esc(t('common.on', 'ON')) : esc(t('common.off', 'OFF'))) + '</span>' +
-          switchBtn('data-action="memory-toggle" id="memory-toggle"', (p.on_this_day_enabled !== false), 'On This Day memories') + '</span></div>' +
+          switchBtn('data-action="memory-toggle" id="memory-toggle"', (p.on_this_day_enabled !== false), t('memory.toggleSetting', 'On This Day memories')) + '</span></div>' +
       '</div>' +
 
       // 4 · Support
@@ -285,8 +285,8 @@
         '<h2 class="group-title" id="grp-support">' + esc(t('settings.group.support')) + '</h2>' +
         rowLink('announcements', t('settings.row.announcements.label'), t('settings.row.announcements.sub'), '', 'megaphone') +
         '<button type="button" class="srow" data-action="settings-contact">' + rowIcon('message-circle') + '<span class="srow-main"><span class="srow-label">' + esc(t('settings.row.contact.label')) + '</span><span class="srow-sub">' + esc(t('settings.row.contact.sub')) + '</span></span><span class="srow-side">' + CHEV + '</span></button>' +
-        '<button type="button" class="srow" data-action="support-preset" data-cat="bug" data-prefix="Bug: ">' + rowIcon('bug') + '<span class="srow-main"><span class="srow-label">' + esc(t('settings.row.bug.label')) + '</span><span class="srow-sub">' + esc(t('settings.row.bug.sub')) + '</span></span><span class="srow-side">' + CHEV + '</span></button>' +
-        '<button type="button" class="srow" data-action="support-preset" data-cat="feature" data-prefix="Feature request: ">' + rowIcon('lightbulb') + '<span class="srow-main"><span class="srow-label">' + esc(t('settings.row.feature.label')) + '</span><span class="srow-sub">' + esc(t('settings.row.feature.sub')) + '</span></span><span class="srow-side">' + CHEV + '</span></button>' +
+        '<button type="button" class="srow" data-action="support-preset" data-cat="bug" data-prefix="' + esc(t('settings.support.bugPrefix', 'Bug: ')) + '">' + rowIcon('bug') + '<span class="srow-main"><span class="srow-label">' + esc(t('settings.row.bug.label')) + '</span><span class="srow-sub">' + esc(t('settings.row.bug.sub')) + '</span></span><span class="srow-side">' + CHEV + '</span></button>' +
+        '<button type="button" class="srow" data-action="support-preset" data-cat="feature" data-prefix="' + esc(t('settings.support.featurePrefix', 'Feature request: ')) + '">' + rowIcon('lightbulb') + '<span class="srow-main"><span class="srow-label">' + esc(t('settings.row.feature.label')) + '</span><span class="srow-sub">' + esc(t('settings.row.feature.sub')) + '</span></span><span class="srow-side">' + CHEV + '</span></button>' +
         rowLink('terms', t('settings.row.terms.label'), t('settings.row.terms.sub'), '', 'scroll-text') +
         rowLink('privacy-policy', t('settings.row.privacyPolicy.label'), t('settings.row.privacyPolicy.sub'), '', 'shield-check') +
         rowLink('guidelines', t('settings.row.guidelines.label'), t('settings.row.guidelines.sub'), '', 'users') +
@@ -320,17 +320,17 @@
 
     switch (panel) {
       case 'account-info':
-        return { title: 'Account info', html:
+        return { title: t('settings.account.title', 'Account info'), html:
           '<dl class="kv stacked">' +
-            '<div><dt>Email</dt><dd>' + esc(p.email || '—') + '</dd></div>' +
-            '<div><dt>Sign-in provider</dt><dd>' + esc(providerLabel()) + '</dd></div>' +
-            '<div><dt>Approval status</dt><dd>' + C2.statusBadge(p.status) + '</dd></div>' +
-            '<div><dt>Role</dt><dd>' + C2.statusBadge(p.role || 'user') + '</dd></div>' +
-            '<div><dt>Handle</dt><dd>' + (p.handle ? '»' + esc(p.handle) : 'Not set yet') + '</dd></div>' +
+            '<div><dt>' + esc(t('settings.account.email', 'Email')) + '</dt><dd>' + esc(p.email || '—') + '</dd></div>' +
+            '<div><dt>' + esc(t('settings.account.provider', 'Sign-in provider')) + '</dt><dd>' + esc(providerLabel()) + '</dd></div>' +
+            '<div><dt>' + esc(t('settings.account.status', 'Approval status')) + '</dt><dd>' + C2.statusBadge(p.status) + '</dd></div>' +
+            '<div><dt>' + esc(t('settings.account.role', 'Role')) + '</dt><dd>' + C2.statusBadge(p.role || 'user') + '</dd></div>' +
+            '<div><dt>' + esc(t('settings.account.handle', 'Handle')) + '</dt><dd>' + (p.handle ? '»' + esc(p.handle) : esc(t('settings.account.handleNotSet', 'Not set yet'))) + '</dd></div>' +
             '<div><dt>' + esc(t('country.settings.current')) + '</dt><dd>' + countrySummaryHtml(p) + '</dd></div>' +
-            '<div><dt>Member since</dt><dd>' + C2.timeHtml(p.created_at, false) + '</dd></div>' +
+            '<div><dt>' + esc(t('settings.account.memberSince', 'Member since')) + '</dt><dd>' + C2.timeHtml(p.created_at, false) + '</dd></div>' +
           '</dl>' +
-          '<p class="help">Your email is only visible to you and admins. Public visitors see your display name, handle, bio, avatar and public country flag.</p>' +
+          '<p class="help">' + esc(t('settings.account.help', 'Your email is only visible to you and admins. Public visitors see your display name, handle, bio, avatar and public country flag.')) + '</p>' +
           countryBlockHtml(p) }; 
 
       case 'country':
@@ -351,16 +351,16 @@
             '<p class="help">' + esc(t('country.settings.readonly')) + '</p></div>' };
 
       case 'security':
-        return { title: 'Login & security', html:
+        return { title: t('settings.security.title', 'Login & security'), html:
           '<dl class="kv stacked">' +
-            '<div><dt>Sign-in provider</dt><dd>' + esc(providerLabel()) + '</dd></div>' +
-            '<div><dt>Email</dt><dd>' + esc(p.email || '—') + '</dd></div>' +
+            '<div><dt>' + esc(t('settings.account.provider', 'Sign-in provider')) + '</dt><dd>' + esc(providerLabel()) + '</dd></div>' +
+            '<div><dt>' + esc(t('settings.account.email', 'Email')) + '</dt><dd>' + esc(p.email || '—') + '</dd></div>' +
           '</dl>' +
-          '<div class="sheet-block"><h3>Password reset</h3><p class="help">We email a one-time reset link to ' + esc(p.email || 'your email') + '. The link returns you here to choose a new password.</p>' +
-            '<button type="button" class="btn" data-action="send-reset">Send password reset email</button>' + (st.settings.securityMsg ? '<div id="security-msg" class="sheet-msg">' + st.settings.securityMsg + '</div>' : '<div id="security-msg" class="sheet-msg"></div>') + '</div>' +
-          '<div class="sheet-block"><h3>Connected providers</h3><p class="help">Google and GitHub buttons appear on the sign-in screen when the project has their OAuth credentials configured.</p></div>' +
-          '<div class="sheet-block"><h3>Sessions</h3><p class="help">Signing out ends this browser session. Your preferences stay saved to your account.</p>' +
-            '<button type="button" class="btn danger-outline" data-action="signout">Sign out of this session</button></div>' };
+          '<div class="sheet-block"><h3>' + esc(t('settings.security.passwordReset', 'Password reset')) + '</h3><p class="help">' + esc(t('settings.security.passwordResetHelp', 'We email a one-time reset link to {email}. The link returns you here to choose a new password.', { email: p.email || t('settings.account.email', 'Email') })) + '</p>' +
+            '<button type="button" class="btn" data-action="send-reset">' + esc(t('settings.security.sendReset', 'Send password reset email')) + '</button>' + (st.settings.securityMsg ? '<div id="security-msg" class="sheet-msg">' + st.settings.securityMsg + '</div>' : '<div id="security-msg" class="sheet-msg"></div>') + '</div>' +
+          '<div class="sheet-block"><h3>' + esc(t('settings.security.connected', 'Connected providers')) + '</h3><p class="help">' + esc(t('settings.security.connectedHelp', 'Google and GitHub buttons appear on the sign-in screen when the project has their sign-in configured.')) + '</p></div>' +
+          '<div class="sheet-block"><h3>' + esc(t('settings.security.sessions', 'Sessions')) + '</h3><p class="help">' + esc(t('settings.security.sessionsHelp', 'Signing out ends this browser session. Your preferences stay saved to your account.')) + '</p>' +
+            '<button type="button" class="btn danger-outline" data-action="signout">' + esc(t('settings.security.signout', 'Sign out of this session')) + '</button></div>' };
 
       case 'blog':
         if (st.blog) {
@@ -388,13 +388,13 @@
         var used = usage.used_bytes || 0;
         var ratio = Math.max(0, Math.min(1, quota ? used / quota : 0));
         var pct = Math.round(ratio * 1000) / 10;
-        return { title: 'Storage management', html:
-          '<div class="meter-block"><div class="meter-labels"><strong>' + esc(C2.fmtBytes(used)) + ' / ' + esc(C2.fmtBytes(quota)) + '</strong><span>' + esc(pct) + '% used</span></div>' +
-            '<div class="meter" role="img" aria-label="Storage used: ' + esc(pct) + '%"><span class="meter-fill" style="width:' + Math.min(100, pct) + '%"></span><span class="meter-mark warn" style="left:80%" title="80% warning"></span><span class="meter-mark block" style="left:90%" title="90% upload lock"></span></div>' +
-            '<p class="help">Capacity guardrails: a warning at 80% · new uploads lock at 90%' + (usage.uploads_locked ? ' · uploads are currently locked by an admin' : '') + '.</p></div>' +
-          '<h3 class="h4">Included free for every member</h3>' +
-          '<ul class="check-list"><li>50 MB storage quota per account</li><li>20 MB max video size per file</li><li>Light &amp; dark themes</li><li>Basic visitor &amp; post analytics</li></ul>' +
-          '<p class="help">Attachment uploads are coming soon. Custom avatars are stored securely in your account.</p>' };
+        return { title: t('settings.storage.title', 'Storage management'), html:
+          '<div class="meter-block"><div class="meter-labels"><strong>' + esc(C2.fmtBytes(used)) + ' / ' + esc(C2.fmtBytes(quota)) + '</strong><span>' + esc(t('settings.storage.usedPct', '{pct}% used', { pct: pct })) + '</span></div>' +
+            '<div class="meter" role="img" aria-label="' + esc(t('settings.storage.meterAria', 'Storage used: {pct}%', { pct: pct })) + '"><span class="meter-fill" style="width:' + Math.min(100, pct) + '%"></span><span class="meter-mark warn" style="left:80%" title="' + esc(t('settings.storage.warnMark', '80% warning')) + '"></span><span class="meter-mark block" style="left:90%" title="' + esc(t('settings.storage.blockMark', '90% upload lock')) + '"></span></div>' +
+            '<p class="help">' + esc(t('settings.storage.guardrails', 'Capacity guardrails: a warning at 80% · new uploads lock at 90%.')) + (usage.uploads_locked ? esc(t('settings.storage.lockedByAdmin', ' Uploads are currently locked by an admin.')) : '') + '</p></div>' +
+          '<h3 class="h4">' + esc(t('settings.storage.included', 'Included free for every member')) + '</h3>' +
+          '<ul class="check-list"><li>' + esc(t('settings.storage.perk1', '50 MB storage quota per account')) + '</li><li>' + esc(t('settings.storage.perk2', '20 MB max video size per file')) + '</li><li>' + esc(t('settings.storage.perk3', 'Light & dark themes')) + '</li><li>' + esc(t('settings.storage.perk4', 'Basic visitor & post analytics')) + '</li></ul>' +
+          '<p class="help">' + esc(t('settings.storage.note', 'Attachment uploads are coming soon. Custom avatars are stored securely in your account.')) + '</p>' };
       }
 
       case 'language':
@@ -404,26 +404,26 @@
         return { title: t('translate.targetTitle', 'Target Translation Language'), html: translationPanelHtml() };
 
       case 'font-size':
-        return { title: 'Font size', html:
-          '<div class="seg-control" role="group" aria-label="Font size">' + ['small', 'default', 'large'].map(function (s) {
+        return { title: t('settings.font.title', 'Font size'), html:
+          '<div class="seg-control" role="group" aria-label="' + esc(t('settings.font.title', 'Font size')) + '">' + ['small', 'default', 'large'].map(function (s) {
             return '<button type="button" class="seg-btn' + (prefs.font_size === s ? ' active' : '') + '" data-action="set-font" data-size="' + s + '" aria-pressed="' + (prefs.font_size === s) + '">' + esc(fontLabel(s)) + '</button>';
           }).join('') + '</div>' +
-          '<p class="sample-text">Your own little world. — Crevia 2.0 keeps every screen readable at this size.</p>' +
-          '<p class="help">Font size applies immediately across the app and is saved to this device and your account.</p>' };
+          '<p class="sample-text">' + esc(t('settings.font.sample', 'Your own little world. — Crevia 2.0 keeps every screen readable at this size.')) + '</p>' +
+          '<p class="help">' + esc(t('settings.font.help', 'Font size applies immediately across the app and is saved to this device and your account.')) + '</p>' };
 
       case 'writing':
-        return { title: 'Writing preferences', html:
-          '<label class="field"><span class="label">Default post view</span>' +
+        return { title: t('settings.writing.title', 'Writing preferences'), html:
+          '<label class="field"><span class="label">' + esc(t('settings.writing.defaultView', 'Default post view')) + '</span>' +
             '<select class="input" data-change="pref-select" data-pref="default_post_view">' +
-              '<option value="card"' + (prefs.default_post_view !== 'compact' ? ' selected' : '') + '>Card — big cover previews</option>' +
-              '<option value="compact"' + (prefs.default_post_view === 'compact' ? ' selected' : '') + '>Compact — dense list</option>' +
-            '</select><span class="help">Used by the post editor and lists once writing arrives.</span></label>' +
-          '<div class="sheet-row"><span>Draft autosave</span>' + switchBtn('data-action="pref-toggle" data-pref="draft_autosave"', !!prefs.draft_autosave, 'Draft autosave') + '</div>' +
-          '<p class="help">Saved now so writing can use it as soon as it arrives.</p>' +
-          '<h3 class="h4">Coming soon</h3>' +
-          '<div class="sheet-list"><div class="sheet-row"><span>Rich-text editor</span>' + C2.badge(t('common.comingSoon'), 'neutral') + '</div>' +
-          '<div class="sheet-row"><span>Markdown shortcuts</span>' + C2.badge(t('common.comingSoon'), 'neutral') + '</div>' +
-          '<div class="sheet-row"><span>Scheduled posts</span>' + C2.badge(t('common.comingSoon'), 'neutral') + '</div></div>' };
+              '<option value="card"' + (prefs.default_post_view !== 'compact' ? ' selected' : '') + '>' + esc(t('settings.writing.card', 'Card — big cover previews')) + '</option>' +
+              '<option value="compact"' + (prefs.default_post_view === 'compact' ? ' selected' : '') + '>' + esc(t('settings.writing.compact', 'Compact — dense list')) + '</option>' +
+            '</select><span class="help">' + esc(t('settings.writing.defaultViewHelp', 'Used by the post editor and post lists by default.')) + '</span></label>' +
+          '<div class="sheet-row"><span>' + esc(t('settings.writing.autosave', 'Draft autosave')) + '</span>' + switchBtn('data-action="pref-toggle" data-pref="draft_autosave"', !!prefs.draft_autosave, t('settings.writing.autosave', 'Draft autosave')) + '</div>' +
+          '<p class="help">' + esc(t('settings.writing.autosaveHelp', 'Drafts are saved automatically while you write.')) + '</p>' +
+          '<h3 class="h4">' + esc(t('settings.writing.soonTitle', 'Coming soon')) + '</h3>' +
+          '<div class="sheet-list"><div class="sheet-row"><span>' + esc(t('settings.writing.richText', 'Rich-text editor')) + '</span>' + C2.badge(t('common.comingSoon'), 'neutral') + '</div>' +
+          '<div class="sheet-row"><span>' + esc(t('settings.writing.markdown', 'Markdown shortcuts')) + '</span>' + C2.badge(t('common.comingSoon'), 'neutral') + '</div>' +
+          '<div class="sheet-row"><span>' + esc(t('settings.writing.scheduled', 'Scheduled posts')) + '</span>' + C2.badge(t('common.comingSoon'), 'neutral') + '</div></div>' };
 
       case 'export':
         return { title: t('export.title', 'Export my data'), html: '<div id="export-panel" data-export-panel="1">' + (C2.exporter ? C2.exporter.panelHtml() : '') + '</div>' };
@@ -443,14 +443,21 @@
       case 'announcements':
         return { title: L('Announcements', '공지사항'), html:
           '<div class="announce-list">' + ANNOUNCEMENTS.map(function (a) {
-            return '<article class="announce"><p class="announce-date">' + esc(a.date) + '</p><h3>' + esc(L(a.title, a.titleKo || a.title)) + '</h3><p class="muted">' + esc(L(a.body, a.bodyKo || a.body)) + '</p></article>';
+            var dateText = (isKo() && a.dateKo) ? a.dateKo : a.date;
+            if (a.dateNext) dateText = t('settings.announce.dateNext', 'Coming next');
+            return '<article class="announce"><p class="announce-date">' + esc(dateText) + '</p><h3>' + esc(L(a.title, a.titleKo || a.title)) + '</h3><p class="muted">' + esc(L(a.body, a.bodyKo || a.body)) + '</p></article>';
           }).join('') + '</div>' };
 
       case 'terms':
-        return { title: 'Terms of Service', html:
-          '<p class="help">Plain-language summary:</p>' +
-          '<ul class="check-list"><li>Crevia 2.0 is an invite-only beta, and every member gets the same features for free.</li><li>One account per person (up to 3 by shared-network exception) and one personal blog per account.</li><li>You keep ownership of what you write. Don’t post illegal, hateful or spam content.</li><li>Admins may suspend accounts or hide content that breaks the guidelines.</li><li>The service is provided “as is” during beta; features may change.</li></ul>' +
-          '<p class="help">Full Terms will be published before public launch.</p>' };
+        return { title: t('settings.terms.title', 'Terms of Service'), html:
+          '<p class="help">' + esc(t('settings.terms.intro', 'Plain-language summary:')) + '</p>' +
+          '<ul class="check-list"><li>' + esc(t('settings.terms.b1', 'Crevia 2.0 is an invite-only beta, and every member gets the same features for free.')) + '</li>' +
+            '<li>' + esc(t('settings.terms.b2', 'One account per person (up to 3 by shared-network exception) and one personal blog per account.')) + '</li>' +
+            '<li>' + esc(t('settings.terms.b3', 'Each account includes 50 MB of storage and videos can be up to 20 MB per file.')) + '</li>' +
+            '<li>' + esc(t('settings.terms.b4', 'You keep ownership of what you write. Don’t post illegal, hateful or spam content.')) + '</li>' +
+            '<li>' + esc(t('settings.terms.b5', 'Admins may suspend accounts or hide content that breaks the guidelines.')) + '</li>' +
+            '<li>' + esc(t('settings.terms.b6', 'The service is provided “as is” during beta; features may change.')) + '</li></ul>' +
+          '<p class="help">' + esc(t('settings.terms.footer', 'Full Terms will be published before public launch.')) + '</p>' };
 
       case 'privacy-policy':
         return { title: t('settings.row.privacyPolicy.label'), html:
@@ -474,9 +481,13 @@
           '<p class="help">' + esc(t('settings.privacy.fullLater')) + '</p>' };
 
       case 'guidelines':
-        return { title: 'Community Guidelines', html:
-          '<ul class="check-list"><li>Be kind — disagreement is fine, harassment is not.</li><li>No spam, scraping, bulk messages or fake engagement.</li><li>Credit sources; don’t repost other people’s work as your own.</li><li>No forced ads, interstitials or deceptive links in your blog.</li><li>Report problems through Contact Support or Bug report — the admin inbox is watched.</li></ul>' +
-          '<p class="help">Breaking these may lead to suspension. Suspended members can still Contact Support to appeal.</p>' };
+        return { title: t('settings.guidelines.title', 'Community Guidelines'), html:
+          '<ul class="check-list"><li>' + esc(t('settings.guidelines.b1', 'Be kind — disagreement is fine, harassment is not.')) + '</li>' +
+            '<li>' + esc(t('settings.guidelines.b2', 'No spam, scraping, bulk messages or fake engagement.')) + '</li>' +
+            '<li>' + esc(t('settings.guidelines.b3', 'Credit sources; don’t repost other people’s work as your own.')) + '</li>' +
+            '<li>' + esc(t('settings.guidelines.b4', 'No forced ads, interstitials or deceptive links in your blog.')) + '</li>' +
+            '<li>' + esc(t('settings.guidelines.b5', 'Report problems through Contact Support or Bug report — the admin inbox is watched.')) + '</li></ul>' +
+          '<p class="help">' + esc(t('settings.guidelines.footer', 'Breaking these may lead to suspension. Suspended members can still Contact Support to appeal.')) + '</p>' };
 
       case 'app-info':
         return { title: L('App info', '앱 정보'), html:
@@ -491,14 +502,14 @@
           (C2.pwa && C2.pwa.settingsSectionHtml ? C2.pwa.settingsSectionHtml() : '') };
 
       case 'delete-account':
-        return { title: 'Delete account', html:
+        return { title: t('settings.delete.title', 'Delete account'), html:
           (p.role === 'admin'
-            ? '<div class="alert alert-warn" role="status">Admin accounts cannot be deleted from Settings. Transfer or remove the admin role manually in the SQL editor first — nothing here wipes an admin account.</div>'
-            : '<div class="alert alert-warn" role="status"><strong>Manual review · grace process.</strong> Submitting a deletion request does <strong>not</strong> delete anything immediately. An admin reviews the request, then your profile, blog and content are removed after a short grace period (so a mistaken request can be undone).</div>' +
-              '<p class="help">We strongly recommend viewing your data first: <a href="#/my-blog" data-action="sheet-close">My Blog</a>.</p>') +
+            ? '<div class="alert alert-warn" role="status">' + esc(t('settings.delete.adminWarn', 'Admin accounts cannot be deleted from Settings. Transfer or remove the admin role manually in the SQL editor first — nothing here wipes an admin account.')) + '</div>'
+            : '<div class="alert alert-warn" role="status"><strong>' + esc(t('settings.delete.warnTitle', 'Manual review · grace process.')) + '</strong> ' + esc(t('settings.delete.warnBody', 'Submitting a deletion request does not delete anything immediately. An admin reviews the request, then your profile, blog and content are removed after a short grace period (so a mistaken request can be undone).')) + '</div>' +
+              '<p class="help">' + esc(t('settings.delete.recommend', 'We strongly recommend viewing your data first:')) + ' <a href="#/my-blog" data-action="sheet-close">' + esc(t('settings.delete.myBlog', 'My Blog')) + '</a>.</p>') +
           (st.settings.deleteMsg ? '<div class="sheet-msg" id="delete-msg">' + st.settings.deleteMsg + '</div>' : '<div class="sheet-msg" id="delete-msg"></div>') +
           '<div class="btn-row">' +
-            (p.role === 'admin' ? '<button type="button" class="btn" data-action="sheet-close">Close</button>' : '<button type="button" class="btn danger" data-action="delete-request" id="delete-request-btn">Request account deletion</button><button type="button" class="btn" data-action="sheet-close">Keep my account</button>') +
+            (p.role === 'admin' ? '<button type="button" class="btn" data-action="sheet-close">' + esc(t('common.close', 'Close')) + '</button>' : '<button type="button" class="btn danger" data-action="delete-request" id="delete-request-btn">' + esc(t('settings.delete.request', 'Request account deletion')) + '</button><button type="button" class="btn" data-action="sheet-close">' + esc(t('settings.delete.keep', 'Keep my account')) + '</button>') +
           '</div>' };
 
       default:
@@ -512,8 +523,8 @@
     var s = sheetBody(panel);
     return '<div class="sheet-backdrop" data-action="sheet-close" aria-hidden="true"></div>' +
       '<section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" data-panel="' + esc(panel) + '">' +
-        '<header class="sheet-head"><button type="button" class="icon-btn" data-action="sheet-close" aria-label="Back">' + ico('arrow-left', 18) + '</button><h2 id="sheet-title">' + esc(s.title) + '</h2>' +
-        '<button type="button" class="icon-btn sheet-x" data-action="sheet-close" aria-label="Close">' + ico('x', 18) + '</button></header>' +
+        '<header class="sheet-head"><button type="button" class="icon-btn" data-action="sheet-close" aria-label="' + esc(t('common.back', 'Back')) + '">' + ico('arrow-left', 18) + '</button><h2 id="sheet-title">' + esc(s.title) + '</h2>' +
+        '<button type="button" class="icon-btn sheet-x" data-action="sheet-close" aria-label="' + esc(t('common.close', 'Close')) + '">' + ico('x', 18) + '</button></header>' +
         '<div class="sheet-body">' + s.html + '</div>' +
       '</section>';
   }
@@ -577,7 +588,7 @@
     var size = el.dataset.size;
     if (['small', 'default', 'large'].indexOf(size) < 0) return;
     C2.setPref('font_size', size);
-    C2.toast('Font size: ' + fontLabel(size));
+    C2.toast(t('settings.font.toast', 'Font size: {size}', { size: fontLabel(size).replace(/<[^>]+>/g, '') }));
     await C2.rerenderKeepScroll();
   };
 
@@ -601,7 +612,7 @@
     var box = document.getElementById('push-msg');
     if (st.prefs.push_enabled) {
       C2.setPref('push_enabled', false);
-      st.settings.pushMsg = 'Push notifications turned off.';
+      st.settings.pushMsg = t('settings.push.turnedOff', 'Push notifications turned off.');
       await C2.rerenderKeepScroll();
       return;
     }
@@ -624,11 +635,11 @@
     if (perm === 'granted') {
       C2.setPref('push_enabled', true);
       st.settings.pushMsg = t('settings.pushEnabled');
-      C2.toast('Push notifications on');
-      try { new window.Notification('Crevia 2.0', { body: 'Push notifications are on. Quiet hours and preview settings apply.' }); } catch (e) { /* creation can fail in some browsers */ }
+      C2.toast(t('settings.push.turnedOn', 'Push notifications on'));
+      try { new window.Notification('Crevia 2.0', { body: t('settings.push.onBody', 'Push notifications are on. Quiet hours and preview settings apply.') }); } catch (e) { /* creation can fail in some browsers */ }
     } else {
       C2.setPref('push_enabled', false);
-      st.settings.pushMsg = perm === 'denied' ? t('settings.pushDenied') : 'Permission was not granted — push stays off.';
+      st.settings.pushMsg = perm === 'denied' ? t('settings.pushDenied') : t('settings.push.notGranted', 'Permission was not granted — push stays off.');
     }
     await C2.rerenderKeepScroll();
   };
@@ -648,7 +659,7 @@
       st.settings.pushMsg = t('settings.pushDenied');
     } else {
       C2.setPref('push_enabled', false);
-      st.settings.pushMsg = 'Permission was not granted — push stays off.';
+      st.settings.pushMsg = t('settings.push.notGranted', 'Permission was not granted — push stays off.');
     }
     await C2.rerenderKeepScroll();
   };
@@ -671,10 +682,10 @@
   C2.actions['send-reset'] = async function () {
     var p = st.profile || {};
     var box = document.getElementById('security-msg');
-    if (!p.email) { st.settings.securityMsg = C2.alertHtml('warn', 'No email address on this account.'); await C2.rerenderKeepScroll(); return; }
+    if (!p.email) { st.settings.securityMsg = C2.alertHtml('warn', t('settings.security.noEmail', 'No email address on this account.')); await C2.rerenderKeepScroll(); return; }
     var res = await st.sb.auth.resetPasswordForEmail(p.email, { redirectTo: C2.buildRedirect('reset-password') });
     if (res.error) st.settings.securityMsg = C2.alertHtml('danger', C2.authErrMsg(res.error.message));
-    else st.settings.securityMsg = C2.alertHtml('ok', 'Password reset link sent to ' + p.email + '. Check your inbox.');
+    else st.settings.securityMsg = C2.alertHtml('ok', t('settings.security.resetSent', 'Password reset link sent to {email}. Check your inbox.', { email: p.email }));
     await C2.rerenderKeepScroll();
     if (box) box.scrollIntoView({ block: 'nearest' });
   };
@@ -683,19 +694,19 @@
     var p = st.profile || {};
     var btn = document.getElementById('delete-request-btn');
     if (p.role === 'admin') return;
-    if (btn) { btn.disabled = true; btn.textContent = 'Sending…'; }
-    var subject = 'Account deletion request';
-    var message = 'I request deletion of my Crevia 2.0 account (»' + (p.handle || '') + ' / ' + (p.email || '') + '). I understand an admin reviews this request and that a short grace period applies before removal.';
+    if (btn) { btn.disabled = true; btn.textContent = t('settings.delete.sending', 'Sending…'); }
+    var subject = t('settings.delete.ticketSubject', 'Account deletion request');
+    var message = t('settings.delete.ticketMessage', 'I request deletion of my Crevia 2.0 account (»{handle} / {email}). I understand an admin reviews this request and that a short grace period applies before removal.', { handle: p.handle || '', email: p.email || '' });
     var res = await C2.submitSupportTicket(subject, 'account', message);
-    if (btn) { btn.disabled = false; btn.textContent = 'Request account deletion'; }
+    if (btn) { btn.disabled = false; btn.textContent = t('settings.delete.request', 'Request account deletion'); }
     if (res.error) {
       st.settings.deleteMsg = C2.alertHtml('danger', C2.rpcErrMsg(res.error.message));
       await C2.rerenderKeepScroll();
       return;
     }
     await C2.reloadMyTickets();
-    st.settings.deleteMsg = C2.alertHtml('ok', 'Deletion request sent to the admin inbox. Your account stays active until an admin reviews and processes it (grace process).');
-    C2.toast('Deletion request sent');
+    st.settings.deleteMsg = C2.alertHtml('ok', t('settings.delete.sent', 'Deletion request sent to the admin inbox. Your account stays active until an admin reviews and processes it (grace process).'));
+    C2.toast(t('settings.delete.sentToast', 'Deletion request sent'));
     await C2.rerenderKeepScroll();
   };
 

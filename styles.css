@@ -2643,3 +2643,70 @@ html[data-theme="dark"] .cv-sp-immutable-box { background: color-mix(in srgb, #f
 .auth-limits svg { flex: 0 0 auto; color: var(--accent-ink); }
 .auth-limits span { min-width: 0; }
 @media (max-width: 760px) { .auth-limits { align-items: flex-start; font-size: .78rem; } }
+
+/* ==========================================================================
+ * Messages (메시지 / Messages) — #/messages, #/messages/<id>, #/messages?to=<uid>
+ * Mobile-first split view: list ↔ thread, 1:1 speech bubbles, read receipt,
+ * block banner. No ads on this screen. Mint light & dark via CSS variables.
+ * ========================================================================== */
+.messages-page { max-width: 1080px; margin: 0 auto; }
+.msg-page-head { align-items: flex-start; flex-wrap: wrap; gap: .5rem; }
+.msg-page-sub { max-width: 62ch; }
+.msg-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: .8rem; align-items: start; }
+.msg-list-pane, .msg-thread-pane { padding: 0; overflow: hidden; min-width: 0; }
+.msg-list-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem; padding: .75rem .9rem; border-bottom: 1px solid var(--line); }
+.msg-list-head h2 { margin: 0; display: inline-flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
+.msg-list { display: flex; flex-direction: column; max-height: min(60vh, 520px); overflow-y: auto; }
+.msg-row { display: flex; gap: .65rem; padding: .7rem .9rem; border-bottom: 1px solid var(--line); text-decoration: none; color: var(--text); min-width: 0; }
+.msg-row:last-child { border-bottom: 0; }
+.msg-row:hover, .msg-row.is-active { background: var(--surface-2); }
+.msg-row.has-unread .msg-row-name { font-weight: 800; }
+.msg-row-main { display: flex; flex-direction: column; gap: .2rem; min-width: 0; flex: 1 1 auto; }
+.msg-row-top { display: flex; align-items: center; gap: .3rem; min-width: 0; flex-wrap: wrap; }
+.msg-row-handle { color: var(--muted); font-size: .8rem; }
+.msg-row-time { margin-left: auto; color: var(--muted); font-size: .74rem; white-space: nowrap; }
+.msg-row-sub { display: flex; align-items: center; gap: .4rem; min-width: 0; }
+.msg-row-preview { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); font-size: .86rem; }
+.msg-unread-pill { flex: 0 0 auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: .72rem; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; }
+.msg-chip-blocked { flex: 0 0 auto; font-size: .7rem; padding: .05rem .4rem; border-radius: 999px; background: var(--danger-soft); color: var(--danger); border: 1px solid var(--danger-line); white-space: nowrap; }
+.msg-thread-pane { display: flex; flex-direction: column; min-height: 320px; }
+.msg-thread-head { display: flex; align-items: center; gap: .55rem; padding: .65rem .8rem; border-bottom: 1px solid var(--line); min-width: 0; }
+.msg-peer { display: flex; align-items: center; gap: .3rem; min-width: 0; flex-wrap: wrap; flex: 1 1 auto; }
+.msg-peer-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 46vw; }
+.msg-peer-handle { color: var(--muted); font-size: .8rem; }
+.msg-thread-actions { margin-left: auto; flex: 0 0 auto; }
+.msg-back { display: none; }
+.msg-banner { display: flex; gap: .45rem; align-items: flex-start; padding: .6rem .8rem; background: var(--warn-soft); color: var(--warn); border-bottom: 1px solid var(--warn-line); font-size: .86rem; }
+.msg-messages { display: flex; flex-direction: column; gap: .55rem; padding: .85rem .8rem; overflow-y: auto; max-height: min(58vh, 460px); min-height: 180px; flex: 1 1 auto; background: var(--surface-2); }
+.msg-messages-empty { align-items: center; justify-content: center; }
+.msg-start-hint { color: var(--muted); font-size: .88rem; text-align: center; margin: auto; }
+.msg-line { display: flex; flex-direction: column; max-width: 82%; min-width: 0; }
+.msg-line.is-mine { align-self: flex-end; align-items: flex-end; }
+.msg-line.is-theirs { align-self: flex-start; align-items: flex-start; }
+.msg-bubble { padding: .55rem .8rem; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; font-size: .94rem; line-height: 1.45; }
+.msg-line.is-mine .msg-bubble { background: var(--accent); color: var(--on-accent); border-color: var(--accent); border-bottom-right-radius: 6px; }
+.msg-line.is-theirs .msg-bubble { border-bottom-left-radius: 6px; }
+.msg-meta { display: flex; gap: .35rem; align-items: center; margin-top: .15rem; font-size: .72rem; color: var(--muted); }
+.msg-receipt { font-weight: 700; }
+.msg-receipt.is-read { color: var(--accent-ink); }
+.msg-receipt:not(.is-read) { color: var(--warn); }
+.msg-compose { display: flex; gap: .5rem; align-items: flex-end; padding: .65rem .8rem; border-top: 1px solid var(--line); background: var(--surface); }
+.msg-input { flex: 1 1 auto; min-width: 0; resize: none; min-height: 44px; max-height: 140px; line-height: 1.4; }
+.msg-send { flex: 0 0 auto; display: inline-flex; align-items: center; gap: .3rem; white-space: nowrap; min-height: 44px; }
+.msg-blocked-note { margin: 0; padding: .7rem .8rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .86rem; text-align: center; }
+.msg-placeholder, .msg-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .45rem; padding: 1.6rem 1rem; text-align: center; color: var(--text-2); min-height: 180px; }
+.msg-placeholder p, .msg-empty p { margin: 0; }
+.hs-badge { display: inline-flex; min-width: 18px; height: 18px; padding: 0 5px; align-items: center; justify-content: center; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: .68rem; font-weight: 800; margin-left: .25rem; }
+.friend-msg-btn { display: inline-flex; align-items: center; gap: .25rem; white-space: nowrap; }
+@media (min-width: 900px) {
+  .msg-layout { grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); }
+}
+@media (max-width: 899px) {
+  .msg-layout.has-thread .msg-list-pane { display: none; }
+  .msg-layout:not(.has-thread) .msg-thread-pane { display: none; }
+  .msg-back { display: inline-flex; }
+  .msg-list { max-height: none; }
+  .msg-messages { max-height: none; }
+  .msg-line { max-width: 88%; }
+  .msg-thread-pane { min-height: calc(100dvh - 250px); }
+}

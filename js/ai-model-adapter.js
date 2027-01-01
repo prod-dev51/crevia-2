@@ -146,8 +146,8 @@
     if (Array.isArray(messages) && messages.length) last = String(messages[messages.length - 1].content || '').slice(0, 60);
     var ko = String(lang || 'en').toLowerCase() === 'ko';
     return ko
-      ? '[모의 응답 · 실제 모델 아님] "' + last + '"에 대한 테스트 응답이에요. 어떤 실제 AI 모델도 호출되지 않았고 비용은 $0입니다.'
-      : '[Mock reply · not a real model] Test response to "' + last + '". No real AI model was called and the cost is $0.';
+      ? '[모의 응답 · 실제 모델 아님] "' + last + '"에 대한 테스트 응답이에요. 실제 AI 모델을 호출한 응답이 아니에요.'
+      : '[Mock reply · not a real model] Test response to "' + last + '". This is sample text, not a real AI model reply.';
   }
 
   /* healthCheck — default = honest simulated check with NO network call.

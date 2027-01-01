@@ -664,7 +664,9 @@
         friendBar = '<div class="friend-action-bar" data-friend-bar="1" data-uid="' + esc(prof.id) + '" data-friend-state="' + esc(rel.state) + '">' +
           '<div class="friend-action-text"><strong>' + esc(t('friends.bar.title', 'Friends are mutual')) + '</strong>' +
           '<span class="muted small">' + esc(barText) + '</span></div>' +
-          '<div class="friend-action-btns" data-friend-actions="1">' + C2.friends.friendButtonHtml(prof) + C2.friends.blockButtonHtml(prof) + '</div>' +
+          '<div class="friend-action-btns" data-friend-actions="1">' + C2.friends.friendButtonHtml(prof) + C2.friends.blockButtonHtml(prof) +
+            (rel.state === 'blocked' ? '' : '<a class="btn small primary friend-msg-btn" data-action="send-message" data-uid="' + esc(prof.id) + '" href="#/messages?to=' + encodeURIComponent(prof.id) + '">' + C2.icon('message-square', 16) + '<span>' + esc(t('dm.sendMessage', 'Send message')) + '</span></a>') +
+          '</div>' +
         '</div>';
       }
 
@@ -676,10 +678,10 @@
       var sideRail = C2.ads.renderSlot('post_side_sticky');
 
       var ownerBar = isOwner
-        ? '<div class="card owner-bar"><div class="owner-bar-text"><strong>This is your public blog</strong><span class="muted small"> · 1 blog per account · #/u/' + esc(prof.handle) + '</span></div>' +
-            '<div class="btn-row"><a class="btn small primary" href="#/settings?panel=edit-profile">Edit profile</a>' +
-            '<button type="button" class="btn small" data-action="drawer-open" data-scroll="drawer-stats">Blog stats</button>' +
-            '<button type="button" class="btn small" data-action="open-support">Contact Support</button></div></div>'
+        ? '<div class="card owner-bar"><div class="owner-bar-text"><strong>' + esc(t('blog.ownerBar.title', 'This is your public blog')) + '</strong><span class="muted small"> ' + esc(t('blog.ownerBar.meta', '· 1 blog per account · #/u/{handle}', { handle: prof.handle })) + '</span></div>' +
+            '<div class="btn-row"><a class="btn small primary" href="#/settings?panel=edit-profile">' + esc(t('settings.sheet.editProfileBtn', 'Edit profile')) + '</a>' +
+            '<button type="button" class="btn small" data-action="drawer-open" data-scroll="drawer-stats">' + esc(t('blog.ownerBar.stats', 'Blog stats')) + '</button>' +
+            '<button type="button" class="btn small" data-action="open-support">' + esc(t('drawer.contact', 'Contact Support')) + '</button></div></div>'
         : '';
 
       // Blog Management Card — owner: Edit Home · Manage Categories · Share Blog.

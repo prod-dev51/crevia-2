@@ -355,9 +355,10 @@
     var list = rows.map(function (n) {
       var href = (n.link && /^\//.test(n.link)) ? ('#' + n.link) : null;
       var typeLabel = n.type === 'friend_request' ? t('alerts.type.friendRequest', 'Friend request')
-        : n.type === 'friend_accepted' ? t('alerts.type.friendAccepted', 'New friend') : n.type;
+        : n.type === 'friend_accepted' ? t('alerts.type.friendAccepted', 'New friend')
+        : n.type === 'message' ? t('alerts.type.message', 'Message') : n.type;
       var typeKind = n.type === 'support_ticket' ? 'warn' : n.type === 'signup_request' ? 'info'
-        : n.type === 'friend_request' ? 'warn' : n.type === 'friend_accepted' ? 'ok' : 'neutral';
+        : n.type === 'friend_request' ? 'warn' : n.type === 'friend_accepted' ? 'ok' : n.type === 'message' ? 'info' : 'neutral';
       var pl = n.payload_json || {};
       var actor = profMap[pl.sender_id || pl.user_id];
       var actorAvatar = actor ? '<div class="notif-avatar" data-notif-avatar="1">' + C2.avatarHtml(actor, 'avatar-sm') + '</div>' : '';
@@ -367,7 +368,7 @@
         (n.is_read ? ' ' + C2.badge(t('alerts.read'), 'neutral') : ' ' + C2.badge(t('alerts.unread'), 'ok')) + '</span></header>' +
         (n.body ? '<p class="pre-wrap notif-body">' + esc(n.body) + '</p>' : '') +
         '<p class="ticket-meta">' + C2.timeHtml(n.created_at) + '</p>' +
-        '<div class="btn-row">' + (href ? '<a class="btn small" href="' + href + '">Open</a>' : '') +
+        '<div class="btn-row">' + (href ? '<a class="btn small" href="' + href + '">' + esc(t('alerts.open', 'Open')) + '</a>' : '') +
         (!n.is_read ? '<button type="button" class="btn small" data-action="alert-read" data-id="' + esc(n.id) + '">' + esc(t('alerts.markRead')) + '</button>' : '') +
         '</div></div></article>';
     }).join('');
@@ -384,7 +385,7 @@
     el.disabled = true;
     var res = await st.sb.from('notifications').update({ is_read: true, read_at: new Date().toISOString() }).eq('id', id).select('id,is_read').single();
     if (res.error) { el.disabled = false; C2.toast(C2.rpcErrMsg(res.error.message), 'danger'); return; }
-    C2.toast('Marked as read');
+    C2.toast(t('alerts.markedRead', 'Marked as read'));
     await C2.views.alerts();
   };
 
@@ -531,8 +532,11 @@
     // Quick actions (5 items): soft gray circle + centered Lucide line icon + label
     var friendReq = (st.friends && st.friends.received) ? st.friends.received.length : 0;
     var friendCount = (st.friends && st.friends.friends) ? st.friends.friends.length : 0;
+    var dmUnread = st.dmUnread || 0;
+    var dmBadge = dmUnread > 0 ? '<span class="qact-badge" data-drawer-dm-badge="1">' + (dmUnread > 9 ? '9+' : dmUnread) + '</span>' : '';
     var quick = '<nav class="drawer-quick" aria-label="' + esc(t('drawer.quickActions')) + '">' +
       '<a class="qact" href="#/alerts"><span class="qact-ico" aria-hidden="true">' + ico('bell', 20) + (st.unreadCount > 0 ? '<span class="qact-badge">' + st.unreadCount + '</span>' : '') + '</span><span class="qact-label">' + esc(t('drawer.qa.alerts')) + '</span></a>' +
+      '<a class="qact" href="#/messages" data-drawer-messages="1"><span class="qact-ico" aria-hidden="true">' + ico('message-square', 20) + dmBadge + '</span><span class="qact-label">' + esc(t('dm.title', 'Messages')) + '</span></a>' +
       '<a class="qact" href="#/friends" data-drawer-friends="1"><span class="qact-ico" aria-hidden="true">' + ico('users', 20) + (friendReq > 0 ? '<span class="qact-badge" data-friend-request-badge="1">' + friendReq + '</span>' : '') + '</span><span class="qact-label">' + esc(t('drawer.qa.friends')) + '</span>' + (friendCount > 0 ? '<span class="qact-sub">' + friendCount + '</span>' : '') + '</a>' +
       '<button type="button" class="qact" data-action="drawer-scroll-stats"><span class="qact-ico" aria-hidden="true">' + ico('chart-line', 20) + '</span><span class="qact-label">' + esc(t('drawer.qa.stats')) + '</span></button>' +
       '<a class="qact" href="' + blogHref + '"><span class="qact-ico" aria-hidden="true">' + ico('notebook-pen', 20) + '</span><span class="qact-label">' + esc(t('drawer.qa.myBlog')) + '</span></a>' +

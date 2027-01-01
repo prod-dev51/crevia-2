@@ -17,11 +17,13 @@
  * Strategy:
  *   · HTML navigations + config.js → network-first (fresh when online, cached
  *     shell as offline fallback)
- *   · static assets / icons / manifest → cache-first
+ *   · static assets (js/css) / icons / manifest → network-first too (fresh when
+ *     online, cached copy only as offline fallback) so a new deploy is never
+ *     hidden behind an older cached script
  * ========================================================================== */
 'use strict';
 
-var CACHE_NAME = 'crevia2-shell-v22';
+var CACHE_NAME = 'crevia2-shell-v23';
 
 /* Static shell assets — relative to this worker's scope (e.g. /crevia-2/). */
 var SHELL = [
@@ -49,6 +51,7 @@ var SHELL = [
   'js/ads.js',
   'js/friends.js',
   'js/feed.js',
+  'js/views-messages.js',
   'js/views-nav.js',
   'js/views-auth.js',
   'js/views-blog.js',
@@ -133,16 +136,23 @@ function networkFirst(request, fallbackUrl) {
   });
 }
 
-/* Cache-first for static shell assets/icons. */
-function cacheFirst(request) {
-  return caches.match(request).then(function (hit) {
-    if (hit) return hit;
-    return fetch(request).then(function (res) {
-      if (res && res.ok && res.type === 'basic') {
-        var copy = res.clone();
-        caches.open(CACHE_NAME).then(function (cache) { cache.put(request, copy); });
-      }
-      return res;
+/* Network-first for static shell assets with the cached copy as offline fallback.
+   When online, every script/style comes fresh from the server; the match also
+   falls back to the bare pathname so a `?v=` cache-busting query still resolves
+   to the precached shell offline. */
+function freshFirst(request) {
+  return fetch(request, { cache: 'no-store' }).then(function (res) {
+    if (res && res.ok && res.type === 'basic') {
+      var copy = res.clone();
+      caches.open(CACHE_NAME).then(function (cache) { cache.put(request, copy); });
+    }
+    return res;
+  }).catch(function () {
+    return caches.match(request).then(function (hit) {
+      if (hit) return hit;
+      var bare = null;
+      try { var u = new URL(request.url); bare = u.origin + u.pathname; } catch (e) { /* ignore */ }
+      return bare ? caches.match(bare) : undefined;
     });
   });
 }
@@ -180,5 +190,5 @@ self.addEventListener('fetch', function (event) {
 
   // Only known static shell asset types are cached (CSS / JS / PNG / SVG / ICO / manifest).
   if (!STATIC_EXT.test(url.pathname)) return;
-  event.respondWith(cacheFirst(req));
+  event.respondWith(freshFirst(req));
 });

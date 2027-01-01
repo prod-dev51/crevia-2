@@ -222,11 +222,13 @@
   }
   function guardianHeroNoteHtml() {
     var m = guardianMode();
-    var key = m === 'paused' ? 'guardian.heroNotePaused'
+    // Primary sentence on sign-in / sign-up screens — exact wording required.
+    var extraKey = m === 'paused' ? 'guardian.heroNotePaused'
       : (m === 'mock_ai_advisory' ? 'guardian.heroNoteMock'
-      : (m === 'rule_based' ? 'guardian.heroNoteRule' : 'guardian.heroNoteUnavailable'));
+      : (m === 'unavailable' ? 'guardian.heroNoteUnavailable' : ''));
+    var extra = extraKey ? '<span class="hero-guardian-extra"> ' + esc(T(extraKey)) + '</span>' : '';
     return '<p class="hero-guardian-note" data-guardian-mode="' + esc(m) + '" role="note">' +
-      C2.icon('shield-check', 15) + '<span>' + esc(T(key)) + '</span></p>';
+      C2.icon('shield-check', 15) + '<span class="hero-guardian-primary" data-guardian-review-notice="1">' + esc(T('guardian.reviewNotice')) + '</span>' + extra + '</p>';
   }
   function reviewInfoBoxHtml() {
     var m = guardianMode();
