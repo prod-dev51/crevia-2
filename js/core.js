@@ -554,14 +554,13 @@
     if (!gi.auto_review_enabled) return 'paused';
     return gi.review_mode === 'mock_ai_advisory' ? 'mock_ai_advisory' : 'rule_based';
   };
-  /** Honest engine badge (rule_based vs mock_ai advisory vs admin override). */
+  /** Review method badge (rule-based auto review / reference preview / admin override). */
   C2.guardianEngineBadge = function (engine, applied) {
     var label, cls;
     if (engine === 'admin_override') { label = C2.t('guardian.engine.admin_override'); cls = 'badge-info'; }
     else if (engine === 'mock_ai') { label = C2.t('guardian.engine.mock_ai'); cls = 'badge-warn'; }
     else { label = C2.t('guardian.engine.rule_based'); cls = 'badge-ok'; }
-    var extra = (engine === 'mock_ai' && applied === false) ? ' · advisory · not applied' : '';
-    return '<span class="badge ' + cls + ' engine-badge" data-engine="' + esc(engine || 'rule_based') + '">' + esc(label + extra) + '</span>';
+    return '<span class="badge ' + cls + ' engine-badge" data-engine="' + esc(engine || 'rule_based') + '">' + esc(label) + '</span>';
   };
   C2.refreshGuardianPublic = async function () {
     var st = C2.state;
@@ -1207,7 +1206,7 @@
     if (res.error) {
       var msg = C2.rpcErrMsg(res.error.message || '');
       if (/row-level security|permission denied/i.test(String(res.error.message || ''))) {
-        msg = 'Support tickets from this account state need the Phase 1 database patch (001_phase1_patch.sql). Please try again after the admin applies it.';
+        msg = 'Support tickets aren’t available right now. Please try again shortly.';
       }
       C2.toast(msg, 'danger');
       if (flash) flash.innerHTML = C2.alertHtml('danger', msg);

@@ -462,8 +462,8 @@
         '</div>' +
 
         '<div class="card soft-card">' +
-          '<div class="card-head"><div><p class="eyebrow">What’s next</p><h2>Phase 2 is on the way</h2></div></div>' +
-          '<p class="muted">Writing posts, photos, videos, comments, likes and the unified home feed arrive in Phase 2. Your blog, handle and public page are already wired for them.</p>' +
+          '<div class="card-head"><div><p class="eyebrow">' + esc((window.C2_I18N && window.C2_I18N.current === 'ko') ? '다음 소식' : 'What’s next') + '</p><h2>' + esc((window.C2_I18N && window.C2_I18N.current === 'ko') ? '더 많은 기능이 준비 중이에요' : 'More is on the way') + '</h2></div></div>' +
+          '<p class="muted">' + esc((window.C2_I18N && window.C2_I18N.current === 'ko') ? '글·사진·동영상 쓰기, 댓글, 좋아요, 통합 홈 피드가 곧 제공될 예정이에요. 블로그, 핸들, 공개 페이지는 이미 준비돼 있어요.' : 'Writing posts, photos, videos, comments, likes and the unified home feed are coming soon. Your blog, handle and public page are already ready for them.') + '</p>' +
           '<h3 class="h4">Free for every member</h3>' + freePerksHtml() +
           '<p class="help">Crevia 2.0 gives every member the same features for free. Ads stay off until review approval.</p>' +
         '</div>' +

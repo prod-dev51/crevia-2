@@ -839,7 +839,7 @@
     return '<details class="composer-section composer-translation" data-composer-translation="1"' + (ex.length ? ' open' : '') + '>' +
       '<summary class="composer-tr-summary"><span class="composer-sec-head"><h3>' + ico('translate', 18) + '<span>' + esc(t('composer.tr.title', 'Author translation (optional)')) + '</span></h3>' +
         '<span class="muted small">' + esc(t('composer.tr.summary', 'Register a translation you wrote yourself')) + '</span></span></summary>' +
-      '<p class="help">' + esc(t('composer.tr.help', 'Optional. Saved as an author-provided translation (author_manual) for the language you choose. The translation API is not connected — nothing is machine-translated.')) + '</p>' +
+      '<p class="help">' + esc(t('composer.tr.help', 'Optional. Add a translation in the language you choose — readers can switch between the original and your translation.')) + '</p>' +
       exHtml +
       '<div class="field-row">' +
         '<label class="field grow"><span class="label">' + esc(t('composer.tr.lang', 'Translation language')) + '</span>' +
@@ -849,7 +849,7 @@
         '<input class="input" id="composer-tr-title" name="tr_title" type="text" maxlength="300" value="' + esc(tr.title || '') + '" data-input="composer-tr-field" data-field="title" placeholder="' + esc(t('composer.tr.titlePh', 'Title in the selected language')) + '" autocomplete="off"></label>' +
       '<label class="field"><span class="label">' + esc(t('translate.bodyLabel', 'Translated body')) + '</span>' +
         '<textarea class="input" id="composer-tr-body" name="tr_body" rows="5" maxlength="20000" data-input="composer-tr-field" data-field="body" placeholder="' + esc(t('composer.tr.bodyPh', 'Write the translation in the selected language…')) + '">' + esc(tr.body || '') + '</textarea></label>' +
-      '<p class="help tr-inline-note" data-tr-inline-note="not_connected">' + esc(t('translate.targetNote', 'The translation API isn’t connected yet — only translations the author registered themselves are shown. No automatic or fake translations are generated.')) + '</p>' +
+      '<p class="help tr-inline-note" data-tr-inline-note="not_connected">' + esc(t('translate.targetNote', 'Only translations written by the author are shown.')) + '</p>' +
     '</details>';
   }
 

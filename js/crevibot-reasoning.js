@@ -761,8 +761,8 @@
       return {
         ok: false, tool: 'unit_convert_tool', code: 'currency_unsupported', paid_api_connected: false,
         answer: pick(locale,
-          '환율 변환은 지금 할 수 없어요. 환율은 실시간 데이터라 외부 유료 API가 필요한데, 테스트 모드에서는 어떤 외부 API도 연결하지 않았어요($0). 환율을 지어내지 않을게요.',
-          'I can\'t convert currencies right now. Exchange rates are live data and would need an external paid API — none is connected in test mode ($0), and I won\'t make up a rate.')
+          '환율 변환은 지금 할 수 없어요. 실시간 환율 정보가 없어서 지어내지 않을게요.',
+          'I can\'t convert currencies right now. Live exchange rates aren\'t available here, and I won\'t make up a rate.')
       };
     }
 
@@ -833,8 +833,8 @@
     {
       code: 'ai_not_launched', slug: 'coming-crevibot-ai',
       re: /ai[_\s-]?not[_\s-]?launched|ai chat.*(안|꺼|off|not launched)|채팅.*(안 되|꺼져|안돼)/i,
-      en: 'ai_not_launched means CreviBot\'s full public AI chat is off (ai_chat_enabled = false). The test-mode Knowledge Base responder still works for signed-in members in the CreviBot sheet. Coming soon — not yet available.',
-      ko: 'ai_not_launched는 CreviBot의 전체 공개 AI 채팅이 꺼져 있다는 뜻이에요(ai_chat_enabled = false). CreviBot 시트에서 로그인한 회원은 테스트 모드 지식베이스 응답기를 쓸 수 있어요. 출시 예정 — 아직 사용할 수 없어요.',
+      en: 'CreviBot\'s full public AI chat is coming soon. Until then, CreviBot answers signed-in members from Crevia\'s official Knowledge Base in the CreviBot sheet.',
+      ko: 'CreviBot의 전체 공개 AI 채팅은 출시 예정이에요. 그때까지 CreviBot 시트에서 로그인한 회원은 Crevia 공식 지식베이스 기반 답변을 이용할 수 있어요.',
       status: 'coming_soon'
     },
     {
@@ -873,8 +873,8 @@
     if (!status || typeof status !== 'object') return { ok: false, tool: 'system_status_tool' };
     var st = status;
     var summary = pick(locale,
-      '현재 상태(읽기 전용): 테스트 모드 ' + (st.test_mode ? '켜짐' : '꺼짐') + '(외부 AI API 미연결, $0) · 공개 AI 채팅 ' + (st.ai_chat_enabled ? '켜짐' : '꺼짐') + ' · 광고 ' + (st.ads_live ? '송출 중' : '꺼짐') + ' · 요금제·구독 없음 — 모든 회원 같은 기능 무료' + ' · OAuth(Google/GitHub) ' + (st.oauth_configured ? '설정됨' : '설정 안 됨(설정 필요)') + ' · 베타 정원 ' + (st.beta_cap != null ? st.beta_cap : 10) + '명 · 가입 ' + (st.signup_open ? '열림' : '닫힘') + '.',
-      'Current status (read-only): test mode ' + (st.test_mode ? 'ON' : 'OFF') + ' (no external AI API connected, $0) · public AI chat ' + (st.ai_chat_enabled ? 'ON' : 'OFF') + ' · ads ' + (st.ads_live ? 'live' : 'off') + ' · no subscriptions — every member gets the same features for free' + ' · OAuth (Google/GitHub) ' + (st.oauth_configured ? 'configured' : 'not configured — Setup needed') + ' · beta cap ' + (st.beta_cap != null ? st.beta_cap : 10) + ' members · signup ' + (st.signup_open ? 'open' : 'closed') + '.');
+      '현재 상태: 공개 AI 채팅 ' + (st.ai_chat_enabled ? '운영 중' : '출시 예정(지금은 공식 지식베이스 답변 이용 가능)') + ' · 광고 ' + (st.ads_live ? '송출 중' : '꺼짐') + ' · 요금제·구독 없음 — 모든 회원 같은 기능 무료' + ' · Google/GitHub 로그인 ' + (st.oauth_configured ? '사용 가능' : '준비 중') + ' · 베타 정원 ' + (st.beta_cap != null ? st.beta_cap : 10) + '명 · 가입 ' + (st.signup_open ? '가능' : '중지') + '.',
+      'Current status: public AI chat ' + (st.ai_chat_enabled ? 'live' : 'coming soon (CreviBot currently answers from the official Knowledge Base)') + ' · ads ' + (st.ads_live ? 'live' : 'off') + ' · no subscriptions — every member gets the same features for free' + ' · Google/GitHub sign-in ' + (st.oauth_configured ? 'available' : 'coming soon') + ' · beta cap ' + (st.beta_cap != null ? st.beta_cap : 10) + ' members · signup ' + (st.signup_open ? 'open' : 'closed') + '.');
     return {
       ok: true, tool: 'system_status_tool', snapshot: st, kb_slug: 'system-status',
       answer: summary + pick(locale, ' (읽기 전용 스냅샷이에요 — 관리자 결정으로 바뀔 수 있어요.)', ' (This is a read-only snapshot and can change by admin decision.)')
@@ -890,8 +890,8 @@
       ok: true, tool: 'public_info_tool', available: false, status: 'unavailable',
       reason: 'test_mode_no_external_search_api', paid_api_connected: false, cost_usd: 0,
       answer: pick(locale,
-        '공개 정보 검색 도구는 테스트 모드에서 외부 유료 검색 API에 연결되어 있지 않아요($0). 실시간 정보(환율·날씨·뉴스·주가 등)는 지어내지 않을게요. Crevia 공식 지식베이스에 있는 내용은 답해 드릴 수 있어요.',
-        'The public-information search tool is not connected to any external paid search API in test mode ($0). I won\'t make up live information such as exchange rates, weather, news or stock prices. I can answer anything in Crevia\'s official Knowledge Base.')
+        '실시간 정보(환율·날씨·뉴스·주가 등)는 지금 확인할 수 없어요. 지어내지 않을게요. Crevia 공식 지식베이스에 있는 내용은 답해 드릴 수 있어요.',
+        'I can\'t look up live information such as exchange rates, weather, news or stock prices right now, and I won\'t make it up. I can answer anything in Crevia\'s official Knowledge Base.')
     };
   }
 

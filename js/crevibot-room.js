@@ -592,7 +592,7 @@
         '</div>' +
         '<p class="eyebrow">' + esc(L('»crevibot · Virtual room', '»crevibot · 가상 방')) + '</p>' +
         '<h1 class="crv-room-title" data-crv-room-title="1">' + esc(name) + '</h1>' +
-        '<p class="crv-room-sub small muted">' + esc(L('A mint & honey honeycomb room drawn with lightweight SVG — no external image, no 3D library.', '민트색·노란색 벌집 테마의 가상 방이에요. 가벼운 SVG로 그렸고 외부 이미지·3D 라이브러리를 쓰지 않아요.')) + '</p>' +
+        '<p class="crv-room-sub small muted">' + esc(L('A mint & honey honeycomb room — a peek into CreviBot’s little world.', '민트색·노란색 벌집 테마의 가상 방이에요 — CreviBot의 작은 세계를 구경해 보세요.')) + '</p>' +
       '</header>' +
       banner +
       '<div class="info-box soft crv-activity-notice" data-crv-activity-notice="1">' + ico('info', 16) + '<span>' + esc(noticeText(data)) + '</span></div>' +

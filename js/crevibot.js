@@ -204,7 +204,7 @@
     } else if (can) {
       btn = '<button type="button" class="btn primary cv-ad-btn" data-action="cv-ad-open" data-cv-ad-open="1">' + ico('play', 16) + '<span>' + esc(t('rewarded.watch', L('Watch ad to recover {pct}%', '광고 보고 사용량 {pct}% 회복'), { pct: pct })) + '</span></button>';
     } else {
-      var why = u.cost_cap_blocked ? L('Paused — service cost cap reached', '일시 중지 — 서비스 비용 상한 도달')
+      var why = u.cost_cap_blocked ? L('Paused — rewarded ad recovery is temporarily unavailable', '일시 중지 — 보상형 광고 회복을 잠시 이용할 수 없어요')
         : (max <= 0 ? L('Rewarded ad recovery is switched off', '보상형 광고 회복이 꺼져 있어요') : L('Rewarded ad recovery is unavailable right now', '지금은 보상형 광고 회복을 사용할 수 없어요'));
       btn = '<button type="button" class="btn cv-ad-btn" disabled data-cv-ad-btn="off">' + ico('play', 16) + '<span>' + esc(why) + '</span></button>';
     }
@@ -214,7 +214,7 @@
         '<span class="cv-ad-gain" data-cv-ad-gain="' + next + '">+' + esc(fmtNum(next)) + ' ' + esc(L('tokens', '토큰')) + ' (' + esc(pct) + '%)</span></div>' +
       btn +
       '<div class="cv-ad-meta"><span class="cv-ad-count" data-cv-ad-count="' + remaining + '">' + esc(t('rewarded.watchRemaining', L('{remaining}/{max} left today', '오늘 {remaining}/{max}회 남음'), { remaining: remaining, max: max })) + '</span>' +
-        '<span class="cv-ad-honest" data-cv-ad-honest="1">' + ico('info', 12) + '<span>' + esc(t('rewarded.mockNote', L('Test mock ad · $0 real revenue · no real ad is served', '테스트용 모의 광고 · 실제 수익 $0 · 실제 광고 송출 없음'))) + '</span></span></div>' +
+        '<span class="cv-ad-honest" data-cv-ad-honest="1">' + ico('info', 12) + '<span>' + esc(t('rewarded.mockNote', L('Trial rewarded ad · no real ad is playing right now', '시험 운영 중인 보상형 광고 · 지금은 실제 광고가 재생되지 않아요'))) + '</span></span></div>' +
       (bonus > 0 ? '<p class="cv-ad-bonus" data-cv-ad-bonus="' + bonus + '">' + esc(t('rewarded.bonusIncluded', L("Includes today's rewarded bonus +{tokens} tokens", '오늘 보상 보너스 +{tokens} 토큰 포함'), { tokens: fmtNum(bonus) })) + '</p>' : '') +
       '</div>';
   }
@@ -227,25 +227,25 @@
     var busy = cv.ad.busy;
     var noFill = cv.ad.outcome === 'no_fill';
     var rewardLine = isKo()
-      ? '보상 획득 시: +' + fmtNum(next) + ' 토큰 (기본 일일 한도의 ' + pct + '%). ' + t('rewarded.claimNote', '서버 확인: 1회용 키 · 하루 1회 · DB 유니크 제약 — 새로고침·여러 기기로 같은 보상을 두 번 받을 수 없어요.')
-      : 'Reward on Earned: +' + fmtNum(next) + ' tokens (' + pct + '% of the base daily limit). ' + t('rewarded.claimNote', 'Server checks: one-time key, one grant per day, unique DB constraint — refresh or multiple devices cannot double-grant.');
+      ? '보상 획득 시: +' + fmtNum(next) + ' 토큰 (기본 일일 한도의 ' + pct + '%). ' + t('rewarded.claimNote', '회복은 하루 1회 — 새로고침하거나 다른 기기를 써도 같은 보상을 두 번 받을 수 없어요.')
+      : 'Reward on Earned: +' + fmtNum(next) + ' tokens (' + pct + '% of the base daily limit). ' + t('rewarded.claimNote', 'One recovery per day — refreshing the page or using another device can’t grant it twice.');
     return '<div class="cv-admodal-backdrop" data-action="cv-ad-close" aria-hidden="true"></div>' +
       '<section class="cv-admodal" role="dialog" aria-modal="true" aria-labelledby="cv-admodal-title" data-cv-ad-modal="1" data-cv-ad-outcome="' + esc(cv.ad.outcome || '') + '" data-cv-ad-busy="' + (busy ? '1' : '0') + '">' +
-        '<header class="cv-admodal-head"><div><p class="eyebrow">' + esc(L('Test mode · $0', '테스트 모드 · $0')) + '</p><h3 id="cv-admodal-title">' + esc(t('rewarded.modalTitle', L('Mock Rewarded Ad (test)', '모의 광고 플레이어 (테스트)'))) + '</h3></div>' +
+        '<header class="cv-admodal-head"><div><p class="eyebrow">' + esc(L('Rewarded ad', '보상형 광고')) + '</p><h3 id="cv-admodal-title">' + esc(t('rewarded.modalTitle', L('Rewarded ad (trial)', '보상형 광고 (시험 운영)'))) + '</h3></div>' +
           '<button type="button" class="icon-btn cv-admodal-x" data-action="cv-ad-close" aria-label="' + esc(C2.t('common.close')) + '">' + ico('x', 18) + '</button></header>' +
         '<div class="cv-admodal-body">' +
-          '<div class="cv-admodal-honest" data-cv-ad-modal-honest="1">' + ico('info', 16) + '<span>' + esc(t('rewarded.modalHonest', L('This is a test simulation. No real ad is served and real ad revenue is $0. Real rewarded ads (Google Ad Manager) will be switched on only after separate approval.', '테스트용 시뮬레이션이에요. 실제 광고는 송출되지 않고 실제 광고 수익도 $0이에요. 실제 보상형 광고(Google Ad Manager)는 별도 승인 이후에만 켜져요.'))) + '</span></div>' +
+          '<div class="cv-admodal-honest" data-cv-ad-modal-honest="1">' + ico('info', 16) + '<span>' + esc(t('rewarded.modalHonest', L('This is a trial version — no real ad plays yet. Use the test buttons below to choose the outcome, and the reward is applied to your daily usage.', '시험 운영 버전이에요 — 아직 실제 광고는 재생되지 않아요. 아래 버튼으로 결과를 골라 보면 보상이 오늘 사용량에 반영돼요.'))) + '</span></div>' +
           '<div class="cv-admock" aria-hidden="true" data-cv-ad-mock="1">' +
-            '<span class="cv-admock-tag">' + esc(L('MOCK AD · TEST ONLY', '모의 광고 · 테스트 전용')) + '</span>' +
+            '<span class="cv-admock-tag">' + esc(L('TRIAL · PREVIEW', '시험 운영 · 미리보기')) + '</span>' +
             '<div class="cv-admock-art">' + ico('play', 34) + '</div>' +
-            '<p class="cv-admock-title">' + esc(L('Mock Rewarded Ad', '모의 보상형 광고')) + '</p>' +
-            '<p class="cv-admock-copy">' + esc(L('No network request · no real advertiser · revenue $0.00', '네트워크 요청 없음 · 실제 광고주 없음 · 수익 $0.00')) + '</p>' +
+            '<p class="cv-admock-title">' + esc(L('Rewarded ad', '보상형 광고')) + '</p>' +
+            '<p class="cv-admock-copy">' + esc(L('No real ad is playing · trial preview', '실제 광고는 재생되지 않아요 · 시험용 미리보기')) + '</p>' +
           '</div>' +
           (cv.ad.loading ? '<div class="cv-admodal-msg" data-cv-ad-modal-msg="loading" role="status">' + ico('hourglass', 16) + '<span>' + esc(L('Preparing a one-time ad session…', '1회용 광고 세션을 준비하는 중…')) + '</span></div>' : '') +
           (cv.ad.message ? '<div class="cv-admodal-msg" data-cv-ad-modal-msg="' + esc(cv.ad.outcome || 'info') + '" role="status">' + ico(normalizeMsgIcon(cv.ad.outcome), 16) + '<span>' + esc(cv.ad.message) + '</span></div>' : '') +
           (cv.ad.error ? C2.alertHtml('danger', cv.ad.error) : '') +
           (cv.ad.loading || noFill ? '' :
-          '<p class="cv-admodal-q">' + esc(L('Choose the simulated outcome (test buttons):', '광고 결과를 시뮬레이션해 보세요 (테스트 버튼):')) + '</p>' +
+          '<p class="cv-admodal-q">' + esc(L('Choose the outcome to try:', '결과를 선택해 보세요:')) + '</p>' +
           '<div class="cv-admodal-btns">' +
             '<button type="button" class="btn primary cv-ad-outcome-btn" data-action="cv-ad-outcome" data-outcome="earned" data-cv-ad-outcome-btn="earned"' + (busy ? ' disabled' : '') + '>' + ico('circle-check', 16) + '<span>' + esc(t('rewarded.btnEarned', L('Reward earned (Earned)', '보상 획득 완료 (Earned)'))) + '</span></button>' +
             '<button type="button" class="btn cv-ad-outcome-btn" data-action="cv-ad-outcome" data-outcome="closed_early" data-cv-ad-outcome-btn="closed_early"' + (busy ? ' disabled' : '') + '>' + ico('x', 16) + '<span>' + esc(t('rewarded.btnClosed', L('Close early (no reward)', '중도 닫기 (미획득)'))) + '</span></button>' +
@@ -282,7 +282,7 @@
       '<h3 class="crevi-h">' + ico('compass', 18) + '<span>' + esc(C2.t('crevibot.guideTitle')) + '</span></h3>' +
       '<ul class="guide-list">' + guide + '</ul>' +
       contactRowHtml() +
-      '<p class="crevi-note">' + ico('info', 16) + '<span>' + esc(L('CreviBot answers only from Crevia’s public Knowledge Base in test mode. It never changes account settings or other members’ data.', 'CreviBot은 테스트 모드에서 Crevia 공개 지식베이스 내용만으로 답해요. 계정 설정이나 다른 회원의 데이터를 바꾸지 않아요.')) + '</span></p>' +
+      '<p class="crevi-note">' + ico('info', 16) + '<span>' + esc(L('CreviBot answers from Crevia’s official Knowledge Base. It never changes account settings or other members’ data.', 'CreviBot은 Crevia 공식 지식베이스 내용으로 답해요. 계정 설정이나 다른 회원의 데이터를 바꾸지 않아요.')) + '</span></p>' +
     '</div>';
   }
 
@@ -317,7 +317,7 @@
     var html = '<div class="cv-panel cv-panel-chat" data-cv-panel="chat" data-cv-chat-mode="' + esc(cv.mode) + '">';
     if (testMode) {
       html += '<div class="cv-test-banner" id="cv-test-banner" role="note">' + ico('info', 16) + '<span>' +
-        esc(L('Test mode — no paid AI or image generation API is connected. Support mode answers come only from Crevia’s public Knowledge Base; Casual mode replies are friendly honey-bee sample responses.', '테스트 모드 — 유료 AI·이미지 생성 API는 아직 연결되지 않았어요. 고객센터 모드는 Crevia 공개 지식베이스 내용만으로, 일상 대화 모드는 친근한 꿀벌 샘플 응답으로 답해요.')) + '</span></div>';
+        esc(L('CreviBot answers from Crevia’s official Knowledge Base. Casual mode replies are friendly sample messages.', 'CreviBot은 Crevia 공식 지식베이스를 바탕으로 답해요. 일상 대화 모드에서는 친근한 샘플 메시지로 답해요.')) + '</span></div>';
     }
     html += modeSegmentHtml();
     if (!signedIn) {
@@ -347,7 +347,7 @@
     html += '<div class="cv-messages" id="cv-messages" aria-live="polite">';
     if (!cv.messages.length) {
       html += '<div class="cv-empty">' + ico('bot', 22) + '<p>' + esc(cv.mode === 'casual'
-        ? L('Just say hi! In Casual mode CreviBot replies with friendly honey-bee sample answers (test mode).', '인사해 보세요! 일상 대화 모드에서는 CreviBot이 친근한 꿀벌 샘플 응답으로 답해요 (테스트 모드).')
+        ? L('Just say hi! In Casual mode CreviBot replies with friendly honey-bee sample messages.', '인사해 보세요! 일상 대화 모드에서는 CreviBot이 친근한 꿀벌 샘플 메시지로 답해요.')
         : L('Ask about Crevia — features, posts, friends, bookmarks, export, flags, CreviBot’s profile and more. Features that are not live are answered honestly with “Coming soon — not yet available”.', 'Crevia 기능, 글쓰기, 친구, 북마크, 내보내기, 국가 국기, CreviBot 프로필 등을 물어보세요. 아직 없는 기능은 “출시 예정 — 아직 사용할 수 없어요”라고 솔직하게 답해요.')) + '</p></div>';
     }
     cv.messages.forEach(function (m, idx) {
@@ -357,24 +357,8 @@
         var modeChip = m.mode === 'casual'
           ? '<span class="cv-msg-chip cv-chip-casual" data-cv-msg-mode="casual">' + ico('heart', 12) + '<span>' + esc(L('Casual sample', '일상 샘플')) + '</span></span>'
           : (m.mode === 'support' ? '<span class="cv-msg-chip cv-chip-support" data-cv-msg-mode="support">' + ico('message-circle', 12) + '<span>' + esc(L('Knowledge Base', '지식베이스')) + '</span></span>' : '');
-        if (m.reasoning && m.reasoning.engine) {
-          modeChip += '<span class="cv-msg-chip cv-chip-reason" data-cv-reasoning="1">' + ico('shield-check', 12) + '<span>' + esc(L('CreviBot Reasoning Engine', 'CreviBot 추론 엔진')) + '</span></span>';
-        }
         html += '<div class="cv-msg cv-msg-bot cv-status-' + esc(m.status || 'answered') + '" data-cv-msg="' + idx + '" data-cv-status="' + esc(m.status || '') + '">' +
           '<div class="cv-bubble bot">' + (modeChip ? '<div class="cv-msg-chips">' + modeChip + '</div>' : '') + '<div class="cv-bot-text pre-wrap">' + esc(m.text || '') + '</div>';
-        if (m.reasoning && m.reasoning.engine) {
-          var rzm = m.reasoning;
-          var tnames = (rzm.tools_used || []).map(function (t) { var lb = CV_TOOL_LABELS[t]; return lb ? L(lb[0], lb[1]) : t; });
-          html += '<div class="cv-reason-detail" data-cv-reason-detail="1">' +
-            '<span class="cv-reason-tag" data-cv-complexity="' + esc(rzm.complexity || '') + '">' + esc(L('Complexity', '복잡도') + ': ' + (rzm.complexity || '-')) + '</span>' +
-            (tnames.length ? '<span class="cv-reason-tag" data-cv-tools="' + esc((rzm.tools_used || []).join(',')) + '">' + esc(L('Tools', '도구') + ': ' + tnames.join(', ')) + '</span>' : '') +
-            (rzm.premise_flagged ? '<span class="cv-reason-tag cv-reason-premise" data-cv-premise="1">' + esc(L('Premise check — corrected', '전제 검증 — 정정')) + '</span>' : '') +
-            '<span class="cv-reason-tag ' + (rzm.verified ? 'cv-reason-ok' : '') + '" data-cv-verified="' + (rzm.verified ? '1' : '0') + '">' + esc(rzm.verified ? L('Verified', '검증 통과') : L('Uncertain', '불확실')) + '</span>' +
-            (rzm.retries ? '<span class="cv-reason-tag" data-cv-retries="' + esc(rzm.retries) + '">' + esc(L('Retry', '재분석') + ' ' + rzm.retries) + '</span>' : '') +
-            (rzm.cached ? '<span class="cv-reason-tag" data-cv-cached="1">' + esc(L('Cached', '캐시')) + '</span>' : '') +
-            '<span class="cv-reason-cost muted small" data-cv-cost="0">' + esc((rzm.elapsed_ms != null ? rzm.elapsed_ms + 'ms · ' : '') + '$0 · ' + L('test mode', '테스트 모드')) + '</span>' +
-            '</div>';
-        }
         if (m.reasoning && m.reasoning.sources && m.reasoning.sources.length) {
           html += '<div class="cv-sources cv-sources-dated" data-cv-sources="1">' + ico('bookmark', 13) + m.reasoning.sources.map(function (so) {
             var dt = so.updated_at ? String(so.updated_at).slice(0, 10) : '';
@@ -423,9 +407,7 @@
       '</form>';
     }
     if (cv.error) html += C2.alertHtml('danger', cv.error);
-    html += '<p class="cv-chat-note muted small">' + esc(testMode
-      ? L('Test mode · $0 · no personal data is sent to any AI. CreviBot is an AI-operated character — it does not have real feelings or self-awareness, and treats everyone fairly regardless of political views or nationality.', '테스트 모드 · $0 · 어떤 AI에도 개인정보를 보내지 않아요. CreviBot은 AI가 운영하는 캐릭터로 실제 감정이나 자아는 없으며, 정치 성향·국적과 관계없이 모두를 공정하게 대해요.')
-      : L('Server-side daily limit · resets at midnight UTC · no personal data is sent to any AI. CreviBot treats everyone fairly regardless of political views or nationality.', '서버 기준 일일 한도 · UTC 자정 초기화 · 어떤 AI에도 개인정보를 보내지 않아요. CreviBot은 정치 성향·국적과 관계없이 모두를 공정하게 대해요.')) + '</p>';
+    html += '<p class="cv-chat-note muted small">' + esc(L('Your messages are used only to answer you on Crevia. CreviBot is an AI-operated character — it does not have real feelings or self-awareness, and treats everyone fairly regardless of political views or nationality.', '메시지는 질문에 답하는 용도로만 쓰여요. CreviBot은 AI가 운영하는 캐릭터로 실제 감정이나 자아는 없으며, 정치 성향·국적과 관계없이 모두를 공정하게 대해요.')) + '</p>';
     html += '</div>';
     return html;
   }
@@ -482,7 +464,7 @@
     } else {
       html += '<p class="empty cv-mem-empty">' + esc(L('No memories saved yet.', '아직 저장된 기억이 없어요.')) + '</p>';
     }
-    html += '<p class="cv-chat-note muted small">' + ico('shield-check', 14) + ' ' + esc(L('Stored only in your own Crevia account (crevibot_member_memories, own-row RLS). Not sent to any external AI in test mode.', '내 Crevia 계정에만 저장돼요(crevibot_member_memories, 본인 행 전용 RLS). 테스트 모드에서는 외부 AI로 전송되지 않아요.')) + '</p>';
+    html += '<p class="cv-chat-note muted small">' + ico('shield-check', 14) + ' ' + esc(L('Stored only in your own Crevia account — other members and admins cannot read your memories.', '내 Crevia 계정에만 저장돼요 — 다른 회원이나 관리자도 내 기억을 읽을 수 없어요.')) + '</p>';
     html += '</div>';
     return html;
   }
@@ -497,7 +479,7 @@
       return '<div class="cv-panel cv-panel-art" data-cv-panel="art"><p class="muted">' + esc(L('Loading your art ideas…', '그림 주제를 불러오는 중…')) + '</p></div>';
     }
     var html = '<div class="cv-panel cv-panel-art" data-cv-panel="art" data-cv-art="1" data-cv-art-category="' + esc(a.category) + '">';
-    html += '<div class="cv-test-banner" role="note">' + ico('info', 16) + '<span>' + esc(L('Test mode — your suggestion is saved, but the image generation API is not connected yet, so no image is created right now. Every AI image will carry an “AI-generated image” badge.', '테스트 모드 — 추천은 저장되지만 이미지 생성 API는 아직 연결되지 않아 지금은 이미지가 만들어지지 않아요. AI 이미지에는 항상 “AI 생성 이미지” 배지가 붙어요.')) + '</span></div>';
+    html += '<div class="cv-test-banner" role="note">' + ico('info', 16) + '<span>' + esc(L('Your suggestion is saved for review. Drawings are not generated automatically yet — when CreviBot makes an image with AI, it always carries an “AI-generated image” badge.', '추천한 주제는 검토를 위해 저장돼요. 아직 그림이 자동으로 만들어지지는 않고, CreviBot이 AI로 그림을 만들 때는 항상 “AI 생성 이미지” 배지가 붙어요.')) + '</span></div>';
     html += '<div class="cv-art-cats" role="group" aria-label="' + esc(L('Art topic category', '그림 주제 분류')) + '">' +
       ART_CATS.map(function (c) {
         var on = a.category === c[0];
@@ -547,9 +529,7 @@
       rewardedBoxHtml(u, true) +
       warningBanner(u.warning || null, true) +
       '<ul class="cv-usage-list">' +
-        '<li><span>' + esc(L('Mode', '모드')) + '</span><strong>' + (u.is_test_mode !== false ? esc(L('Test mode (no AI model connected)', '테스트 모드 (AI 모델 미연결)')) : esc(L('Live', '실서비스'))) + '</strong></li>' +
-        '<li><span>' + esc(L('API connected', 'API 연결')) + '</span><strong>' + (u.api_connected ? esc(L('Yes', '예')) : esc(L('No — $0, mock only', '아니요 — $0, 모의 응답만'))) + '</strong></li>' +
-        '<li><span>' + esc(L('Model label', '모델 표시')) + '</span><strong>' + esc(u.model || 'test-model') + '</strong></li>' +
+        '<li><span>' + esc(L('Answer source', '답변 방식')) + '</span><strong>' + esc(L('Official Knowledge Base', '공식 지식베이스')) + '</strong></li>' +
         '<li><span>' + esc(L('Requests today', '오늘 요청 수')) + '</span><strong>' + esc(fmtNum(u.requests || 0)) + '</strong></li>' +
         '<li><span>' + esc(L('Base daily limit', '기본 일일 한도')) + '</span><strong>' + esc(fmtNum(u.base_daily_limit != null ? u.base_daily_limit : (u.limit_tokens || 0))) + ' ' + esc(L('tokens', '토큰')) + '</strong></li>' +
         '<li data-cv-usage-bonus-row="1"><span>' + esc(L('Rewarded bonus today', '오늘 보상 보너스')) + '</span><strong data-cv-usage-bonus="' + esc(Number(u.bonus_tokens_today || 0)) + '">+' + esc(fmtNum(u.bonus_tokens_today || 0)) + ' ' + esc(L('tokens', '토큰')) + '</strong></li>' +
@@ -566,7 +546,7 @@
     var u = cv.usage || {};
     var badge = (u.is_test_mode === false)
       ? C2.badge(L('Live', '실서비스'), 'ok')
-      : C2.badge(L('Test mode', '테스트 모드'), 'info');
+      : C2.badge(L('Knowledge Base', '지식베이스'), 'info');
     var tabs = [
       ['chat', 'message-circle', L('Ask CreviBot', 'CreviBot에게 묻기')],
       ['memory', 'heart', L('My Memory', '내 기억')],
@@ -1039,7 +1019,7 @@
     var r = await st.sb.from('crevibot_image_topic_suggestions').insert({ user_id: st.user.id, topic: topic, category: cat, status: 'pending' });
     if (btn) btn.disabled = false;
     if (r.error) { C2.toast(C2.rpcErrMsg(r.error.message || ''), 'danger'); return; }
-    C2.toast(L('Art idea received (test mode) — an admin will review it. No image is generated yet because the image API is not connected.', '그림 주제를 접수했어요 (테스트 모드) — 관리자가 검토해요. 이미지 API가 연결되지 않아 아직 이미지는 만들어지지 않아요.'));
+    C2.toast(L('Art idea received — an admin will review it.', '그림 주제를 접수했어요 — 관리자가 검토해요.'));
     await loadArt(true);
     if (st.creviBotOpen) cv.render();
   };

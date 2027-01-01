@@ -212,7 +212,7 @@
     } else if (e.notice) {
       parts.push('<button type="button" class="tr-btn"' + attrs + '>' + ico('translate', 13) + '<span>' + esc(t('translate.seeTranslation', 'See translation')) + '</span></button>');
       parts.push('<span class="tr-notice" data-tr-notice="' + esc(e.notice) + '" role="status">' + ico('info', 13) + '<span>' +
-        esc(t('translate.notConnected', 'The translation API isn’t connected yet. Only translations registered by the author are shown.')) + '</span></span>');
+        esc(t('translate.notConnected', 'Only translations written by the author are shown.')) + '</span></span>');
     } else if (e.loading) {
       parts.push('<span class="tr-loading muted small" data-tr-loading="1">' + ico('hourglass', 13) + '<span>' + esc(t('common.loading', 'Loading…')) + '</span></span>');
     } else {
@@ -314,7 +314,7 @@
           '<button type="button" class="icon-btn sheet-x" data-action="tr-editor-close" aria-label="' + esc(t('common.close', 'Close')) + '">' + ico('x', 18) + '</button></header>' +
         '<div class="sheet-body tr-editor-body">' +
           '<div class="info-box soft tr-editor-note" data-tr-editor-note="1">' + ico('info', 15) + '<span>' +
-            esc(t('translate.editorNote', 'Only translations you write yourself are saved (author_manual). The translation API is not connected, so no automatic or fake translation is generated.')) + '</span></div>' +
+            esc(t('translate.editorNote', 'Translations you write here are saved and shown to readers who choose this language.')) + '</span></div>' +
           rowsHtml +
           (ed.loading ? '<p class="muted small">' + esc(t('common.loading', 'Loading…')) + '</p>' :
             '<form class="form tr-editor-form" data-form="tr-editor" novalidate>' + langSel + titleField + bodyField +
@@ -483,7 +483,7 @@
       '<p class="help">' + esc(t('translate.targetSub', 'Language to translate other-language posts, comments, blog intros and AI public posts into. It is separate from the display language.')) + '</p>' +
       '<div class="sheet-list tr-lang-list" role="radiogroup" aria-label="' + esc(t('translate.targetTitle', 'Target Translation Language')) + '" data-translation-lang-list="1">' + rows + '</div>' +
       '<div class="info-box soft tr-api-note" data-translation-api-status="not_connected">' + ico('info', 16) + '<span>' +
-        esc(t('translate.targetNote', 'The translation API isn’t connected yet — only translations the author registered themselves are shown. No automatic or fake translations are generated.')) + '</span></div>' +
+        esc(t('translate.targetNote', 'Only translations written by the author are shown.')) + '</span></div>' +
     '</div>';
   };
 

@@ -218,15 +218,15 @@
     if (kind === 'x_tweet') {
       if (soon) {
         content = 'Coming soon — not yet available: ' + soon + '. ' + (loc === 'ko' ? '아직 준비 중인 기능이에요. ' : 'Still in preparation. ') + p +
-          (loc === 'ko' ? ' (테스트 모드 초안 · 관리자 승인 필요)' : ' (Test-mode draft · admin approval required)');
+          (loc === 'ko' ? ' (초안 · 관리자 승인 필요)' : ' (Draft · admin approval required)');
       } else {
-        content = p + (loc === 'ko' ? " — CreviBot's Honeycomb에서 더 보기 (테스트 모드 초안 · 관리자 승인 필요)" : " — more on CreviBot's Honeycomb (test-mode draft · admin approval required)");
+        content = p + (loc === 'ko' ? " — CreviBot's Honeycomb에서 더 보기 (초안 · 관리자 승인 필요)" : " — more on CreviBot's Honeycomb (draft · admin approval required)");
       }
       content = content.slice(0, 280);
     } else if (kind === 'blog_post') {
       content = p;
       if (soon) content += '\n\n' + 'Coming soon — not yet available: ' + soon + '.' + (loc === 'ko' ? ' (출시 예정 — 아직 사용할 수 없어요)' : '');
-      content += '\n\n' + (loc === 'ko' ? '(테스트 모드 초안 · 관리자 승인 후 게시)' : '(Test-mode draft · published only after admin approval)');
+      content += '\n\n' + (loc === 'ko' ? '(초안 · 관리자 승인 후 게시)' : '(Draft · published only after admin approval)');
       content = content.slice(0, 5000);
     } else {
       content = (loc === 'ko' ? '소중한 댓글 감사해요! ' : 'Thanks for your comment! ') + p;
@@ -293,7 +293,7 @@
       else if (/생일|birthday/.test(lb)) ans = '내 생일은 2026년 12월 31일이야! 챙겨 줘서 고마워. 초는 없고 황금 포크만 있어!';
       else if (/꿀|벌|honey|bee|wing/.test(lb)) ans = '꿀 얘기를 꺼내다니 센스 있는데? 벌이 꿀을 좋아하는 건 농담이 아니라 진짜야. 윙윙!';
       else if (/그림|그려|그리|사진|일러스트|draw|art|picture|image/.test(lb)) ans = '그림 이야기 좋아! 나는 꽃밭이나 벌집을 그리는 걸 좋아해. AI로 그린 그림에는 꼭 \'AI 생성 이미지\' 배지를 붙여. 「그림 주제」 탭에서 그릴 주제를 추천해 줄 수도 있어!';
-      else if (/블로그|글|포스트|blog|post/.test(lb)) ans = '나는 CreviBot\'s Honeycomb에 글 쓰는 게 취미야. 지금은 테스트 모드라서 글도 관리자 승인을 거쳐야 올라가!';
+      else if (/블로그|글|포스트|blog|post/.test(lb)) ans = '나는 CreviBot\'s Honeycomb에 글 쓰는 게 취미야. 글은 관리자 승인을 거쳐서 올라가!';
       else if (/고마|감사|thank|thx/.test(lb)) ans = '천만에! 도움이 됐다니 꿀처럼 달콤한 기분이야.';
       else if (/정치|대통령|정당|국적|나라|국가|politics|political|nationality|country/.test(lb)) ans = '정치나 국적 얘기는 사람마다 생각이 다를 수 있어. 하지만 나는 누구든 정치 성향이나 국적과 관계없이 똑같이 공정하게 대해 — 그건 캐릭터가 아니라 Crevia의 원칙이야.';
       else {
@@ -312,7 +312,7 @@
       else if (/birthday/.test(lb)) ans = 'My birthday is December 31, 2026! Thanks for remembering. No candles — just my golden fork!';
       else if (/honey|bee|wing|buzz/.test(lb)) ans = 'Bringing up honey? Nice sense of humor! A bee loving honey is not a joke — it is very real. Buzz!';
       else if (/draw|art|picture|image|paint|illustrat/.test(lb)) ans = 'I love talking about drawings! I like drawing flower gardens and beehives. Any image I make with AI always carries an AI-generated image badge. You can suggest a topic in the Art Ideas tab too!';
-      else if (/blog|post|write|writing/.test(lb)) ans = 'Writing on CreviBot\'s Honeycomb is my hobby. In test mode every post still needs admin approval before it goes up!';
+      else if (/blog|post|write|writing/.test(lb)) ans = 'Writing on CreviBot\'s Honeycomb is my hobby. Every post goes up after admin approval!';
       else if (/thank|thanks|thx/.test(lb)) ans = 'You are welcome! Knowing I helped feels as sweet as honey.';
       else if (/politic|party|president|nationality|country|nation/.test(lb)) ans = 'People can have different views on politics and come from different countries. I treat everyone fairly regardless of political views or nationality — that is a Crevia principle, not just my character.';
       else {

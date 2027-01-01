@@ -253,8 +253,8 @@
         '<header class="sheet-head"><h2 id="home-write-title">' + esc(t('home.write.title', 'Write · Coming soon')) + '</h2>' +
           '<button type="button" class="icon-btn sheet-x" data-action="home-write-close" aria-label="' + esc(t('common.close', 'Close')) + '">' + ico('x', 18) + '</button></header>' +
         '<div class="sheet-body">' +
-          '<p class="eyebrow">' + esc(t('home.write.phase', 'Phase 2 feature')) + '</p>' +
-          '<p class="muted">' + esc(t('home.write.body', 'Writing posts, photos and videos arrives with Phase 2. Your blog, handle and storage are already ready for it.')) + '</p>' +
+          '<p class="eyebrow">' + esc(t('home.write.phase', 'Coming soon')) + '</p>' +
+          '<p class="muted">' + esc(t('home.write.body', 'Writing posts, photos and videos is coming soon. Your blog, handle and storage are already ready for it.')) + '</p>' +
           '<div class="btn-row"><button type="button" class="btn primary" data-action="home-write-close">' + esc(t('common.close', 'Close')) + '</button></div>' +
         '</div>' +
       '</section>';

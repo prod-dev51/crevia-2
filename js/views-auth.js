@@ -226,8 +226,7 @@
       : (m === 'mock_ai_advisory' ? 'guardian.heroNoteMock'
       : (m === 'rule_based' ? 'guardian.heroNoteRule' : 'guardian.heroNoteUnavailable'));
     return '<p class="hero-guardian-note" data-guardian-mode="' + esc(m) + '" role="note">' +
-      C2.icon('shield-check', 15) + '<span>' + esc(T(key)) + '</span>' +
-      ' <span class="hero-guardian-ai" data-guardian-ai="disconnected">' + esc(T('guardian.aiDisconnected')) + '</span></p>';
+      C2.icon('shield-check', 15) + '<span>' + esc(T(key)) + '</span></p>';
   }
   function reviewInfoBoxHtml() {
     var m = guardianMode();
@@ -244,8 +243,7 @@
       '<p class="help">' + esc(extra) + '</p></div>';
   }
   function reviewModeLineHtml() {
-    return '<p class="help guardian-mode-line" data-guardian-mode="' + esc(guardianMode()) + '">' + guardianModeBadgeHtml() +
-      ' <span>' + esc(T('guardian.aiDisconnected')) + '</span></p>';
+    return '<p class="help guardian-mode-line" data-guardian-mode="' + esc(guardianMode()) + '">' + guardianModeBadgeHtml() + '</p>';
   }
   function reviewLangText(rev) {
     if (!rev) return '';
@@ -270,7 +268,6 @@
         '<dl class="kv">' +
           '<div><dt>' + esc(T('guardian.decisionLabel')) + '</dt><dd><span class="badge ' + decisionBadgeCls(rev.decision) + '" data-guardian-decision="' + esc(rev.decision) + '">' + esc(decisionLabel(rev.decision)) + '</span></dd></div>' +
           '<div><dt>' + esc(T('guardian.engineLabel')) + '</dt><dd>' + C2.guardianEngineBadge(rev.review_engine, true) + '</dd></div>' +
-          '<div><dt>' + esc(T('guardian.policyVersion')) + '</dt><dd>v' + esc(rev.policy_version) + '</dd></div>' +
           '<div><dt>' + esc(T('guardian.reviewedAt')) + '</dt><dd>' + C2.timeHtml(rev.created_at) + '</dd></div>' +
         '</dl>' +
         (reviewLangText(rev) ? '<blockquote class="quote review-reason"><span class="quote-label">' + esc(req.status === 'held' ? T('held.reasonLabel') : T('guardian.decisionLabel')) + '</span><p class="pre-wrap">' + esc(reviewLangText(rev)) + '</p></blockquote>' : '') +

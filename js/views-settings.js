@@ -11,13 +11,16 @@
   var esc = C2.esc;
   var st = C2.state;
 
+  function isKo() { return !!(window.C2_I18N && window.C2_I18N.current === 'ko'); }
+  function L(en, ko) { return isKo() ? ko : en; }
+
   function ico(name, size) { return C2.icon(name, size || 18); }
   var CHEV = '<span class="chev" aria-hidden="true">' + ico('chevron-right', 16) + '</span>';
 
   var ANNOUNCEMENTS = [
-    { date: 'Dec 30, 2026', title: 'Crevia 2.0 Phase 1 beta is live', body: 'Email, Google and GitHub sign-in, approval-gated access requests, personal blog setup, the admin console and Contact Support are open.' },
-    { date: 'Dec 30, 2026', title: 'Free for everyone', body: 'Crevia 2.0 gives every member the same features for free. Ads stay off until review approval, and never as forced video or full-screen ads.' },
-    { date: 'Coming next', title: 'Phase 2: posts & the unified home feed', body: 'Writing, photos, videos, comments, likes and the shared home feed are the next milestone.' }
+    { date: 'Dec 30, 2026', title: 'Crevia 2.0 beta is live', titleKo: 'Crevia 2.0 베타 오픈', body: 'Email, Google and GitHub sign-in, approval-gated access requests, personal blog setup, the admin console and Contact Support are open.', bodyKo: '이메일·Google·GitHub 로그인, 승인제 이용 신청, 내 블로그 만들기, 관리자 콘솔, 고객센터를 이용할 수 있어요.' },
+    { date: 'Dec 30, 2026', title: 'Free for everyone', titleKo: '모든 회원 무료', body: 'Crevia 2.0 gives every member the same features for free. Ads stay off until review approval, and never as forced video or full-screen ads.', bodyKo: 'Crevia 2.0은 모든 회원이 같은 기능을 무료로 이용할 수 있어요. 광고는 검토 승인 전까지 꺼져 있고, 강제 동영상 광고나 전면 광고는 없어요.' },
+    { date: 'Coming next', title: 'Posts & the unified home feed', titleKo: '다음 소식', body: 'Writing, photos, videos, comments, likes and the shared home feed are coming soon.', bodyKo: '글·사진·동영상 쓰기, 댓글, 좋아요, 통합 홈 피드가 곧 제공될 예정이에요.' }
   ];
 
   /* --------------------------------------------------------------- helpers */
@@ -388,10 +391,10 @@
         return { title: 'Storage management', html:
           '<div class="meter-block"><div class="meter-labels"><strong>' + esc(C2.fmtBytes(used)) + ' / ' + esc(C2.fmtBytes(quota)) + '</strong><span>' + esc(pct) + '% used</span></div>' +
             '<div class="meter" role="img" aria-label="Storage used: ' + esc(pct) + '%"><span class="meter-fill" style="width:' + Math.min(100, pct) + '%"></span><span class="meter-mark warn" style="left:80%" title="80% warning"></span><span class="meter-mark block" style="left:90%" title="90% upload lock"></span></div>' +
-            '<p class="help">Free-tier guardrails: admin warning at 80% · new uploads lock at 90%' + (usage.uploads_locked ? ' · uploads are currently locked by an admin' : '') + '.</p></div>' +
+            '<p class="help">Capacity guardrails: a warning at 80% · new uploads lock at 90%' + (usage.uploads_locked ? ' · uploads are currently locked by an admin' : '') + '.</p></div>' +
           '<h3 class="h4">Included free for every member</h3>' +
           '<ul class="check-list"><li>50 MB storage quota per account</li><li>20 MB max video size per file</li><li>Light &amp; dark themes</li><li>Basic visitor &amp; post analytics</li></ul>' +
-          '<p class="help">Attachment uploads arrive with posts in Phase 2. Avatars use the small <code>crevia2-avatars</code> bucket.</p>' };
+          '<p class="help">Attachment uploads are coming soon. Custom avatars are stored securely in your account.</p>' };
       }
 
       case 'language':
@@ -414,9 +417,9 @@
             '<select class="input" data-change="pref-select" data-pref="default_post_view">' +
               '<option value="card"' + (prefs.default_post_view !== 'compact' ? ' selected' : '') + '>Card — big cover previews</option>' +
               '<option value="compact"' + (prefs.default_post_view === 'compact' ? ' selected' : '') + '>Compact — dense list</option>' +
-            '</select><span class="help">Used by the post editor and lists when writing arrives in Phase 2.</span></label>' +
+            '</select><span class="help">Used by the post editor and lists once writing arrives.</span></label>' +
           '<div class="sheet-row"><span>Draft autosave</span>' + switchBtn('data-action="pref-toggle" data-pref="draft_autosave"', !!prefs.draft_autosave, 'Draft autosave') + '</div>' +
-          '<p class="help">Saved now so Phase 2 can honor it from day one.</p>' +
+          '<p class="help">Saved now so writing can use it as soon as it arrives.</p>' +
           '<h3 class="h4">Coming soon</h3>' +
           '<div class="sheet-list"><div class="sheet-row"><span>Rich-text editor</span>' + C2.badge(t('common.comingSoon'), 'neutral') + '</div>' +
           '<div class="sheet-row"><span>Markdown shortcuts</span>' + C2.badge(t('common.comingSoon'), 'neutral') + '</div>' +
@@ -426,27 +429,26 @@
         return { title: t('export.title', 'Export my data'), html: '<div id="export-panel" data-export-panel="1">' + (C2.exporter ? C2.exporter.panelHtml() : '') + '</div>' };
 
       case 'privacy-ads':
-        return { title: 'Privacy & ads', html:
-          '<div class="info-box soft"><strong>Every member gets the same features for free.</strong> Crevia 2.0 gives every member the same features for free, supported by ads. Ads only appear when the admin enables them, and only in pre-defined non-intrusive slots (home feed inline, blog list inline, below post content, desktop sidebar). <strong>No forced video ads. No interstitials or full-screen ads.</strong></div>' +
+        return { title: L('Privacy & ads', '개인정보 · 광고'), html:
+          '<div class="info-box soft"><strong>' + esc(L('Every member gets the same features for free.', '모든 회원이 같은 기능을 무료로 이용할 수 있어요.')) + '</strong> ' + esc(L('Crevia 2.0 gives every member the same features for free, supported by ads. Ads only appear when they are turned on, and only in a few calm pre-defined slots (home feed inline, below a post). No forced video ads. No interstitials or full-screen ads.', 'Crevia 2.0은 모든 회원이 같은 기능을 무료로 이용할 수 있고 광고로 운영돼요. 광고는 켜졌을 때만 미리 정한 조용한 자리 몇 곳(홈 피드 사이, 글 본문 아래)에 나오고, 강제 동영상 광고나 전면 광고는 없어요.')) + '</div>' +
           '<dl class="kv stacked">' +
-            '<div><dt>Ads status</dt><dd>' + (C2.ads.isLive() ? C2.badge('Live', 'ok') : C2.badge('Off — admin-controlled', 'neutral')) + '</dd></div>' +
-            '<div><dt>Ad provider</dt><dd>' + (C2.ads.config() && C2.ads.config().ad_provider && C2.ads.config().ad_provider !== 'none' ? '<code>' + esc(C2.ads.config().ad_provider) + '</code>' : 'None selected') + '</dd></div>' +
-            '<div><dt>Personalized ad preferences</dt><dd>' + C2.badge(t('common.comingSoon'), 'neutral') + '</dd></div>' +
+            '<div><dt>' + esc(L('Ads status', '광고 상태')) + '</dt><dd>' + (C2.ads.isLive() ? C2.badge(L('Live', '송출 중'), 'ok') : C2.badge(L('Off', '꺼짐'), 'neutral')) + '</dd></div>' +
+            '<div><dt>' + esc(L('Personalized ad preferences', '맞춤 광고 설정')) + '</dt><dd>' + C2.badge(t('common.comingSoon'), 'neutral') + '</dd></div>' +
           '</dl>' +
-          '<p class="help">When ad preferences ship, they will live here. Nothing is tracked for advertising in Phase 1.</p>' };
+          '<p class="help">' + esc(L('When ad preferences ship, they will live here. Nothing is tracked for advertising.', '맞춤 광고 설정은 나중에 여기에서 바꿀 수 있어요. 지금은 광고를 위한 추적을 하지 않아요.')) + '</p>' };
 
       case 'blocked':
         return { title: t('settings.row.blocked.label'), html: (C2.friends ? C2.friends.blockedPanelHtml() : '<p class="muted">Unavailable.</p>') };
 
       case 'announcements':
-        return { title: 'Announcements', html:
+        return { title: L('Announcements', '공지사항'), html:
           '<div class="announce-list">' + ANNOUNCEMENTS.map(function (a) {
-            return '<article class="announce"><p class="announce-date">' + esc(a.date) + '</p><h3>' + esc(a.title) + '</h3><p class="muted">' + esc(a.body) + '</p></article>';
+            return '<article class="announce"><p class="announce-date">' + esc(a.date) + '</p><h3>' + esc(L(a.title, a.titleKo || a.title)) + '</h3><p class="muted">' + esc(L(a.body, a.bodyKo || a.body)) + '</p></article>';
           }).join('') + '</div>' };
 
       case 'terms':
         return { title: 'Terms of Service', html:
-          '<p class="help">Plain-language summary (placeholder until launch review):</p>' +
+          '<p class="help">Plain-language summary:</p>' +
           '<ul class="check-list"><li>Crevia 2.0 is an invite-only beta, and every member gets the same features for free.</li><li>One account per person (up to 3 by shared-network exception) and one personal blog per account.</li><li>You keep ownership of what you write. Don’t post illegal, hateful or spam content.</li><li>Admins may suspend accounts or hide content that breaks the guidelines.</li><li>The service is provided “as is” during beta; features may change.</li></ul>' +
           '<p class="help">Full Terms will be published before public launch.</p>' };
 
@@ -477,15 +479,15 @@
           '<p class="help">Breaking these may lead to suspension. Suspended members can still Contact Support to appeal.</p>' };
 
       case 'app-info':
-        return { title: 'App info', html:
+        return { title: L('App info', '앱 정보'), html:
           '<dl class="kv stacked">' +
-            '<div><dt>App</dt><dd>Crevia 2.0 Beta</dd></div>' +
-            '<div><dt>Version</dt><dd><code>v' + esc(C2.VERSION) + '</code></dd></div>' +
-            '<div><dt>Plan</dt><dd>' + C2.badge('Same features for free', 'ok') + '</dd></div>' +
-            '<div><dt>Ads</dt><dd>' + (C2.ads.isLive() ? C2.badge('Live', 'ok') : C2.badge('Off — admin-controlled', 'neutral')) + '</dd></div>' +
-            '<div><dt>Repository</dt><dd><a href="https://github.com/prod-dev51/crevia-2" target="_blank" rel="noopener noreferrer">prod-dev51/crevia-2</a></dd></div>' +
+            '<div><dt>' + esc(L('App', '앱')) + '</dt><dd>Crevia 2.0 Beta</dd></div>' +
+            '<div><dt>' + esc(L('Version', '버전')) + '</dt><dd><code>v' + esc(C2.VERSION) + '</code></dd></div>' +
+            '<div><dt>' + esc(L('Plan', '요금제')) + '</dt><dd>' + C2.badge(L('Same features for free', '모든 기능 무료'), 'ok') + '</dd></div>' +
+            '<div><dt>' + esc(L('Ads', '광고')) + '</dt><dd>' + (C2.ads.isLive() ? C2.badge(L('Live', '송출 중'), 'ok') : C2.badge(L('Off', '꺼짐'), 'neutral')) + '</dd></div>' +
+            '<div><dt>' + esc(L('Repository', '저장소')) + '</dt><dd><a href="https://github.com/prod-dev51/crevia-2" target="_blank" rel="noopener noreferrer">prod-dev51/crevia-2</a></dd></div>' +
           '</dl>' +
-          '<p class="help">Phase 1: auth, approval-gated access, personal blog setup, settings, admin console and Contact Support.</p>' +
+          '<p class="help">' + esc(L('Sign-in, approval-gated access, personal blog setup, settings, admin console and Contact Support.', '로그인, 승인제 이용, 내 블로그 만들기, 설정, 관리자 콘솔, 고객센터를 제공해요.')) + '</p>' +
           (C2.pwa && C2.pwa.settingsSectionHtml ? C2.pwa.settingsSectionHtml() : '') };
 
       case 'delete-account':
