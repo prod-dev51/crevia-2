@@ -101,6 +101,7 @@
     var requests = st.countryRequests || [];
     return '<section class="country-panel" data-country-panel="1">' +
       '<div class="country-readonly"><p class="label">' + esc(t('country.settings.current')) + '</p>' + countrySummaryHtml(p) +
+        '<p class="help country-basis-note" data-country-basis-note="1">' + esc(t('country.settings.basisNote')) + '</p>' +
         '<p class="help">' + esc(t('country.settings.readonly')) + '</p></div>' +
       '<div class="info-box soft country-privacy-box"><strong>' + esc(t('country.settings.privacyTitle')) + '</strong> ' + esc(t('country.settings.privacyBody')) + '</div>' +
       '<div class="country-requests-block"><h3 class="h4">' + esc(t('country.settings.requestsTitle')) + ' <span class="count-pill">' + requests.length + '</span></h3>' + C2.country.requestsHtml(requests) + '</div>' +

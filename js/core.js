@@ -616,6 +616,7 @@
     st.myStats = null; st.unreadCount = 0; st.dmUnread = 0;
     if (C2.messages && C2.messages.reset) C2.messages.reset();
     st.authError = null; st.captcha = null;
+    st._countryCheckedFor = null; st._countryCheckResult = null;
     st.drawerOpen = false; st._drawerShown = false;
     st.creviBotOpen = false;
     if (C2.crevibotReset) C2.crevibotReset();
@@ -703,9 +704,20 @@
       C2.mergePrefs(st.profile.user_preferences);
       if (C2.translate && C2.translate.loadMyPrefs) { try { await C2.translate.loadMyPrefs(); } catch (e) { /* ignore */ } }
       st.prefsSync = st.profilePrefsSupported ? 'server' : 'local';
-      // Zero-cost country check (header-based Edge Function, silent if not deployed).
-      // Updates st.profile.country_code / country_status before the first render.
-      if (C2.country && C2.country.check) { try { await C2.country.check(); } catch (e) { /* never break load */ } }
+      // Zero-cost connection-country check (server-side Edge Function, silent on
+      // failure). Runs in the background so the first render is never blocked;
+      // when the detected country changes, st.profile is updated and the screen
+      // re-renders with the flag (globe → flag on first detection).
+      if (C2.country && C2.country.check) {
+        try {
+          var ccPromise = C2.country.check();
+          if (ccPromise && ccPromise.then) {
+            ccPromise.then(function (d) {
+              if (d && (d.changed === true || d._uiChanged === true)) { try { C2.requestRender(); } catch (e2) { /* ignore */ } }
+            }).catch(function () { /* never break load */ });
+          }
+        } catch (e) { /* never break load */ }
+      }
     }
     // Mutual friends + content interests summary (badges in nav/drawer). Never breaks load.
     if (C2.friends && C2.friends.load) { try { await C2.friends.load(); } catch (e) { /* ignore */ } }

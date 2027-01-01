@@ -79,6 +79,55 @@ async function hmacSha256Hex(secret: string, message: string): Promise<string> {
   return toHex(sig);
 }
 
+/* ------------------------------------------------ connection-country (029)
+ * Same zero-cost, server-side detection as the country-check Edge Function:
+ *   1) a trusted proxy country header if the platform ever provides one
+ *      (CF-IPCountry / x-vercel-ip-country — measured absent on Supabase Edge);
+ *   2) otherwise a free public IP→country lookup (api.country.is, no key, $0)
+ *      using the client IP already held in memory for the HMAC hash.
+ * The raw IP is never stored or logged — only the ISO-3166-1 alpha-2 code is
+ * passed to public.apply_country_check() through the service role. A failure
+ * here never blocks the signup request (the member stays on the globe icon and
+ * the client country-check retries on the first signed-in session).
+ * ------------------------------------------------------------------------- */
+const ISO2 = /^[A-Z]{2}$/;
+const NON_COUNTRY = new Set(['XX', 'T1']);
+
+function readCountryHeader(headers: Headers): { code: string | null; tor: boolean; headerName: string | null } {
+  const custom = (Deno.env.get('COUNTRY_HEADER') ?? '').trim().toLowerCase();
+  const names = custom ? [custom] : ['cf-ipcountry', 'x-vercel-ip-country'];
+  for (const name of names) {
+    const raw = (headers.get(name) ?? '').trim().toUpperCase();
+    if (!raw) continue;
+    if (raw === 'T1') return { code: null, tor: true, headerName: name };
+    if (NON_COUNTRY.has(raw)) return { code: null, tor: false, headerName: name };
+    if (ISO2.test(raw)) return { code: raw, tor: false, headerName: name };
+  }
+  return { code: null, tor: false, headerName: null };
+}
+
+async function lookupCountryByIp(ip: string): Promise<{ code: string | null; source: string | null }> {
+  const base = (Deno.env.get('GEOIP_LOOKUP_URL') ?? 'https://api.country.is').trim().replace(/\/+$/, '');
+  let host = 'lookup';
+  try { host = new URL(base).host; } catch { /* generic label */ }
+  const rawTimeout = Number(Deno.env.get('GEOIP_TIMEOUT_MS') ?? '2500');
+  const timeoutMs = Number.isFinite(rawTimeout) ? Math.max(300, Math.min(4000, rawTimeout)) : 2500;
+  try {
+    const res = await fetch(`${base}/${encodeURIComponent(ip)}`, {
+      method: 'GET',
+      headers: { 'Accept': 'application/json', 'User-Agent': 'CreviaCountryLookup/1.0 (+https://prod-dev51.github.io/crevia-2/)' },
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!res.ok) return { code: null, source: null };
+    const data = await res.json().catch(() => null) as Record<string, unknown> | null;
+    const raw = String(data?.country ?? data?.country_code ?? '').trim().toUpperCase();
+    if (ISO2.test(raw) && !NON_COUNTRY.has(raw)) return { code: raw, source: `geo:${host}` };
+    return { code: null, source: null };
+  } catch {
+    return { code: null, source: null };
+  }
+}
+
 /** Map PostgreSQL / PostgREST errors to a short client-safe code. */
 function errorCode(message: string): { code: string; status: number } {
   const m = message.toLowerCase();
@@ -234,6 +283,39 @@ Deno.serve(async (req: Request) => {
     }
   }
 
+  // 8. Connection-country detection at sign-up / access request time (029).
+  //    Initial country for a brand-new member (first valid observation fills it).
+  //    Best-effort only: any failure leaves the member unverified (globe) and
+  //    never blocks the request.
+  const country: Record<string, unknown> = { country_code: null, country_status: 'unverified', detected: false };
+  try {
+    const reading = readCountryHeader(req.headers);
+    let code: string | null = reading.code;
+    let source: string | null = reading.headerName ? `header:${reading.headerName}` : null;
+    if (!code && !reading.tor) {
+      const geo = await lookupCountryByIp(ip);
+      if (geo.code) { code = geo.code; source = geo.source; }
+    }
+    if (code || reading.tor) {
+      const { data: ccData, error: ccError } = await admin.rpc('apply_country_check', {
+        p_user_id: userId,
+        p_country_code: code,
+        p_vpn_suspected: reading.tor,
+        p_source: source,
+      });
+      if (ccError) {
+        console.error('signup-ip-check: apply_country_check failed', ccError.code ?? '', ccError.message ?? '');
+      } else if (ccData && (ccData as Record<string, unknown>).ok === true) {
+        const cc = ccData as Record<string, unknown>;
+        country.country_code = cc.country_code ?? null;
+        country.country_status = cc.country_status ?? 'unverified';
+        country.detected = true;
+      }
+    }
+  } catch (e) {
+    console.error('signup-ip-check: country detection skipped', e instanceof Error ? e.message : String(e));
+  }
+
   // Only the user's own request metadata is returned — never the ip_hash or internal signals.
   return json({
     ok: true,
@@ -245,5 +327,6 @@ Deno.serve(async (req: Request) => {
     max_accounts_per_person: result.max_accounts_per_person ?? null,
     user_id: userId,
     guardian,
+    country,
   }, 200, cors);
 });

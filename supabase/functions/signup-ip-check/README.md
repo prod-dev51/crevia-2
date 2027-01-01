@@ -12,6 +12,16 @@ Handles the approval-gated **Request access** submit for Crevia 2.0 Phase 1.
 - **Never stores, logs, or returns the raw IP.** Only the hex HMAC hash is
   passed to the database (which is all the Phase 0 schema stores).
 
+**Connection country (029):** after the request is saved, the function also
+detects the member's connection country server-side — a trusted proxy country
+header if one is ever forwarded, otherwise the free public `api.country.is`
+IP→country lookup (`GEOIP_LOOKUP_URL`) using the client IP already held in memory
+— and calls `apply_country_check(user_id, code, vpn, source)` with the service
+role so a new member starts with their initial flag (first valid observation
+confirms). This step is best-effort: a failure never blocks the signup request.
+The raw IP is never stored or logged; only the ISO-3166-1 alpha-2 code is kept.
+The response includes `country: { country_code, country_status, detected }`.
+
 The raw IP is never received by the browser app either — the frontend just calls
 `supabase.functions.invoke('signup-ip-check', { body: { requested_handle, display_name, reason } })`.
 If the function (or its secret) is missing, the app shows an honest message

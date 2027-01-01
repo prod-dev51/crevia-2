@@ -355,9 +355,14 @@
 
   /**
    * Calls the zero-cost `country-check` Edge Function once per signed-in user
-   * (per page session). Reads only a proxy country header server-side; never
-   * sends an IP from the browser. Silent on failure (e.g. function not deployed).
+   * per page session (plus a short per-browser cooldown so repeated reloads do
+   * not repeat the call). The server detects the connection country from the
+   * request's network headers / a free server-side IP→country lookup — the
+   * browser never sends an IP. On success the profile's country fields are
+   * updated in place; the caller re-renders when `changed` is true. Silent on
+   * failure (keeps the current country / globe icon).
    */
+  var CHECK_COOLDOWN_MS = 5 * 60 * 1000; // 5 minutes per browser per account
   api.check = async function (force) {
     var C2 = window.C2; var st = C2 && C2.state;
     if (!C2 || !st || !st.sb || !st.session || !st.profile) return null;
@@ -365,18 +370,31 @@
     if (cfg.COUNTRY_CHECK && cfg.COUNTRY_CHECK.enabled === false) return null;
     var uid = st.session.user.id;
     if (!force && st._countryCheckedFor === uid) return st._countryCheckResult || null;
+    var lsKey = 'crevia2_country_check_at_' + uid;
+    try {
+      var lastAt = Number(localStorage.getItem(lsKey) || 0);
+      if (!force && lastAt && (Date.now() - lastAt) < CHECK_COOLDOWN_MS) {
+        st._countryCheckedFor = uid;
+        return st._countryCheckResult || null;
+      }
+    } catch (e0) { /* localStorage unavailable — continue */ }
     st._countryCheckedFor = uid;
+    try { localStorage.setItem(lsKey, String(Date.now())); } catch (e1) { /* ignore */ }
     try {
       var res = await st.sb.functions.invoke('country-check', { body: {} });
       if (res.error || !res.data || res.data.ok !== true) return null;
       var d = res.data;
       st._countryCheckResult = d;
       var changed = false;
-      if (st.profile && (st.profile.country_code !== d.country_code || st.profile.country_status !== d.country_status)) {
-        st.profile.country_code = d.country_code || null;
-        st.profile.country_status = d.country_status || 'unverified';
+      if (st.profile && (st.profile.country_code !== (d.country_code || null) || st.profile.country_status !== (d.country_status || 'unverified'))) {
         changed = true;
       }
+      if (st.profile) {
+        st.profile.country_code = d.country_code || null;
+        st.profile.country_status = d.country_status || 'unverified';
+        if (d.country_updated_at) st.profile.country_updated_at = d.country_updated_at;
+      }
+      d._uiChanged = changed;
       return d;
     } catch (e) {
       return null;
