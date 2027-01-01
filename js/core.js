@@ -849,7 +849,7 @@
 
     if (route.parts[0] === 'messages') {
       var gm = C2.gate();
-      if (gm.kind === 'active' || gm.kind === 'admin-noblog') return C2.views.messages ? C2.views.messages(route.parts[1] || '') : C2.redirectTo('/home');
+      if (gm.kind === 'active' || gm.kind === 'active-noblog' || gm.kind === 'admin-noblog') return C2.views.messages ? C2.views.messages(route.parts[1] || '') : C2.redirectTo('/home');
       C2.redirectTo(GATE_DEFAULT[gm.kind] || '/home');
       return;
     }
